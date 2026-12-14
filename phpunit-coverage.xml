@@ -5,7 +5,7 @@
             <directory>Test/Plugins</directory>
         </testsuite>
     </testsuites>
-    <source>
+    <coverage includeUncoveredFiles="true" processUncoveredFiles="true">
         <include>
             <directory suffix=".php">Plugins/MultiCompany/Lib</directory>
             <directory suffix=".php">Plugins/MultiCompany/Model</directory>
@@ -19,5 +19,5 @@
             <!-- Demo-only data seeder -->
             <file>Plugins/MultiCompany/Lib/DemoData.php</file>
         </exclude>
-    </source>
+    </coverage>
 </phpunit>
