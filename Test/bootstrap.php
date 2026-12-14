@@ -39,6 +39,20 @@ $loader->addPsr4('FacturaScripts\\Core\\', FS_FOLDER . '/Core');
 $loader->addPsr4('FacturaScripts\\Dinamic\\', FS_FOLDER . '/Dinamic');
 $loader->addPsr4('FacturaScripts\\Plugins\\MultiCompany\\', FS_FOLDER . '/Plugins/MultiCompany');
 
+// Make the schema deterministic in the test process: the plugin adds columns
+// to the core empresas table after deployment, and a cached schema or a stale
+// db-updater marker would hide them from the fixtures.
+if (class_exists('\\FacturaScripts\\Dinamic\\Model\\Empresa')) {
+    try {
+        \FacturaScripts\Core\DbUpdater::rebuild();
+        \FacturaScripts\Core\Cache::delete('model-fields-Empresa');
+        \FacturaScripts\Core\Cache::delete('model-Empresa-list');
+        new \FacturaScripts\Dinamic\Model\Empresa();
+    } catch (\Throwable $exception) {
+        // no database available: pure unit tests still run
+    }
+}
+
 // Register plugin extensions and model guards once for the test process.
 if (class_exists('\\FacturaScripts\\Plugins\\MultiCompany\\Init')) {
     (new \FacturaScripts\Plugins\MultiCompany\Init())->init();
