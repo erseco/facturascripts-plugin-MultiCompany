@@ -1,0 +1,54 @@
+---
+services:
+  mariadb:
+    image: mariadb:lts
+    restart: unless-stopped
+    environment:
+      - MYSQL_ROOT_PASSWORD=facturascripts
+      - MYSQL_DATABASE=facturascripts
+      - MYSQL_USER=facturascripts
+      - MYSQL_PASSWORD=facturascripts
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  facturascripts:
+    image: erseco/alpine-facturascripts:main
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      # Database connection
+      DB_HOST: mariadb
+      DB_NAME: facturascripts
+      DB_USER: facturascripts
+      DB_PASSWORD: facturascripts
+      # Unattended installation
+      FS_INITIAL_USER: admin
+      FS_INITIAL_PASS: admin
+      FS_LANG: es_ES
+      FS_TIMEZONE: Europe/Madrid
+      FS_DEBUG: "true"
+      FS_COMPANY_NAME: "Atlántico Demo, S.L."
+      FS_COMPANY_CIF: B38000001
+      FS_COMPANY_REGIMENIVA: General
+      # Keep cron disabled in development
+      RUN_CRON_TASKS: "false"
+      # Enables MultiCompany and creates the demo companies and users
+      POST_CONFIGURE_COMMANDS: >-
+        php84 /var/www/html/Plugins/MultiCompany/docker/setup-multicompany.php
+    volumes:
+      - facturascripts_data:/var/www/html/volume
+      # Mount the plugin directory
+      - ./:/var/www/html/Plugins/MultiCompany
+    depends_on:
+      mariadb:
+        condition: service_healthy
+
+volumes:
+  mariadb_data:
+  facturascripts_data:

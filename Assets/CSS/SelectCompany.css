@@ -1,0 +1,96 @@
+/*
+ * This file is part of MultiCompany plugin for FacturaScripts.
+ * Copyright (C) 2026 Ernesto Serrano <info@ernesto.es>
+ */
+
+.mc-select-page {
+    min-height: 100vh;
+    background-color: #333a40;
+    color: #f8f9fa;
+}
+
+.mc-select-page .text-muted {
+    color: #adb5bd !important;
+}
+
+.mc-select-logo {
+    max-width: 220px;
+    max-height: 64px;
+    object-fit: contain;
+}
+
+.mc-company-card {
+    position: relative;
+    display: flex;
+    overflow: hidden;
+    background-color: #fff;
+    color: #212529;
+    border: 0;
+    border-radius: .75rem;
+    box-shadow: 0 .5rem 1.5rem rgba(0, 0, 0, .25);
+    transition: transform .15s ease, box-shadow .15s ease;
+}
+
+.mc-company-card:hover,
+.mc-company-card:focus-visible {
+    transform: translateY(-2px);
+    box-shadow: 0 .75rem 2rem rgba(0, 0, 0, .35);
+    outline: none;
+}
+
+.mc-company-card:focus-visible {
+    box-shadow: 0 0 0 .25rem rgba(255, 255, 255, .6), 0 .75rem 2rem rgba(0, 0, 0, .35);
+}
+
+.mc-company-card-color {
+    width: 8px;
+    flex: 0 0 8px;
+}
+
+.mc-company-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+    padding: 1.25rem;
+    flex-grow: 1;
+}
+
+.mc-company-card-logo img {
+    max-width: 100%;
+    max-height: 56px;
+    object-fit: contain;
+}
+
+.mc-company-card-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    border-radius: .5rem;
+    font-size: 1.5rem;
+    font-weight: 700;
+}
+
+.mc-company-card-name {
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+.mc-company-card-legal,
+.mc-company-card-cif {
+    color: #6c757d;
+    font-size: .875rem;
+}
+
+.mc-company-card-enter {
+    margin-top: .5rem;
+    font-weight: 600;
+    font-size: .875rem;
+}
+
+@media (max-width: 575.98px) {
+    .mc-company-card-body {
+        padding: 1rem;
+    }
+}

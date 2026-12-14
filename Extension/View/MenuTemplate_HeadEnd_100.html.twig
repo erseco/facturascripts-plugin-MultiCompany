@@ -1,0 +1,54 @@
+{#
+    This file is part of MultiCompany plugin for FacturaScripts.
+    Copyright (C) 2026 Ernesto Serrano <info@ernesto.es>
+#}
+{% set branding = multicompany_branding() %}
+{% if branding.companyId %}
+    <link rel="stylesheet" href="{{ asset('Plugins/MultiCompany/Assets/CSS/MultiCompany.css') }}"/>
+    <style>
+        :root {
+            --bs-primary: {{ branding.color }};
+            --bs-primary-rgb: {{ branding.rgb }};
+            --mc-on-primary: {{ branding.contrast }};
+            --mc-company-color: {{ branding.color }};
+            --mc-company-contrast: {{ branding.contrast }};
+        }
+
+        .navbar.bg-primary,
+        .bg-primary {
+            background-color: var(--bs-primary) !important;
+        }
+
+        .navbar.bg-primary .navbar-brand,
+        .navbar.bg-primary .nav-link,
+        .navbar.bg-primary .navbar-text,
+        .navbar.bg-primary .navbar-toggler {
+            color: var(--mc-on-primary) !important;
+        }
+
+        .navbar.bg-primary .nav-link:hover,
+        .navbar.bg-primary .nav-link:focus {
+            color: var(--mc-on-primary) !important;
+            opacity: .85;
+        }
+
+        .btn-primary {
+            --bs-btn-bg: var(--bs-primary);
+            --bs-btn-border-color: var(--bs-primary);
+            --bs-btn-color: var(--mc-on-primary);
+            --bs-btn-hover-bg: var(--bs-primary);
+            --bs-btn-hover-border-color: var(--bs-primary);
+            --bs-btn-hover-color: var(--mc-on-primary);
+            --bs-btn-active-bg: var(--bs-primary);
+            --bs-btn-active-border-color: var(--bs-primary);
+            --bs-btn-active-color: var(--mc-on-primary);
+            --bs-btn-disabled-bg: var(--bs-primary);
+            --bs-btn-disabled-border-color: var(--bs-primary);
+        }
+
+        a {
+            --bs-link-color-rgb: var(--bs-primary-rgb);
+            --bs-link-hover-color-rgb: var(--bs-primary-rgb);
+        }
+    </style>
+{% endif %}

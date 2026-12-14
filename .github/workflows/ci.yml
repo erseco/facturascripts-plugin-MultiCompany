@@ -1,0 +1,230 @@
+---
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  docker-test:
+    name: Docker Environment Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout plugin
+        uses: actions/checkout@v7
+
+      - name: Remove plugin mount and demo setup from docker-compose.yml
+        run: |
+          # In CI we copy the plugin into the running container instead of mounting it.
+          sed -i '/\.\/:/d' docker-compose.yml
+          sed -i '/POST_CONFIGURE_COMMANDS:/d' docker-compose.yml
+          sed -i '/setup-multicompany.php/d' docker-compose.yml
+
+      - name: Wait for services to be ready
+        run: |
+          make upd
+
+          echo "Waiting for containers to be healthy..."
+          timeout=120
+          elapsed=0
+          while [ $elapsed -lt $timeout ]; do
+            if docker compose ps | grep -q "healthy"; then
+              echo "Services are healthy"
+              break
+            fi
+            echo "Waiting for services... ($elapsed/$timeout seconds)"
+            sleep 5
+            elapsed=$((elapsed + 5))
+          done
+
+          echo "Waiting for FacturaScripts to initialize..."
+          sleep 15
+
+      - name: Copy plugin files to container
+        run: |
+          docker compose exec -T facturascripts mkdir -p /var/www/html/Plugins/MultiCompany
+          docker compose cp . facturascripts:/var/www/html/Plugins/MultiCompany/
+          docker compose exec -T facturascripts chown -R nobody:nobody /var/www/html/Plugins/MultiCompany || true
+
+      - name: Run code style check
+        run: make lint
+
+      - name: Run tests
+        run: make test
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop Docker environment
+        if: always()
+        run: make clean
+
+  test:
+    permissions:
+      contents: read
+      id-token: write
+    needs: docker-test
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        php-version: ['8.1', '8.2', '8.3', '8.4', '8.5']
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: facturascripts
+        options: >-
+          --health-cmd="mysqladmin ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=3
+        ports:
+          - 3306:3306
+
+    steps:
+      - name: Checkout plugin
+        uses: actions/checkout@v7
+        with:
+          path: plugin
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          extensions: mbstring, intl, curl, dom, json, pdo, mysql, xml, zip, soap, sqlite3
+          tools: composer
+          coverage: ${{ matrix.php-version == '8.3' && 'pcov' || 'none' }}
+
+      - name: Download FacturaScripts
+        run: |
+          git clone --depth=1 https://github.com/NeoRazorX/facturascripts.git facturascripts
+          cd facturascripts
+          composer install --no-interaction --prefer-dist --no-dev
+
+      - name: Install plugin
+        run: |
+          mkdir -p facturascripts/Plugins/MultiCompany
+          cp -r plugin/* facturascripts/Plugins/MultiCompany/
+
+      - name: Setup FacturaScripts
+        working-directory: facturascripts
+        run: |
+          cat > config.php << EOF
+          <?php
+          define('FS_DB_TYPE', 'mysql');
+          define('FS_DB_HOST', '127.0.0.1');
+          define('FS_DB_PORT', '3306');
+          define('FS_DB_NAME', 'facturascripts');
+          define('FS_DB_USER', 'root');
+          define('FS_DB_PASS', 'root');
+          define('FS_LANG', 'es_ES');
+          define('FS_TIMEZONE', 'Europe/Madrid');
+          define('FS_COOKIE_EXPIRE', 31536000);
+          define('FS_ROUTE', '/');
+          define('FS_DEBUG', true);
+          define('FS_DB_FOREIGN_KEYS', true);
+          define('FS_DB_TYPE_CHECK', true);
+          EOF
+
+      - name: Initialize FacturaScripts
+        working-directory: facturascripts
+        run: php index.php
+
+      - name: Copy tests to FacturaScripts Test directory
+        run: |
+          mkdir -p facturascripts/Test/Plugins
+          cp -r plugin/Test/main/* facturascripts/Test/Plugins/
+          cp plugin/Test/bootstrap.php facturascripts/Test/bootstrap.php
+          cp plugin/Test/install-plugins.php facturascripts/Test/install-plugins.php
+
+      - name: Install test dependencies
+        working-directory: facturascripts
+        run: |
+          if [ ! -f "vendor/bin/phpunit" ]; then
+            composer require --dev phpunit/phpunit --no-interaction
+          fi
+
+      - name: Run install-plugins script
+        working-directory: facturascripts
+        run: |
+          if [ -f "Test/Plugins/install-plugins.txt" ]; then
+            php Test/install-plugins.php
+          fi
+
+      - name: Run PHPUnit tests
+        working-directory: facturascripts
+        run: |
+          cp Plugins/MultiCompany/phpunit-coverage.xml phpunit-coverage.xml
+          if [ "${{ matrix.php-version }}" = "8.3" ]; then
+            php -d pcov.directory=Plugins/MultiCompany vendor/bin/phpunit \
+              -c phpunit-coverage.xml --coverage-clover coverage.xml --coverage-text
+          else
+            vendor/bin/phpunit -c phpunit-coverage.xml
+          fi
+
+      - name: Upload coverage to Codecov
+        if: ${{ matrix.php-version == '8.3' }}
+        uses: codecov/codecov-action@v7
+        with:
+          use_oidc: true
+          working-directory: plugin
+          files: ../facturascripts/coverage.xml
+          disable_search: true
+          fail_ci_if_error: true
+
+      - name: Enforce minimum coverage
+        if: ${{ matrix.php-version == '8.3' }}
+        run: php plugin/Test/check-coverage.php facturascripts/coverage.xml
+
+  validate:
+    name: Blueprint and package validation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout plugin
+        uses: actions/checkout@v7
+
+      - name: Validate blueprint against the official schema
+        run: |
+          pip install jsonschema
+          curl -sSLo /tmp/blueprint-schema.json \
+            https://raw.githubusercontent.com/erseco/facturascripts-playground/main/assets/blueprints/blueprint-schema.json
+          python3 - <<'EOF'
+          import json, jsonschema
+          schema = json.load(open('/tmp/blueprint-schema.json'))
+          blueprint = json.load(open('blueprint.json'))
+          jsonschema.validate(blueprint, schema)
+          print('blueprint.json is valid')
+          EOF
+
+      - name: Validate workflow files
+        run: |
+          pip install pyyaml
+          python3 - <<'EOF'
+          import glob, yaml
+          for path in glob.glob('.github/workflows/*.yml'):
+              with open(path) as handle:
+                  yaml.safe_load(handle)
+              print(path, 'is valid YAML')
+          EOF
+
+      - name: Build and inspect the package
+        run: |
+          make package VERSION=1.0
+          unzip -l dist/MultiCompany-1.0.zip
+          unzip -l dist/MultiCompany-1.0.zip | grep -q 'MultiCompany/facturascripts.ini'
+          unzip -l dist/MultiCompany-1.0.zip | grep -q 'MultiCompany/Init.php'
+          if unzip -l dist/MultiCompany-1.0.zip | grep -Eq 'MultiCompany/(Test|docs|\.github|docker)/'; then
+            echo "Development files must not be packaged"
+            exit 1
+          fi

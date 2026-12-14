@@ -1,0 +1,75 @@
+<?php
+
+/**
+ * This file is part of MultiCompany plugin for FacturaScripts.
+ * Copyright (C) 2026 Ernesto Serrano <info@ernesto.es>
+ * Licensed under the GNU Lesser General Public License, version 3 or later.
+ */
+
+namespace FacturaScripts\Plugins\MultiCompany\Controller;
+
+use FacturaScripts\Core\Base\Controller;
+use FacturaScripts\Core\Tools;
+use FacturaScripts\Plugins\MultiCompany\Lib\CompanyContext;
+use FacturaScripts\Plugins\MultiCompany\Lib\CompanyGate;
+use FacturaScripts\Plugins\MultiCompany\Lib\ControllerAccessTrait;
+use FacturaScripts\Plugins\MultiCompany\Lib\DemoData;
+
+/**
+ * Explicit demo-data initializer for the FacturaScripts Playground.
+ *
+ * The Playground blueprint cannot create companies or users, so the demo data
+ * is created only after an administrator opens this page and confirms it.
+ */
+class MultiCompanyDemo extends Controller
+{
+    use ControllerAccessTrait;
+
+    /** @var string[] */
+    public $messages = [];
+
+    public function getPageData(): array
+    {
+        return [
+            'name' => 'MultiCompanyDemo',
+            'title' => 'multicompany-demo',
+            'icon' => 'fa-solid fa-flask',
+            'menu' => 'admin',
+            'submenu' => null,
+            'showonmenu' => false,
+            'ordernum' => 100,
+        ];
+    }
+
+    public function privateCore(&$response, $user, $permissions): void
+    {
+        $this->prepareCore($response, $user, $permissions);
+
+        if (false === $user->admin) {
+            $this->setTemplate(false);
+            header('Location: ' . CompanyGate::url('MultiCompanyHome'));
+            return;
+        }
+
+        if ('install' === $this->request->inputOrQuery('action', '')) {
+            if ($this->validateFormToken()) {
+                $this->messages = CompanyContext::withoutContext(static function () {
+                    return DemoData::install();
+                });
+                Tools::log()->notice('multicompany-demo-ready');
+
+                // the demo changes companies: require a fresh selection afterwards
+                setcookie(CompanyContext::COOKIE_NAME, '', [
+                    'expires' => time() - 3600,
+                    'path' => CompanyContext::cookiePath(),
+                    'httponly' => true,
+                    'samesite' => 'Lax',
+                    'secure' => $this->request->isSecure(),
+                ]);
+
+                header('Location: ' . CompanyGate::url('SelectCompany'));
+                exit;
+            }
+        }
+    }
+}

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    This file is part of MultiCompany plugin for FacturaScripts.
+    Copyright (C) 2026 Ernesto Serrano <info@ernesto.es>
+
+    Compact assignment list for the user edit page. The user nick comes from
+    the page being edited, so it is rendered as a hidden field.
+-->
+<view>
+    <columns>
+        <group name="assignment" numcolumns="12">
+            <column name="user" display="none" order="90">
+                <widget type="text" fieldname="nick"/>
+            </column>
+            <column name="company" numcolumns="6" order="110">
+                <widget type="select" fieldname="idempresa" required="true">
+                    <values source="empresas" fieldcode="idempresa" fieldtitle="nombrecorto"/>
+                </widget>
+            </column>
+            <column name="created-at" numcolumns="4" order="120">
+                <widget type="datetime" fieldname="created_at" readonly="true"/>
+            </column>
+        </group>
+    </columns>
+</view>

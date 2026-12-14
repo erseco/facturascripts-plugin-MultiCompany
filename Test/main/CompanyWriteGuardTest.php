@@ -1,0 +1,127 @@
+<?php
+
+/**
+ * This file is part of MultiCompany plugin for FacturaScripts.
+ * Copyright (C) 2026 Ernesto Serrano <info@ernesto.es>
+ * Licensed under the GNU Lesser General Public License, version 3 or later.
+ */
+
+namespace FacturaScripts\Test\Plugins;
+
+use FacturaScripts\Core\KernelException;
+use FacturaScripts\Dinamic\Model\Almacen;
+use FacturaScripts\Dinamic\Model\Asiento;
+use FacturaScripts\Dinamic\Model\Ejercicio;
+use FacturaScripts\Dinamic\Model\Empresa;
+use PHPUnit\Framework\TestCase;
+
+final class CompanyWriteGuardTest extends TestCase
+{
+    use MultiCompanyFixtures;
+
+    protected function setUp(): void
+    {
+        $this->setUpFixtures();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->tearDownFixtures();
+    }
+
+    public function testUpdatingAnotherCompanyRecordIsRejected(): void
+    {
+        $first = $this->createCompany('MGA');
+        $second = $this->createCompany('MGB');
+        $warehouse = $this->createWarehouse($first);
+
+        $this->useCompanyContext((int)$second->idempresa, 'tester', true);
+        $warehouse->nombre = 'Changed from another company';
+
+        $this->expectException(KernelException::class);
+        $warehouse->save();
+    }
+
+    public function testDeletingAnotherCompanyRecordIsRejected(): void
+    {
+        $first = $this->createCompany('MGC');
+        $second = $this->createCompany('MGD');
+        $warehouse = $this->createWarehouse($first);
+
+        $this->useCompanyContext((int)$second->idempresa, 'tester', true);
+
+        $this->expectException(KernelException::class);
+        $warehouse->delete();
+    }
+
+    public function testNewRecordIsForcedToActiveCompany(): void
+    {
+        $company = $this->createCompany('MGE');
+        $this->useCompanyContext((int)$company->idempresa, 'tester', true);
+
+        $warehouse = new Almacen();
+        $warehouse->codalmacen = 'M' . random_int(100, 999);
+        $warehouse->nombre = 'Guard test warehouse';
+        self::assertTrue($warehouse->save());
+        $this->cleanup[] = $warehouse;
+
+        self::assertSame((int)$company->idempresa, (int)$warehouse->idempresa);
+    }
+
+    public function testStaleFormFromAnotherCompanyIsRejected(): void
+    {
+        $company = $this->createCompany('MGF');
+        $warehouse = $this->createWarehouse($company);
+        $this->useCompanyContext((int)$company->idempresa, 'tester', true);
+
+        $_POST['multicompany_context'] = (string)((int)$company->idempresa + 100);
+        $warehouse->nombre = 'Stale form';
+
+        $this->expectException(KernelException::class);
+        $warehouse->save();
+    }
+
+    public function testEntryWithExerciseOfAnotherCompanyIsRejected(): void
+    {
+        $first = $this->createCompany('MGG');
+        $second = $this->createCompany('MGH');
+        $exercise = $this->createExercise($first);
+
+        $this->useCompanyContext((int)$second->idempresa, 'tester', true);
+        $entry = new Asiento();
+        $entry->codejercicio = $exercise->codejercicio;
+        $entry->idempresa = (int)$second->idempresa;
+        $entry->concepto = 'Cross-company entry';
+        $entry->fecha = date('Y-m-d');
+
+        $this->expectException(KernelException::class);
+        $entry->save();
+    }
+
+    private function createExercise(Empresa $company): Ejercicio
+    {
+        $exercise = new Ejercicio();
+        $exercise->codejercicio = 'T' . random_int(100, 999);
+        $exercise->nombre = 'Test exercise';
+        $exercise->idempresa = $company->idempresa;
+        $exercise->fechainicio = date('Y') . '-01-01';
+        $exercise->fechafin = date('Y') . '-12-31';
+        $exercise->longsubcuenta = 10;
+        self::assertTrue($exercise->save());
+        $this->cleanup[] = $exercise;
+
+        return $exercise;
+    }
+
+    private function createWarehouse(Empresa $company): Almacen
+    {
+        $warehouse = new Almacen();
+        $warehouse->codalmacen = 'M' . random_int(100, 999);
+        $warehouse->nombre = 'Guard warehouse ' . $company->idempresa;
+        $warehouse->idempresa = $company->idempresa;
+        self::assertTrue($warehouse->save());
+        $this->cleanup[] = $warehouse;
+
+        return $warehouse;
+    }
+}

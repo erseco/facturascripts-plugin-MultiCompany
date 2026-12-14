@@ -1,0 +1,34 @@
+{#
+    This file is part of MultiCompany plugin for FacturaScripts.
+    Copyright (C) 2026 Ernesto Serrano <info@ernesto.es>
+#}
+{% extends "Master/MicroTemplate.html.twig" %}
+
+{% block body %}
+    <div class="container py-4 py-md-5" style="max-width: 760px;">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <i class="fa-solid fa-flask me-2" aria-hidden="true"></i>{{ trans('multicompany-demo') }}
+            </div>
+            <div class="card-body">
+                <p>{{ trans('multicompany-demo-help') }}</p>
+                <ul class="small text-muted">
+                    <li>{{ trans('multicompany-demo-companies') }}</li>
+                    <li>{{ trans('multicompany-demo-users') }}</li>
+                    <li>{{ trans('multicompany-demo-password', {'%password%': 'Demo1234!'}) }}</li>
+                    <li>{{ trans('multicompany-demo-no-email') }}</li>
+                </ul>
+                <form method="post" action="{{ asset('MultiCompanyDemo') }}">
+                    {{ formToken() }}
+                    <input type="hidden" name="action" value="install"/>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa-solid fa-database me-1" aria-hidden="true"></i>{{ trans('multicompany-demo-create') }}
+                    </button>
+                    <a class="btn btn-outline-secondary" href="{{ asset('SelectCompany') }}">
+                        {{ trans('cancel') }}
+                    </a>
+                </form>
+            </div>
+        </div>
+    </div>
+{% endblock %}

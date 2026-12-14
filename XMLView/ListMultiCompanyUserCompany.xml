@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    This file is part of MultiCompany plugin for FacturaScripts.
+    Copyright (C) 2026 Ernesto Serrano <info@ernesto.es>
+-->
+<view>
+    <columns>
+        <group name="assignment" numcolumns="12">
+            <column name="user" numcolumns="3" order="100">
+                <widget type="select" fieldname="nick" required="true">
+                    <values source="users" fieldcode="nick" fieldtitle="nick"/>
+                </widget>
+            </column>
+            <column name="company" numcolumns="4" order="110">
+                <widget type="select" fieldname="idempresa" required="true">
+                    <values source="empresas" fieldcode="idempresa" fieldtitle="nombrecorto"/>
+                </widget>
+            </column>
+            <column name="created-at" numcolumns="3" order="120">
+                <widget type="datetime" fieldname="created_at" readonly="true"/>
+            </column>
+        </group>
+    </columns>
+</view>

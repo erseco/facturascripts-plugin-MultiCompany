@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit bootstrap="Test/bootstrap.php" colors="true" failOnWarning="true">
+    <testsuites>
+        <testsuite name="MultiCompany">
+            <directory>Test/Plugins</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory suffix=".php">Plugins/MultiCompany/Lib</directory>
+            <directory suffix=".php">Plugins/MultiCompany/Model</directory>
+            <file>Plugins/MultiCompany/Init.php</file>
+        </include>
+        <exclude>
+            <!-- Request gate: redirects and exits, covered by the browser demo instead -->
+            <file>Plugins/MultiCompany/Lib/CompanyGate.php</file>
+            <!-- Trivial trait used by two controllers -->
+            <file>Plugins/MultiCompany/Lib/ControllerAccessTrait.php</file>
+            <!-- Demo-only data seeder -->
+            <file>Plugins/MultiCompany/Lib/DemoData.php</file>
+        </exclude>
+    </source>
+</phpunit>

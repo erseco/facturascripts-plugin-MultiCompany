@@ -1,0 +1,66 @@
+{#
+    This file is part of MultiCompany plugin for FacturaScripts.
+    Copyright (C) 2026 Ernesto Serrano <info@ernesto.es>
+#}
+{% set branding = multicompany_branding() %}
+{% if branding.companyId %}
+    {% set companies = multicompany_companies() %}
+    <li class="nav-item dropdown mc-company-switcher">
+        <a class="nav-link dropdown-toggle d-flex align-items-center" href="#" id="mcCompanySwitcher"
+           role="button" data-bs-toggle="dropdown" aria-expanded="false"
+           title="{{ trans('change-company') }}">
+            {% if branding.logoPath %}
+                <img class="mc-switcher-logo" src="{{ asset(branding.logoPath) }}" alt="{{ branding.name }}"/>
+            {% else %}
+                <span class="mc-switcher-avatar"
+                      style="background-color: {{ branding.color }}; color: {{ branding.contrast }}">
+                    {{ branding.label|slice(0, 1)|upper }}
+                </span>
+            {% endif %}
+            <span class="d-none d-lg-inline-block ms-2">{{ branding.label }}</span>
+            <span class="mc-switcher-dot" style="background-color: {{ branding.color }}"></span>
+        </a>
+        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="mcCompanySwitcher">
+            <li>
+                <h6 class="dropdown-header">
+                    <i class="fa-solid fa-building me-1" aria-hidden="true"></i>{{ branding.name }}
+                </h6>
+            </li>
+            {% for company in companies %}
+                <li>
+                    {% if company.selected %}
+                        <span class="dropdown-item active d-flex align-items-center gap-2" aria-current="true">
+                            <span class="mc-option-dot" style="background-color: {{ company.color }}"></span>
+                            <span class="flex-grow-1">{{ company.label }}</span>
+                            <i class="fa-solid fa-check" aria-hidden="true"></i>
+                        </span>
+                    {% else %}
+                        <form method="post" action="{{ asset('SelectCompany') }}" class="mc-switch-form">
+                            {{ formToken() }}
+                            <input type="hidden" name="action" value="select"/>
+                            <input type="hidden" name="idempresa" value="{{ company.companyId }}"/>
+                            <input type="hidden" name="switch" value="1"/>
+                            <button type="submit" class="dropdown-item d-flex align-items-center gap-2">
+                                <span class="mc-option-dot" style="background-color: {{ company.color }}"></span>
+                                <span class="flex-grow-1 text-start">{{ company.label }}</span>
+                            </button>
+                        </form>
+                    {% endif %}
+                </li>
+            {% endfor %}
+            <li>
+                <hr class="dropdown-divider"/>
+            </li>
+            <li>
+                <a class="dropdown-item" href="{{ asset('SelectCompany') }}">
+                    <i class="fa-solid fa-table-cells-large me-2" aria-hidden="true"></i>{{ trans('all-companies') }}
+                </a>
+            </li>
+            <li>
+                <a class="dropdown-item" href="{{ asset('MultiCompanyHome') }}">
+                    <i class="fa-solid fa-house-chimney me-2" aria-hidden="true"></i>{{ trans('multicompany-home') }}
+                </a>
+            </li>
+        </ul>
+    </li>
+{% endif %}

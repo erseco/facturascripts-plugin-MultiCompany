@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    This file is part of MultiCompany plugin for FacturaScripts.
+    Copyright (C) 2026 Ernesto Serrano <info@ernesto.es>
+-->
+<view>
+    <columns>
+        <group name="multicompany-branding" title="multicompany-branding" icon="fa-solid fa-palette"
+              numcolumns="12">
+            <column name="mc-display-name" numcolumns="4" order="100" description="mc-display-name-help">
+                <widget type="text" fieldname="mc_display_name" maxlength="100"/>
+            </column>
+            <column name="mc-label" numcolumns="2" order="110" description="mc-label-help">
+                <widget type="text" fieldname="mc_label" maxlength="50"/>
+            </column>
+            <column name="mc-color" numcolumns="2" order="120" description="mc-color-help">
+                <widget type="color" fieldname="mc_color"/>
+            </column>
+            <column name="mc-logo" numcolumns="4" order="130" description="mc-logo-help">
+                <widget type="library" fieldname="mc_idlogo" icon="fa-solid fa-image" onclick="EditAttachedFile"
+                        accept=".gif,.jpg,.jpeg,.png,.webp"/>
+            </column>
+        </group>
+    </columns>
+    <rows>
+        <row type="actions">
+            <button type="action" label="reset-branding" color="warning" action="reset-multicompany-branding"
+                    icon="fa-solid fa-rotate-left" confirm="true" hint="reset-branding-hint"/>
+        </row>
+    </rows>
+</view>

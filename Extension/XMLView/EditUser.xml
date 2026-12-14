@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    This file is part of MultiCompany plugin for FacturaScripts.
+    Copyright (C) 2026 Ernesto Serrano <info@ernesto.es>
+-->
+<view>
+    <rows>
+        <row type="actions">
+            <button type="action" label="assign-all-companies" color="info" action="assign-all-companies"
+                    level="99" icon="fa-solid fa-building-circle-check" hint="assign-all-companies-hint"/>
+        </row>
+    </rows>
+</view>

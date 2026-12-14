@@ -1,0 +1,278 @@
+# MultiCompany para FacturaScripts
+
+[![codecov](https://codecov.io/gh/erseco/facturascripts-plugin-MultiCompany/branch/main/graph/badge.svg)](https://codecov.io/gh/erseco/facturascripts-plugin-MultiCompany)
+
+Plugin para FacturaScripts que permite trabajar con varias empresas en la misma
+instalación: selección obligatoria de empresa al iniciar sesión, permisos de
+acceso por usuario, selector global de empresa, identidad visual propia de cada
+empresa y control de acceso consciente de la empresa activa.
+
+<a href="https://erseco.github.io/facturascripts-playground/?blueprint=https%3A%2F%2Fraw.githubusercontent.com%2Ferseco%2Ffacturascripts-plugin-MultiCompany%2Frefs%2Fheads%2Fmain%2Fblueprint.json">
+  <img src="https://raw.githubusercontent.com/erseco/facturascripts-playground/main/ogimage.png" alt="Probar MultiCompany en FacturaScripts Playground" width="220">
+</a><br>
+<small><a href="https://erseco.github.io/facturascripts-playground/?blueprint=https%3A%2F%2Fraw.githubusercontent.com%2Ferseco%2Ffacturascripts-plugin-MultiCompany%2Frefs%2Fheads%2Fmain%2Fblueprint.json">Probar en FacturaScripts Playground</a></small>
+
+![Selección obligatoria de empresa](.github/screenshot-select-company.png)
+
+## Qué aporta
+
+FacturaScripts ya permite tener varias empresas y asignar una empresa
+predeterminada a cada usuario. MultiCompany convierte esas piezas nativas en un
+flujo de trabajo seguro:
+
+- **Selección obligatoria tras autenticarse**, incluso para administradores y
+  aunque el usuario solo tenga una empresa.
+- **Permisos explícitos usuario-empresa** con política de denegación por
+  defecto para los no administradores.
+- **Selector global de empresa** en la barra de navegación, sin cerrar sesión.
+- **Colores y logotipos por empresa**, aplicados de inmediato al cambiar.
+- **Contexto de empresa por sesión de navegador**, sin depender de la
+  preferencia guardada en el usuario.
+- **Filtrado y autorización en el servidor** de listados, fichas y escrituras.
+
+## Selección obligatoria de empresa
+
+Después de cada autenticación, la primera pantalla es la selección de empresa:
+
+```
+Login → Seleccionar empresa → Aplicación FacturaScripts
+```
+
+- Se muestra siempre tras una sesión nueva, también al administrador.
+- No se preselecciona la empresa anterior ni la predeterminada.
+- La selección se conserva durante la navegación normal de esa sesión.
+- Al cerrar sesión (o al caducar la sesión) se pierde: el token de selección
+  está firmado con la `logkey` del usuario, que FacturaScripts renueva en cada
+  login y logout.
+- Un acceso directo por URL antes de seleccionar se redirige a la pantalla de
+  selección; el destino seguro se conserva.
+- Los usuarios sin ninguna empresa autorizada ven un mensaje claro y pueden
+  cerrar sesión. Nunca se les concede acceso a todas las empresas como
+  solución de emergencia.
+
+![Selector de empresa en la barra de navegación](.github/screenshot-switcher.png)
+
+## Permisos usuario-empresa
+
+La relación muchos-a-muchos se guarda en la tabla
+`multicompany_user_company` (clave única `nick + idempresa`, claves foráneas
+con borrado en cascada).
+
+| Usuario | Atlántico | Teide | Norte |
+|---|---|---|---|
+| Administrador | Sí | Sí | Sí |
+| Contable | Sí | Sí | No |
+| Usuario restringido | No | No | Sí |
+| Usuario sin empresa | No | No | No |
+
+- Los administradores conservan el privilegio global nativo.
+- Los demás usuarios solo ven las empresas asignadas explícitamente.
+- Una asignación no concede permisos de rol adicionales: los permisos de
+  página de FacturaScripts siguen aplicándose.
+- Los permisos se revalidan en cada petición: una revocación surte efecto sin
+  que el usuario tenga que volver a iniciar sesión.
+- Solo los administradores pueden crear, modificar o eliminar asignaciones.
+
+Desde **Administración → Usuarios → (usuario)** se añade la pestaña
+**Empresas**, con las asignaciones actuales y un botón para asignar todas las
+empresas existentes en ese momento. Las empresas creadas después no se asignan
+automáticamente. **Administración → Asignaciones usuario-empresa** ofrece la
+visión centralizada.
+
+![Asignaciones usuario-empresa](.github/screenshot-user-companies.png)
+
+## Selector global de empresa
+
+Una vez seleccionada, la empresa activa aparece en la barra de navegación con
+su logotipo (o inicial y color), su etiqueta y un punto de color. El desplegable
+permite:
+
+- Cambiar a otra empresa autorizada.
+- Volver a la pantalla completa de selección.
+- Ir al inicio de la empresa activa.
+
+El cambio se hace mediante una petición POST autenticada y protegida con el
+token CSRF nativo. El identificador de empresa enviado por el navegador se
+valida siempre en el servidor.
+
+## Identidad visual por empresa
+
+En **Administración → Empresas → (empresa)** se añade la sección
+**Identidad visual de la aplicación**:
+
+- Nombre de aplicación y etiqueta corta opcionales.
+- Color primario (selector de color nativo, validado en el servidor).
+- Logotipo de aplicación opcional, con vista previa en vivo.
+- Botón para restablecer la identidad.
+
+El color se aplica con variables CSS de Bootstrap (`--bs-primary`,
+`--bs-primary-rgb`), y el texto de la barra se ajusta según el contraste WCAG.
+Si no hay color configurado se usa el color por defecto; si no hay logotipo de
+aplicación se reutiliza el logotipo nativo de la empresa.
+
+![Identidad visual de empresa](.github/screenshot-branding.png)
+
+### Capturas del flujo
+
+<p>
+  <img src=".github/screenshot-company-atlantico.png" alt="Empresa Atlántico en azul" width="360">
+  <img src=".github/screenshot-company-teide.png" alt="Empresa Teide en verde" width="360">
+  <img src=".github/screenshot-company-list.png" alt="Listado acotado a la empresa activa" width="360">
+</p>
+
+El logotipo de aplicación usa una columna propia (`mc_idlogo`) y **no**
+sustituye a `Empresa::idlogo`, que es el que usan las facturas y documentos
+legales. Cambiar el branding no altera los PDF legales.
+
+## Empresas y contexto contable
+
+Cada empresa mantiene su propio contexto:
+
+- Ejercicios, asientos, cuentas, subcuentas y partidas.
+- Facturas, albaranes, pedidos y presupuestos de cliente y proveedor.
+- Pagos, recibos, cuentas bancarias, formas de pago y secuencias de documentos.
+- Almacenes, series documentales (globales en el esquema del núcleo) y
+  numeración por ejercicio/empresa.
+
+El contexto activo de la empresa se aplica en memoria sobre el usuario
+autenticado; **nunca** se escribe en `User::idempresa` como prueba de la
+selección. Así dos pestañas o sesiones del mismo usuario no se pisan entre sí y
+una preferencia guardada no se confunde con una selección explícita.
+
+## Datos compartidos y aislamiento
+
+FacturaScripts no aísla todas las tablas por empresa. MultiCompany filtra lo
+que el esquema del núcleo permite filtrar y documenta el resto:
+
+| Tipo de dato | Ejemplos | Comportamiento |
+|---|---|---|
+| Propiedad directa de empresa | `facturascli`, `facturasprov`, `asientos`, `ejercicios`, `almacenes`, `cuentasbanco`, `recibospagos*` | Filtrar por `idempresa` y validar en escritura |
+| Propiedad indirecta | líneas de documentos, partidas, subcuentas | Validar por el padre (`idfactura`, `idasiento`, `codejercicio`) |
+| Datos maestros compartidos | `clientes`, `proveedores`, `productos`, `familias`, `impuestos`, `divisas`, `series` | Compartidos entre empresas, como en el núcleo |
+| Configuración global | `settings`, `pages`, `roles`, `attached_files` | Administrativa, no se filtra |
+| Archivos adjuntos | biblioteca global de archivos | Restringida para no administradores; ver limitaciones |
+
+El detalle completo está en [`docs/data-isolation.md`](docs/data-isolation.md).
+
+### Nativo, MultiCompany y multi-tenant
+
+- **Nativo de FacturaScripts**: varias empresas, una empresa predeterminada por
+  usuario y datos con `idempresa` en las tablas que lo soportan. No hay
+  autorización por empresa ni selección obligatoria.
+- **MultiCompany**: añade autorización por empresa, contexto de sesión,
+  selección obligatoria, branding y filtrado/validación sobre los puntos de
+  extensión soportados.
+- **Multi-tenant completo**: exigiría aislar también datos maestros, archivos,
+  API, tareas de fondo y todas las consultas del núcleo. MultiCompany **no**
+  garantiza esa separación completa; para inquilinos que no confían entre sí
+  sigue siendo recomendable una instalación independiente por inquilino.
+
+## Aviso al desactivar el plugin
+
+> **Importante**: las restricciones de acceso por empresa las aporta
+> MultiCompany. Si desactivas el plugin, los usuarios vuelven al comportamiento
+> nativo de FacturaScripts y pueden ver los datos de todas las empresas que su
+> rol permita. Los datos de asignación y branding se conservan, pero dejan de
+> aplicarse. No desactives el plugin si dependes de sus restricciones en un
+> entorno con usuarios no confiables.
+
+## Requisitos
+
+- FacturaScripts 2026 o superior.
+- PHP 8.1 o superior.
+- MySQL/MariaDB o SQLite (el núcleo de FacturaScripts 2026 admite ambos).
+
+## Instalación
+
+1. Descarga el ZIP desde la forja de plugins de FacturaScripts o desde las
+   releases de GitHub.
+2. En FacturaScripts, ve a **Administración → Plugins**, sube el ZIP y activa
+   **MultiCompany**.
+3. El despliegue crea la tabla `multicompany_user_company` y añade las columnas
+   de branding a `empresas` de forma idempotente.
+
+## Configuración inicial
+
+1. Entra como administrador. La primera vez se te pedirá seleccionar empresa;
+   como administrador puedes seguir accediendo a **Empresas** y **Usuarios**
+   antes de seleccionar, para configurar el sistema. Puedes ir a
+   **Administración → Empresas** para crear las que necesites.
+2. Crea o revisa los usuarios en **Administración → Usuarios**.
+3. En la pestaña **Empresas** de cada usuario asigna las empresas permitidas.
+   Los administradores no necesitan asignaciones.
+4. En la ficha de cada empresa configura color, logotipo y nombre de
+   aplicación.
+5. Cierra sesión y comprueba el flujo completo con cada usuario.
+
+## Desarrollo
+
+```bash
+make up          # arranca FacturaScripts + MariaDB (http://localhost:8080)
+make upd         # igual, en segundo plano
+make down        # para los contenedores
+make clean       # para y elimina los volúmenes del entorno aislado
+make fresh       # limpia y vuelve a arrancar
+make shell       # shell dentro del contenedor
+make logs        # logs en directo
+make lint        # PHP CodeSniffer
+make format      # PHP CS Fixer
+make test        # PHPUnit dentro del contenedor
+make deploy      # redespliega plugins y reconstruye Dinamic
+make package VERSION=1.0   # genera dist/MultiCompany-1.0.zip
+```
+
+Credenciales del entorno de desarrollo: `admin/admin`. Los usuarios de
+demostración (`contable`, `restringido`, `sinempresa`) usan `Demo1234!`.
+
+## Pruebas
+
+- Pruebas unitarias de validación de color, contraste, tokens de selección y
+  redirecciones seguras.
+- Pruebas de integración contra una instalación real de FacturaScripts:
+  permisos, revocación, contexto de sesión, filtrado de listados, IDOR,
+  guardas de escritura de empresa cruzada y formularios obsoletos.
+- Cobertura mínima aplicada en CI sobre la lógica de seguridad (`Lib`, `Model`
+  e `Init`).
+
+## Empaquetado y release
+
+`make package VERSION=1.0` genera un ZIP con un directorio superior
+`MultiCompany/` y sin archivos de desarrollo. Las etiquetas de versión válidas
+para FacturaScripts son enteras o con un decimal (`1`, `1.2`): el workflow de
+release valida la etiqueta, actualiza `facturascripts.ini` dentro del artefacto,
+crea la release de GitHub y adjunta `MultiCompany-VERSION.zip`.
+
+La publicación en la forja de FacturaScripts es opcional: solo se ejecuta si
+existen los secretos `FS_FORJA_USER`/`FS_FORJA_PASSWORD` y la variable
+`FS_FORJA_PUBLISH=true`. Si faltan, la release de GitHub se crea igualmente.
+
+## Playground
+
+El [blueprint](blueprint.json) carga el plugin desde la rama `main`. El
+Playground no permite crear empresas ni usuarios desde el esquema del
+blueprint, así que tras el login automático el administrador llega a la
+pantalla de selección de empresa y puede crear los datos de demostración
+(Atlántico, Teide y Norte) desde el botón **Datos de demostración**. Es un paso
+explícito: no se crean datos de demostración automáticamente.
+
+## Limitaciones conocidas
+
+- La API del núcleo no tiene parámetro de contexto de empresa: las claves API
+  de usuarios no administradores se rechazan mientras MultiCompany está activo.
+- La biblioteca global de archivos adjuntos no está aislada por empresa; se
+  restringe para no administradores, pero una URL de archivo ya conocida no
+  se puede atribuir a una empresa.
+- Los controladores globales (por ejemplo el panel de inicio o los informes
+  contables agregados) no están acotados por empresa; para usuarios no
+  administradores se redirigen a una página segura.
+- Las tareas de cron y los procesos CLI no tienen sesión de navegador: operan
+  globalmente, como en el núcleo.
+- El núcleo mantiene una única `logkey` por usuario: iniciar sesión en otro
+  navegador invalida la sesión anterior. MultiCompany respeta ese
+  comportamiento y no comparte la selección entre sesiones.
+- No sustituye a una instalación independiente por inquilino cuando se
+  necesita aislamiento completo.
+
+## Licencia
+
+LGPL-3.0-or-later. Consulta [LICENSE](LICENSE).

@@ -1,0 +1,133 @@
+<?php
+
+/**
+ * This file is part of MultiCompany plugin for FacturaScripts.
+ * Copyright (C) 2026 Ernesto Serrano <info@ernesto.es>
+ * Licensed under the GNU Lesser General Public License, version 3 or later.
+ */
+
+namespace FacturaScripts\Plugins\MultiCompany\Controller;
+
+use FacturaScripts\Core\Base\Controller;
+use FacturaScripts\Core\Tools;
+use FacturaScripts\Plugins\MultiCompany\Lib\CompanyAccessManager;
+use FacturaScripts\Plugins\MultiCompany\Lib\CompanyCatalog;
+use FacturaScripts\Plugins\MultiCompany\Lib\CompanyContext;
+use FacturaScripts\Plugins\MultiCompany\Lib\CompanyGate;
+use FacturaScripts\Plugins\MultiCompany\Lib\ControllerAccessTrait;
+use FacturaScripts\Plugins\MultiCompany\Lib\SafeRedirect;
+use FacturaScripts\Plugins\MultiCompany\Lib\SelectionToken;
+
+/**
+ * Forced company selection screen.
+ */
+class SelectCompany extends Controller
+{
+    use ControllerAccessTrait;
+
+    /** @var bool */
+    public $canManageCompanies = false;
+
+    /** @var array */
+    public $companies = [];
+
+    /** @var bool */
+    public $hasCompanies = false;
+
+    /** @var bool */
+    public $isAdmin = false;
+
+    /** @var string */
+    public $logoutUrl = '';
+
+    /** @var string */
+    public $redirect = '';
+
+    /** @var int|null */
+    public $selectedCompany;
+
+    /** @var string */
+    public $warning = '';
+
+    public function getPageData(): array
+    {
+        return [
+            'name' => 'SelectCompany',
+            'title' => 'select-company',
+            'icon' => 'fa-solid fa-building',
+            'menu' => 'admin',
+            'submenu' => null,
+            'showonmenu' => false,
+            'ordernum' => 100,
+        ];
+    }
+
+    public function privateCore(&$response, $user, $permissions)
+    {
+        $this->prepareCore($response, $user, $permissions);
+
+        if ('select' === $this->request->inputOrQuery('action', '')) {
+            $this->selectAction();
+        }
+
+        $this->isAdmin = (bool)$user->admin;
+        $this->canManageCompanies = (bool)$user->admin;
+        $this->companies = CompanyCatalog::forUser($user);
+        $this->hasCompanies = !empty($this->companies);
+        $this->selectedCompany = CompanyContext::companyId();
+        $this->warning = (string)$this->request->query('warning', '');
+        $this->redirect = SafeRedirect::sanitize(
+            (string)$this->request->query('redirect', ''),
+            static function (string $controller) use ($user): bool {
+                return $user->admin || CompanyGate::isControllerAllowedForRestricted($controller);
+            }
+        );
+        $this->logoutUrl = CompanyGate::url('login') . '?action=logout&multireqtoken='
+            . $this->multiRequestProtection->newToken();
+    }
+
+    public function publicCore(&$response)
+    {
+        parent::publicCore($response);
+        $response->header('Location', CompanyGate::url('login'));
+        $this->setTemplate(false);
+    }
+
+    private function selectAction(): void
+    {
+        if (false === $this->validateFormToken()) {
+            return;
+        }
+
+        $companyId = (int)$this->request->input('idempresa', 0);
+        if (false === CompanyAccessManager::canAccess($this->user, $companyId)) {
+            Tools::log()->warning('multicompany-company-not-allowed');
+            return;
+        }
+
+        $token = SelectionToken::create($companyId, (string)$this->user->nick, (string)$this->user->logkey);
+        setcookie(CompanyContext::COOKIE_NAME, $token, [
+            'expires' => 0,
+            'path' => CompanyContext::cookiePath(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+            'secure' => $this->request->isSecure(),
+        ]);
+        CompanyContext::select($companyId, (string)$this->user->nick, (bool)$this->user->admin);
+
+        if ($this->request->input('switch', '') === '1') {
+            header('Location: ' . CompanyGate::url('MultiCompanyHome'));
+            exit;
+        }
+
+        $target = SafeRedirect::sanitize(
+            (string)$this->request->input('redirect', ''),
+            function (string $controller): bool {
+                return $this->user->admin || CompanyGate::isControllerAllowedForRestricted($controller);
+            }
+        );
+
+        header('Location: ' . CompanyGate::url(ltrim($target, '/')));
+        exit;
+    }
+}

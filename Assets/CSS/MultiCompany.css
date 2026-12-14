@@ -1,0 +1,60 @@
+/*
+ * This file is part of MultiCompany plugin for FacturaScripts.
+ * Copyright (C) 2026 Ernesto Serrano <info@ernesto.es>
+ */
+
+.mc-company-switcher .mc-switcher-logo {
+    width: 28px;
+    height: 28px;
+    object-fit: contain;
+    border-radius: 4px;
+    background-color: #fff;
+    padding: 2px;
+}
+
+.mc-company-switcher .mc-switcher-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 4px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.mc-company-switcher .mc-switcher-dot,
+.mc-option-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, .7);
+    flex: 0 0 auto;
+}
+
+.mc-option-dot {
+    border-color: rgba(0, 0, 0, .15);
+    width: 12px;
+    height: 12px;
+}
+
+.mc-company-switcher .dropdown-menu {
+    min-width: 16rem;
+    max-height: 80vh;
+    overflow-y: auto;
+}
+
+.mc-switch-form {
+    margin: 0;
+}
+
+.mc-switch-form .dropdown-item {
+    width: 100%;
+}
+
+@media (max-width: 575.98px) {
+    .mc-company-switcher .dropdown-menu {
+        min-width: 12rem;
+    }
+}

@@ -1,0 +1,44 @@
+/*
+ * This file is part of MultiCompany plugin for FacturaScripts.
+ * Copyright (C) 2026 Ernesto Serrano <info@ernesto.es>
+ */
+
+.mc-branding-preview {
+    border-radius: .5rem;
+    overflow: hidden;
+    border: 1px solid rgba(0, 0, 0, .125);
+    background-color: #fff;
+}
+
+.mc-branding-preview-bar {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .75rem 1rem;
+    font-weight: 600;
+}
+
+.mc-branding-preview-logo {
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+    border-radius: 4px;
+    background-color: #fff;
+    padding: 2px;
+}
+
+.mc-branding-preview-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 4px;
+    font-weight: 700;
+}
+
+.mc-branding-preview-body {
+    padding: .75rem 1rem;
+    color: #6c757d;
+    font-size: .875rem;
+}

@@ -1,0 +1,98 @@
+{#
+    This file is part of MultiCompany plugin for FacturaScripts.
+    Copyright (C) 2026 Ernesto Serrano <info@ernesto.es>
+#}
+{% extends "Master/MicroTemplate.html.twig" %}
+
+{% block css %}
+    {{ parent() }}
+    <link rel="stylesheet" href="{{ asset('Plugins/MultiCompany/Assets/CSS/SelectCompany.css') }}"/>
+{% endblock %}
+
+{% block body %}
+    <div class="mc-select-page">
+        <div class="container py-4 py-md-5">
+            <header class="text-center mb-4 mb-md-5">
+                <img class="mc-select-logo mb-3" src="{{ asset('Dinamic/Assets/Images/horizontal-logo.png') }}"
+                     alt="FacturaScripts"/>
+                <h1 class="h3 mb-2">{{ trans('select-company') }}</h1>
+                <p class="text-muted mb-0">{{ trans('select-company-help') }}</p>
+            </header>
+
+            {% if fsc.warning %}
+                <div class="alert alert-warning" role="alert">{{ trans(fsc.warning) }}</div>
+            {% endif %}
+
+            {% if fsc.hasCompanies %}
+                <div class="row g-3 justify-content-center">
+                    {% for company in fsc.companies %}
+                        <div class="col-12 col-sm-6 col-lg-4">
+                            <form method="post" action="{{ asset('SelectCompany') }}" class="h-100">
+                                {{ formToken() }}
+                                <input type="hidden" name="action" value="select"/>
+                                <input type="hidden" name="idempresa" value="{{ company.companyId }}"/>
+                                <input type="hidden" name="redirect" value="{{ fsc.redirect }}"/>
+                                <button type="submit" class="mc-company-card h-100 w-100 text-start"
+                                        aria-label="{{ trans('enter-company') }}: {{ company.name }}">
+                                    <span class="mc-company-card-color" style="background-color: {{ company.color }}"></span>
+                                    <span class="mc-company-card-body">
+                                        <span class="mc-company-card-logo">
+                                            {% if company.logoPath %}
+                                                <img src="{{ asset(company.logoPath) }}" alt="{{ company.name }}"/>
+                                            {% else %}
+                                                <span class="mc-company-card-avatar"
+                                                      style="background-color: {{ company.color }}; color: {{ company.contrast }}">
+                                                    {{ company.label|slice(0, 1)|upper }}
+                                                </span>
+                                            {% endif %}
+                                        </span>
+                                        <span class="mc-company-card-name">
+                                            {{ company.name }}
+                                            {% if company.selected %}
+                                                <span class="badge text-bg-secondary">{{ trans('active') }}</span>
+                                            {% endif %}
+                                        </span>
+                                        <span class="mc-company-card-legal">{{ company.legalName }}</span>
+                                        {% if company.cifnif %}
+                                            <span class="mc-company-card-cif">{{ company.cifnif }}</span>
+                                        {% endif %}
+                                        <span class="mc-company-card-enter">
+                                            <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                                            {{ trans('enter-company') }}
+                                        </span>
+                                    </span>
+                                </button>
+                            </form>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="alert alert-danger" role="alert">
+                    <h2 class="h5"><i class="fa-solid fa-ban me-2" aria-hidden="true"></i>{{ trans('access-denied') }}</h2>
+                    <p class="mb-0">{{ trans('multicompany-no-companies') }}</p>
+                </div>
+            {% endif %}
+
+            <footer class="text-center mt-4 mt-md-5">
+                {% if fsc.canManageCompanies %}
+                    <a class="btn btn-outline-secondary btn-sm me-2" href="{{ asset('ListEmpresa') }}">
+                        <i class="fa-solid fa-building me-1" aria-hidden="true"></i>{{ trans('companies') }}
+                    </a>
+                    <a class="btn btn-outline-secondary btn-sm me-2" href="{{ asset('ListUser') }}">
+                        <i class="fa-solid fa-users me-1" aria-hidden="true"></i>{{ trans('users') }}
+                    </a>
+                    <a class="btn btn-outline-secondary btn-sm me-2"
+                       href="{{ asset('ListMultiCompanyUserCompany') }}">
+                        <i class="fa-solid fa-users-gear me-1" aria-hidden="true"></i>{{ trans('user-company-assignments') }}
+                    </a>
+                    <a class="btn btn-outline-secondary btn-sm me-2" href="{{ asset('MultiCompanyDemo') }}">
+                        <i class="fa-solid fa-flask me-1" aria-hidden="true"></i>{{ trans('multicompany-demo') }}
+                    </a>
+                {% endif %}
+                <a class="btn btn-link btn-sm" href="{{ fsc.logoutUrl }}">
+                    <i class="fa-solid fa-right-from-bracket me-1" aria-hidden="true"></i>{{ trans('logout') }}
+                </a>
+            </footer>
+        </div>
+    </div>
+{% endblock %}

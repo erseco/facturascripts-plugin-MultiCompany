@@ -1,0 +1,115 @@
+{#
+    This file is part of MultiCompany plugin for FacturaScripts.
+    Copyright (C) 2026 Ernesto Serrano <info@ernesto.es>
+#}
+{% extends "Master/MenuBghTemplate.html.twig" %}
+
+{% block body %}
+    <div class="container-fluid mt-3">
+        {% if fsc.deniedController %}
+            <div class="alert alert-warning" role="alert">
+                <i class="fa-solid fa-lock me-2" aria-hidden="true"></i>
+                {{ trans('multicompany-controller-not-available', {'%controller%': fsc.deniedController}) }}
+            </div>
+        {% endif %}
+
+        <div class="card shadow-sm mb-4 mc-company-hero"
+             style="border-left: 6px solid {{ fsc.branding.color }};">
+            <div class="card-body d-flex flex-wrap align-items-center gap-3">
+                {% if fsc.branding.logoPath %}
+                    <img class="mc-company-hero-logo" src="{{ asset(fsc.branding.logoPath) }}"
+                         alt="{{ fsc.branding.name }}"/>
+                {% else %}
+                    <span class="mc-company-hero-avatar"
+                          style="background-color: {{ fsc.branding.color }}; color: {{ fsc.branding.contrast }}">
+                        {{ fsc.branding.label|slice(0, 1)|upper }}
+                    </span>
+                {% endif %}
+                <div class="flex-grow-1">
+                    <h1 class="h4 mb-1">{{ fsc.branding.name }}</h1>
+                    <p class="text-muted mb-0">
+                        {{ fsc.branding.legalName }}
+                        {% if fsc.branding.cifnif %}&middot; {{ fsc.branding.cifnif }}{% endif %}
+                    </p>
+                </div>
+                <a class="btn btn-outline-secondary btn-sm" href="{{ asset('SelectCompany') }}">
+                    <i class="fa-solid fa-repeat me-1" aria-hidden="true"></i>{{ trans('change-company') }}
+                </a>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-4">
+            {% if fsc.stats['customer-invoices'] is defined %}
+                <div class="col-6 col-md-4">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-body text-center">
+                            <div class="fs-3 fw-bold">{{ fsc.stats['customer-invoices'] }}</div>
+                            <div class="text-muted small">{{ trans('customer-invoices') }}</div>
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+            {% if fsc.stats['supplier-invoices'] is defined %}
+                <div class="col-6 col-md-4">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-body text-center">
+                            <div class="fs-3 fw-bold">{{ fsc.stats['supplier-invoices'] }}</div>
+                            <div class="text-muted small">{{ trans('supplier-invoices') }}</div>
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+            {% if fsc.stats['accounting-entries'] is defined %}
+                <div class="col-6 col-md-4">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-body text-center">
+                            <div class="fs-3 fw-bold">{{ fsc.stats['accounting-entries'] }}</div>
+                            <div class="text-muted small">{{ trans('accounting-entries') }}</div>
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="row g-3">
+            <div class="col-12 col-lg-6">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header">
+                        <i class="fa-solid fa-arrow-right me-2" aria-hidden="true"></i>{{ trans('go-to') }}
+                    </div>
+                    <div class="list-group list-group-flush">
+                        {% for link in fsc.links %}
+                            <a class="list-group-item list-group-item-action" href="{{ asset(link.url) }}">
+                                <i class="{{ link.icon }} me-2" aria-hidden="true"></i>{{ trans(link.label) }}
+                            </a>
+                        {% else %}
+                            <div class="list-group-item text-muted">{{ trans('no-data') }}</div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-lg-6">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header">
+                        <i class="fa-regular fa-calendar me-2" aria-hidden="true"></i>{{ trans('exercises') }}
+                    </div>
+                    <div class="list-group list-group-flush">
+                        {% for exercise in fsc.exercises %}
+                            <div class="list-group-item d-flex justify-content-between align-items-center">
+                                <span>
+                                    {{ exercise.nombre }}
+                                    <small class="text-muted d-block">
+                                        {{ exercise.fechainicio }} &ndash; {{ exercise.fechafin }}
+                                    </small>
+                                </span>
+                                <span class="badge text-bg-secondary">{{ exercise.codejercicio }}</span>
+                            </div>
+                        {% else %}
+                            <div class="list-group-item text-muted">{{ trans('no-data') }}</div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}

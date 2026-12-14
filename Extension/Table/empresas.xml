@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    MultiCompany branding columns merged into the core empresas table.
+    The native idlogo column is kept untouched because legal PDFs use it.
+-->
+<table>
+    <column>
+        <name>mc_color</name>
+        <type>character varying(7)</type>
+    </column>
+    <column>
+        <name>mc_idlogo</name>
+        <type>integer</type>
+    </column>
+    <column>
+        <name>mc_label</name>
+        <type>character varying(50)</type>
+    </column>
+    <column>
+        <name>mc_display_name</name>
+        <type>character varying(100)</type>
+    </column>
+    <constraint>
+        <name>ca_empresas_mc_attached_files</name>
+        <type>FOREIGN KEY (mc_idlogo) REFERENCES attached_files (idfile) ON DELETE SET NULL ON UPDATE CASCADE</type>
+    </constraint>
+</table>

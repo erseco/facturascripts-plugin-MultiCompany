@@ -1,0 +1,22 @@
+{#
+    This file is part of MultiCompany plugin for FacturaScripts.
+    Copyright (C) 2026 Ernesto Serrano <info@ernesto.es>
+#}
+{% set branding = multicompany_branding() %}
+{% if branding.companyId %}
+    <script>
+        window.mcTranslations = {
+            confirmSwitch: {{ trans('multicompany-confirm-switch')|json_encode|raw }}
+        };
+        window.mcContextCompany = {{ branding.companyId }};
+    </script>
+    <script src="{{ asset('Plugins/MultiCompany/Assets/JS/MultiCompany.js') }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var company = {{ (branding.label ~ ' · ')|json_encode|raw }};
+            if (document.title.indexOf(company) !== 0) {
+                document.title = company + document.title;
+            }
+        });
+    </script>
+{% endif %}
