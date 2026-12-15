@@ -75,7 +75,10 @@ final class SafeRedirectTest extends TestCase
         };
 
         self::assertSame(SafeRedirect::DEFAULT_TARGET, SafeRedirect::sanitize('', $allowed));
-        self::assertSame(SafeRedirect::DEFAULT_TARGET, SafeRedirect::sanitize('/ListCliente' . str_repeat('a', 2100), $allowed));
+        self::assertSame(
+            SafeRedirect::DEFAULT_TARGET,
+            SafeRedirect::sanitize('/ListCliente' . str_repeat('a', 2100), $allowed)
+        );
         self::assertSame(SafeRedirect::DEFAULT_TARGET, SafeRedirect::sanitize('http://user@example.com/', $allowed));
     }
 

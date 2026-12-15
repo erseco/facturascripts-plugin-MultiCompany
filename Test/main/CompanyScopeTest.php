@@ -116,7 +116,12 @@ final class CompanyScopeTest extends TestCase
         $this->createWarehouse($company);
         $this->useCompanyContext((int)$company->idempresa, 'tester', true);
 
-        $view = new class ('ListStock', 'Stock', 'FacturaScripts\\Dinamic\\Model\\Join\\StockProducto', '') extends ListView {
+        $view = new class (
+            'ListStock',
+            'Stock',
+            'FacturaScripts\\Dinamic\\Model\\Join\\StockProducto',
+            ''
+        ) extends ListView {
             public function loadData($code = '', $where = [], $order = [], $offset = -1, $limit = -1)
             {
                 $this->where = array_merge($this->where, $where);
