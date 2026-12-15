@@ -56,6 +56,10 @@ test.describe('MultiCompany', () => {
     test('branding follows the active company', async ({ page }) => {
         await login(page);
         const teideId = await companyIdFromCard(page, 'Teide');
+        const atlanticoCard = page.locator('.mc-company-card', { hasText: 'Atlántico' }).first();
+        const stripe = await atlanticoCard.locator('.mc-company-card-color')
+            .evaluate((element) => getComputedStyle(element).backgroundColor);
+        expect(stripe).toBe('rgb(37, 99, 235)');
         await selectCompany(page, 'Atlántico');
         expect(await primaryColor(page)).toBe('#2563eb');
 
