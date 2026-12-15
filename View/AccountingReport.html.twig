@@ -5,7 +5,7 @@
 {% extends "Master/MenuBghTemplate.html.twig" %}
 
 {% set baseUrl = asset(fsc.url()) %}
-{% set query = '?codejercicio=' ~ fsc.exerciseCode|url_encode ~ '&desde=' ~ fsc.fromDate|url_encode ~ '&hasta=' ~ fsc.toDate|url_encode %}
+{% set query = '?codejercicio=' ~ fsc.exerciseCode|url_encode ~ '&desde=' ~ fsc.fromDate|url_encode ~ '&hasta=' ~ fsc.toDate|url_encode ~ (fsc.withClosing ? '&closing=1' : '') %}
 
 {% block body %}
     <div class="container-fluid mt-3">
@@ -44,6 +44,15 @@
                         <label class="form-label" for="hasta">{{ trans('to-date') }}</label>
                         <input class="form-control" type="date" id="hasta" name="hasta" value="{{ fsc.toDate }}"/>
                     </div>
+                    {% if fsc.reportType == 'trial' %}
+                        <div class="col-12">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="closing" name="closing" value="1"
+                                        {{ fsc.withClosing ? 'checked' : '' }}/>
+                                <label class="form-check-label" for="closing">{{ trans('multicompany-include-closing') }}</label>
+                            </div>
+                        </div>
+                    {% endif %}
                     <div class="col-12 col-md-2">
                         <button class="btn btn-primary w-100" type="submit">
                             <i class="fa-solid fa-search me-1" aria-hidden="true"></i>{{ trans('search') }}
@@ -57,6 +66,10 @@
             <div class="card shadow-sm mb-3">
                 <div class="card-header d-flex flex-wrap align-items-center gap-2">
                     <span><i class="fa-regular fa-calendar me-1" aria-hidden="true"></i>{{ fsc.fromDate }} &ndash; {{ fsc.toDate }}</span>
+                    {% if fsc.reportType == 'trial' %}
+                        <span class="badge text-bg-light">{{ trans(fsc.withClosing ? 'multicompany-after-closing' : 'multicompany-before-closing') }}</span>
+                    {% endif %}
+                    {% if not fsc.warning %}
                     <span class="ms-auto d-flex gap-2">
                         <a class="btn btn-sm btn-outline-danger" href="{{ baseUrl }}{{ query }}&action=export&option=PDF">
                             <i class="fa-regular fa-file-pdf me-1" aria-hidden="true"></i>PDF
@@ -65,6 +78,7 @@
                             <i class="fa-regular fa-file-excel me-1" aria-hidden="true"></i>CSV
                         </a>
                     </span>
+                    {% endif %}
                 </div>
 
                 {% if fsc.reportType == 'trial' %}
@@ -161,18 +175,23 @@
                                                 <th>{{ trans('tax') }}</th>
                                                 <th class="text-end">{{ trans('base') }}</th>
                                                 <th class="text-end">{{ trans('tax') }}</th>
+                                                <th class="text-end">{{ trans('surcharge') }}</th>
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            {% for rate, data in fsc.summary[key].rates %}
+                                            {% for data in fsc.summary[key].rates %}
                                                 <tr>
-                                                    <td>{{ rate }} %</td>
+                                                    <td>{{ data.rate }} %{% if data.surcharge_rate > 0 %} + {{ data.surcharge_rate }} %{% endif %}</td>
                                                     <td class="text-end">{{ money(data.base) }}</td>
                                                     <td class="text-end">{{ money(data.tax) }}</td>
+                                                    <td class="text-end">{{ money(data.surcharge) }}</td>
                                                 </tr>
                                             {% else %}
-                                                <tr><td colspan="3" class="text-muted">{{ trans('no-data') }}</td></tr>
+                                                <tr><td colspan="4" class="text-muted">{{ trans('no-data') }}</td></tr>
                                             {% endfor %}
+                                            {% if not fsc.summary[key].breakdown_complete %}
+                                                <tr><td colspan="4" class="text-warning small">{{ trans('multicompany-breakdown-incomplete') }}</td></tr>
+                                            {% endif %}
                                         </tbody>
                                     </table>
                                 </div>

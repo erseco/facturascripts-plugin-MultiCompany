@@ -37,28 +37,55 @@ class TaxSummary extends AccountingReportController
 
     protected function exportHeaders(): array
     {
-        return [Tools::trans('concept'), Tools::trans('base'), Tools::trans('tax'), Tools::trans('total')];
+        return [
+            Tools::trans('concept'),
+            Tools::trans('documents'),
+            Tools::trans('base'),
+            Tools::trans('tax'),
+            Tools::trans('surcharge'),
+            Tools::trans('withholdings'),
+            Tools::trans('total'),
+        ];
     }
 
+    /** Same figures as the page: totals per side, then the per-rate breakdown. */
     protected function exportRows(): array
     {
         $headers = $this->exportHeaders();
+        $row = function (string $concept, $count, $base, $tax, $surcharge, $irpf, $total) use ($headers): array {
+            $amount = fn ($value) => null === $value ? '' : $this->formatAmount((float)$value);
+
+            return array_combine($headers, [
+                $concept, (string)$count, $amount($base), $amount($tax), $amount($surcharge), $amount($irpf),
+                $amount($total),
+            ]);
+        };
+
         $rows = [];
         foreach (['sales' => 'sales-tax', 'purchases' => 'purchase-tax'] as $key => $label) {
             $data = $this->summary[$key];
-            $rows[] = [
-                $headers[0] => Tools::trans($label),
-                $headers[1] => $this->formatAmount((float)$data['base']),
-                $headers[2] => $this->formatAmount((float)$data['tax']),
-                $headers[3] => $this->formatAmount((float)$data['total']),
-            ];
+            $rows[] = $row(
+                Tools::trans($label),
+                $data['count'],
+                $data['base'],
+                $data['tax'],
+                $data['surcharge'],
+                $data['irpf'],
+                $data['total']
+            );
         }
-        $rows[] = [
-            $headers[0] => Tools::trans('tax-difference'),
-            $headers[1] => '',
-            $headers[2] => $this->formatAmount((float)$this->summary['difference']),
-            $headers[3] => '',
-        ];
+        $rows[] = $row(Tools::trans('tax-difference'), '', null, $this->summary['difference'], null, null, null);
+
+        foreach (['sales' => 'sales-tax', 'purchases' => 'purchase-tax'] as $key => $label) {
+            foreach ($this->summary[$key]['rates'] as $rate) {
+                $concept = Tools::trans($label) . ' ' . $rate['rate'] . ' %'
+                    . ($rate['surcharge_rate'] > 0 ? ' + ' . $rate['surcharge_rate'] . ' %' : '');
+                $rows[] = $row($concept, '', $rate['base'], $rate['tax'], $rate['surcharge'], null, null);
+            }
+            if (false === $this->summary[$key]['breakdown_complete']) {
+                $rows[] = $row(Tools::trans('multicompany-breakdown-incomplete'), '', null, null, null, null, null);
+            }
+        }
 
         return $rows;
     }

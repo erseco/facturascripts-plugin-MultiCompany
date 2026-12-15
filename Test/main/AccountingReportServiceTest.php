@@ -8,8 +8,10 @@
 
 namespace FacturaScripts\Test\Plugins;
 
+use FacturaScripts\Core\Base\DataBase;
 use FacturaScripts\Core\KernelException;
 use FacturaScripts\Core\Lib\Accounting\AccountingPlanImport;
+use FacturaScripts\Core\Lib\Accounting\ClosingToAcounting;
 use FacturaScripts\Core\Lib\Calculator;
 use FacturaScripts\Core\Where;
 use FacturaScripts\Dinamic\Model\Almacen;
@@ -55,6 +57,16 @@ final class AccountingReportServiceTest extends TestCase
     protected function tearDown(): void
     {
         $this->tearDownFixtures();
+
+        // issued invoices cannot be deleted through their model: purge the
+        // fiscal years created here so they do not pile up between runs
+        $dataBase = new DataBase();
+        foreach ([$this->exerciseA, $this->exerciseB] as $exercise) {
+            $code = $dataBase->var2str($exercise->codejercicio);
+            foreach (['facturascli', 'asientos', 'ejercicios'] as $table) {
+                $dataBase->exec('DELETE FROM ' . $table . ' WHERE codejercicio = ' . $code);
+            }
+        }
     }
 
     public function testTrialBalanceOpeningPeriodAndClosing(): void
@@ -134,6 +146,148 @@ final class AccountingReportServiceTest extends TestCase
         $this->assertAmount((float)$issued->totaliva, $summary['difference']);
     }
 
+    /**
+     * Issue #1, finding 3: the per-rate breakdown must match the native calculator.
+     *
+     * @dataProvider taxBreakdownCases
+     */
+    public function testTaxBreakdownMatchesNativeTotals(
+        array $lines,
+        float $discount,
+        float $base,
+        float $tax,
+        float $surcharge
+    ): void {
+        $invoice = $this->createInvoice(true, $lines, $discount);
+        $this->assertAmount($base, (float)$invoice->neto);
+        $this->assertAmount($tax, (float)$invoice->totaliva);
+        $this->assertAmount($surcharge, (float)$invoice->totalrecargo);
+
+        $sales = AccountingReportService::taxSummary(
+            (int)$this->companyA->idempresa,
+            $this->exerciseA->codejercicio,
+            '2026-01-01',
+            '2026-12-31'
+        )['sales'];
+
+        $this->assertAmount($base, $sales['base']);
+        $this->assertAmount($tax, $sales['tax']);
+        $this->assertAmount($surcharge, $sales['surcharge']);
+        $this->assertAmount($base, array_sum(array_column($sales['rates'], 'base')));
+        $this->assertAmount($tax, array_sum(array_column($sales['rates'], 'tax')));
+        $this->assertAmount($surcharge, array_sum(array_column($sales['rates'], 'surcharge')));
+        self::assertTrue($sales['breakdown_complete']);
+    }
+
+    public static function taxBreakdownCases(): array
+    {
+        return [
+            'global discount' => [[[100, 21, 0, false]], 10.0, 90.0, 18.9, 0.0],
+            'suplido' => [[[100, 21, 0, false], [50, 0, 0, true]], 0.0, 100.0, 21.0, 0.0],
+            'surcharge' => [[[100, 21, 5.2, false]], 0.0, 100.0, 21.0, 5.2],
+            'several rates' => [[[100, 21, 0, false], [200, 10, 0, false], [50, 0, 0, false]], 0.0, 350.0, 41.0, 0.0],
+            'igic rates' => [[[100, 7, 0, false], [100, 3, 0, false]], 0.0, 200.0, 10.0, 0.0],
+            'credit note' => [[[-100, 21, 0, false]], 0.0, -100.0, -21.0, 0.0],
+            'line and global discount' => [[[100, 21, 0, false], [100, 10, 0, false]], 5.0, 190.0, 29.45, 0.0],
+        ];
+    }
+
+    /** Issue #1, finding 4: closing a fiscal year must not erase the trial balance. */
+    public function testTrialBalanceExcludesClosingEntriesByDefault(): void
+    {
+        [$bank, $capital, , $sales, , $expense] = array_values($this->subaccounts($this->exerciseA));
+        $opening = [[$bank, 1000, 0], [$capital, 0, 1000]];
+        $this->createEntry($this->companyA, $this->exerciseA, '2026-01-01', $opening, 'A');
+        $this->createEntry($this->companyA, $this->exerciseA, '2026-03-01', [[$bank, 300, 0], [$sales, 0, 300]]);
+        $this->createEntry($this->companyA, $this->exerciseA, '2026-04-01', [[$expense, 100, 0], [$bank, 0, 100]]);
+        // regularization: results to 129, then closing of every balance account
+        $this->createEntry($this->companyA, $this->exerciseA, '2026-12-31', [
+            [$sales, 300, 0], [$expense, 0, 100], [$capital, 0, 200],
+        ], 'R');
+        $this->createEntry($this->companyA, $this->exerciseA, '2026-12-31', [
+            [$capital, 1200, 0], [$bank, 0, 1200],
+        ], 'C');
+
+        $before = array_column(
+            AccountingReportService::rows($this->exerciseA->codejercicio, '2026-01-01', '2026-12-31'),
+            null,
+            'code'
+        );
+        $this->assertAmount(1200.0, $before[$bank->codsubcuenta]['closing']);
+        $this->assertAmount(-300.0, $before[$sales->codsubcuenta]['closing']);
+        $this->assertAmount(100.0, $before[$expense->codsubcuenta]['closing']);
+        $this->assertAmount(-1000.0, $before[$capital->codsubcuenta]['closing']);
+
+        $after = array_column(
+            AccountingReportService::rows($this->exerciseA->codejercicio, '2026-01-01', '2026-12-31', true),
+            null,
+            'code'
+        );
+        foreach ([$bank, $sales, $expense, $capital] as $subaccount) {
+            $this->assertAmount(0.0, $after[$subaccount->codsubcuenta]['closing']);
+        }
+    }
+
+    /** The native year-end closing runs inside the active company and leaves the others untouched. */
+    public function testNativeClosingStaysInTheCompany(): void
+    {
+        [$bank, $capital, , $sales, , $expense] = array_values($this->subaccounts($this->exerciseA));
+        $this->createEntry($this->companyA, $this->exerciseA, '2026-01-01', [[$bank, 1000, 0], [$capital, 0, 1000]]);
+        $this->createEntry($this->companyA, $this->exerciseA, '2026-03-01', [[$bank, 300, 0], [$sales, 0, 300]]);
+        $this->createEntry($this->companyA, $this->exerciseA, '2026-04-01', [[$expense, 100, 0], [$bank, 0, 100]]);
+
+        $subaccountsB = $this->subaccounts($this->exerciseB);
+        $this->createEntry($this->companyB, $this->exerciseB, '2026-02-10', [
+            [$subaccountsB[0], 50, 0], [$subaccountsB[1], 0, 50],
+        ]);
+        $entriesB = Asiento::count([Where::eq('codejercicio', $this->exerciseB->codejercicio)]);
+
+        $admin = $this->createAdminUser();
+        $this->useCompanyContext((int)$this->companyA->idempresa, $admin->nick, true);
+        $closing = new ClosingToAcounting();
+        self::assertTrue($closing->exec($this->exerciseA, ['copySubAccounts' => true]));
+
+        $exercise = Ejercicio::find($this->exerciseA->codejercicio);
+        self::assertSame(Ejercicio::EXERCISE_STATUS_CLOSED, $exercise->estado);
+        $generated = Asiento::all([
+            Where::eq('codejercicio', $this->exerciseA->codejercicio),
+            Where::in('operacion', [Asiento::OPERATION_REGULARIZATION, Asiento::OPERATION_CLOSING]),
+        ]);
+        self::assertCount(2, $generated);
+        foreach ($generated as $entry) {
+            self::assertSame((int)$this->companyA->idempresa, (int)$entry->idempresa);
+        }
+
+        // the opening entry goes to the next fiscal year of the same company
+        $opening = Asiento::findWhere([
+            Where::eq('operacion', Asiento::OPERATION_OPENING),
+            Where::eq('idempresa', $this->companyA->idempresa),
+        ]);
+        self::assertNotNull($opening);
+        $next = Ejercicio::find($opening->codejercicio);
+        self::assertSame((int)$this->companyA->idempresa, (int)$next->idempresa);
+        $this->cleanup[] = $next;
+
+        // the other company keeps its open fiscal year and its entries
+        self::assertSame(Ejercicio::EXERCISE_STATUS_OPEN, Ejercicio::find($this->exerciseB->codejercicio)->estado);
+        self::assertSame($entriesB, Asiento::count([Where::eq('codejercicio', $this->exerciseB->codejercicio)]));
+
+        // and the default trial balance still shows the balances before the closing
+        $rows = array_column(
+            AccountingReportService::rows($this->exerciseA->codejercicio, '2026-01-01', '2026-12-31'),
+            null,
+            'code'
+        );
+        $this->assertAmount(1200.0, $rows[$bank->codsubcuenta]['closing']);
+
+        // reopening it with the native service removes the generated entries
+        self::assertTrue($closing->delete($exercise, ['deleteClosing' => true]));
+        self::assertSame(0, Asiento::count([
+            Where::eq('codejercicio', $this->exerciseA->codejercicio),
+            Where::in('operacion', [Asiento::OPERATION_REGULARIZATION, Asiento::OPERATION_CLOSING]),
+        ]));
+    }
+
     public function testExerciseMustBelongToTheCompany(): void
     {
         $this->expectException(KernelException::class);
@@ -148,9 +302,15 @@ final class AccountingReportServiceTest extends TestCase
         self::assertEqualsWithDelta($expected, $actual, 0.001);
     }
 
-    private function createEntry(Empresa $company, Ejercicio $exercise, string $date, array $lines): Asiento
-    {
+    private function createEntry(
+        Empresa $company,
+        Ejercicio $exercise,
+        string $date,
+        array $lines,
+        ?string $operation = null
+    ): Asiento {
         $entry = new Asiento();
+        $entry->operacion = $operation;
         $entry->codejercicio = $exercise->codejercicio;
         $entry->idempresa = $company->idempresa;
         $entry->fecha = $date;
@@ -176,7 +336,9 @@ final class AccountingReportServiceTest extends TestCase
     private function createExercise(Empresa $company): Ejercicio
     {
         $exercise = new Ejercicio();
-        $exercise->codejercicio = 'R' . random_int(100, 999);
+        do {
+            $exercise->codejercicio = 'R' . random_int(100, 999);
+        } while (Ejercicio::find($exercise->codejercicio));
         $exercise->nombre = 'Report exercise ' . $company->idempresa;
         $exercise->idempresa = $company->idempresa;
         $exercise->fechainicio = '2026-01-01';
@@ -191,8 +353,11 @@ final class AccountingReportServiceTest extends TestCase
         return $exercise;
     }
 
-    private function createInvoice(bool $issued): FacturaCliente
-    {
+    private function createInvoice(
+        bool $issued,
+        array $lines = [[100, 21, 0, false]],
+        float $discount = 0.0
+    ): FacturaCliente {
         $customer = $this->demoCustomer();
         $product = $this->demoProduct();
         $warehouse = Almacen::findWhere([Where::eq('idempresa', $this->companyA->idempresa)]);
@@ -229,12 +394,18 @@ final class AccountingReportServiceTest extends TestCase
         self::assertTrue($invoice->save());
         $this->cleanup[] = $invoice;
 
-        $line = $invoice->getNewLine();
-        $line->referencia = $product->referencia;
-        $line->descripcion = 'Report fixture line';
-        $line->cantidad = 1;
-        $line->pvpunitario = 100;
-        self::assertTrue($line->save());
+        $invoice->dtopor1 = $discount;
+        foreach ($lines as [$price, $vat, $surcharge, $suplido]) {
+            $line = $invoice->getNewLine();
+            $line->referencia = $product->referencia;
+            $line->descripcion = 'Report fixture line';
+            $line->cantidad = $price < 0 ? -1 : 1;
+            $line->pvpunitario = abs($price);
+            $line->iva = $vat;
+            $line->recargo = $surcharge;
+            $line->suplido = $suplido;
+            self::assertTrue($line->save());
+        }
 
         $lines = $invoice->getLines();
         self::assertTrue(Calculator::calculate($invoice, $lines, true));

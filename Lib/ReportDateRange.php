@@ -12,8 +12,9 @@ namespace FacturaScripts\Plugins\MultiCompany\Lib;
  * Strict date normalization and fiscal-year clamping for the reports.
  *
  * Accepted input formats are the HTML date input (Y-m-d) and the legacy
- * Spanish display format (d-m-Y). Impossible calendar dates are rejected
- * instead of being silently rolled over by strtotime().
+ * Spanish display format (d-m-Y). Missing dates default to the fiscal year
+ * bounds; impossible calendar dates are rejected instead of being silently
+ * rolled over by strtotime().
  */
 final class ReportDateRange
 {
@@ -44,8 +45,9 @@ final class ReportDateRange
             throw new \RuntimeException('invalid exercise dates');
         }
 
-        $requestedFrom = self::normalize($from);
-        $requestedTo = self::normalize($to);
+        // a missing date is the start or the end of the fiscal year: not an error
+        $requestedFrom = '' === trim($from) ? $start : self::normalize($from);
+        $requestedTo = '' === trim($to) ? $end : self::normalize($to);
         if (null === $requestedFrom || null === $requestedTo || $requestedFrom > $requestedTo) {
             return ['from' => $start, 'to' => $end, 'warning' => self::WARNING_INVALID];
         }
