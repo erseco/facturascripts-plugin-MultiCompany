@@ -19,6 +19,8 @@
             <file>Plugins/MultiCompany/Lib/CompanyGate.php</file>
             <!-- Trivial trait used by two controllers -->
             <file>Plugins/MultiCompany/Lib/ControllerAccessTrait.php</file>
+            <!-- Report controller base: UI glue exercised by the Playwright suite -->
+            <file>Plugins/MultiCompany/Lib/AccountingReportController.php</file>
             <!-- Demo-only code, excluded from production packages -->
             <file>Plugins/MultiCompany/Lib/DemoData.php</file>
         </exclude>
