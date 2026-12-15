@@ -82,9 +82,16 @@ Se muestran a todas las empresas. No se duplican registros ni se añade
 ## Controladores
 
 `ControllerPolicy` clasifica controladores como públicos, compartidos, de
-empresa, administrativos o no soportados. `ActionPolicy` mantiene la lista de
-acciones nativas permitidas y admite declaraciones de terceros en
-`multicompany.json`. Lo desconocido se deniega a usuarios no administradores.
+empresa, administrativos o no soportados. Lo desconocido se deniega a usuarios
+no administradores. `ActionPolicy` conserva las acciones nativas del núcleo y
+de este plugin, da a los plugins de terceros las acciones genéricas y las que
+declaren en `multicompany.json`, y en los controladores de empresa exige que
+`idempresa`, `codejercicio`/`exercise` e `idformat` sean de la empresa activa
+(ADR 0008).
+
+Las cuentas bancarias de clientes (`cuentasbcocli`) y proveedores
+(`cuentasbcopro`) son datos maestros compartidos, como sus titulares: no son
+cuentas de la empresa (`cuentasbanco`).
 
 ## Bloqueado o no soportado para usuarios restringidos
 

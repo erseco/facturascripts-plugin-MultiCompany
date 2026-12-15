@@ -105,26 +105,33 @@ guardar. Los cambios de empresa no escriben en los ajustes globales.
 El diario y el mayor de una subcuenta se han probado con facturas y cobros.
 La opción **Imprimir** de una factura genera el PDF con los datos fiscales de
 la empresa del documento. Los formatos avanzados no están habilitados.
-El balance de comprobación (saldo inicial, movimientos y saldo final) y el
-resumen de impuestos están disponibles en **Contabilidad** y se acotan a la
-empresa activa y al ejercicio seleccionado; se exportan en PDF y CSV. Son
-resúmenes de gestión, no cuentas anuales oficiales ni declaraciones fiscales.
-El balance de situación y las pérdidas y ganancias no se ofrecen porque no hay
-una implementación nativa fiable que respete la clasificación del Plan General
-Contable español. La
-presentación oficial de impuestos, la conciliación bancaria avanzada y las
-operaciones de cierre y apertura siguen fuera del flujo validado. Las acciones globales de
-cierre, renumeración y exportación contable masiva no se habilitan para el
-perfil contable. Los informes añadidos por otros plugins requieren una
-revisión de sus consultas.
+El balance de comprobación (saldo inicial, movimientos y saldo final, antes
+del cierre salvo que se incluyan los asientos de cierre) y el resumen de
+impuestos (desglose por tipo con el `Calculator` nativo) están disponibles en
+**Contabilidad** y se acotan a la empresa activa y al ejercicio seleccionado;
+se exportan en PDF y CSV. Son resúmenes de gestión, no cuentas anuales
+oficiales ni declaraciones fiscales. El balance de situación y las pérdidas y
+ganancias no se ofrecen porque no hay una implementación nativa fiable que
+respete la clasificación del Plan General Contable español. La presentación
+oficial de impuestos es la regularización nativa del núcleo.
+Las acciones nativas (borrar borradores, crear abonos, renumerar asientos,
+importar o exportar la contabilidad de un ejercicio, guardar filtros…) quedan
+sujetas a los permisos de rol del núcleo; MultiCompany solo comprueba que la
+empresa, el ejercicio y el registro de la petición sean de la empresa activa.
+Los informes añadidos por otros plugins requieren una revisión de sus
+consultas.
 
-Las fichas de cliente y producto y el listado de productos quedan bloqueados
-por los totales globales de riesgo y existencias. Los datos maestros siguen
-compartidos. El selector nativo de almacén puede mostrar otras empresas en un
-documento nuevo, pero el servidor rechaza guardar un almacén ajeno. Para
+Las fichas de cliente y producto y sus listados son accesibles a los usuarios
+restringidos. Las pestañas de datos de otras empresas que no se pueden acotar
+se ocultan y no se pueden abrir por URL. Los totales globales (riesgo del
+cliente y existencias del producto) se ocultan a los usuarios restringidos y a
+los administradores se les muestran rotulados como «todas las empresas». Los
+datos maestros, incluidas las cuentas bancarias de clientes y proveedores,
+siguen compartidos. El selector nativo de almacén puede mostrar otras empresas
+en un documento nuevo, pero el servidor rechaza guardar un almacén ajeno. Para
 trabajar en otra empresa, cambia primero desde la barra y abre un documento
-nuevo. Las pestañas comparten la selección. Recarga los formularios anteriores
-aunque hayas vuelto a la empresa inicial.
+nuevo. Un formulario abierto antes de cambiar de empresa se rechaza al
+enviarlo porque sus datos son de la otra empresa.
 
 ## Clave del servidor
 
