@@ -68,6 +68,17 @@ final class SafeRedirectTest extends TestCase
         self::assertSame('/ListFacturaCliente', SafeRedirect::sanitize('/ListFacturaCliente', $allowed));
     }
 
+    public function testEmptyAndOversizedTargetsFallBackToDefault(): void
+    {
+        $allowed = static function (string $controller): bool {
+            return true;
+        };
+
+        self::assertSame(SafeRedirect::DEFAULT_TARGET, SafeRedirect::sanitize('', $allowed));
+        self::assertSame(SafeRedirect::DEFAULT_TARGET, SafeRedirect::sanitize('/ListCliente' . str_repeat('a', 2100), $allowed));
+        self::assertSame(SafeRedirect::DEFAULT_TARGET, SafeRedirect::sanitize('http://user@example.com/', $allowed));
+    }
+
     public function testControllerFromPath(): void
     {
         self::assertSame('Root', SafeRedirect::controllerFromPath('/'));

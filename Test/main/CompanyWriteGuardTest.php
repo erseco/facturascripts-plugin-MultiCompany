@@ -98,6 +98,32 @@ final class CompanyWriteGuardTest extends TestCase
         $entry->save();
     }
 
+    public function testLineOfAnotherCompanyEntryIsRejected(): void
+    {
+        $first = $this->createCompany('MGK');
+        $second = $this->createCompany('MGL');
+        $exercise = $this->createExercise($first);
+
+        $entry = new Asiento();
+        $entry->codejercicio = $exercise->codejercicio;
+        $entry->idempresa = $first->idempresa;
+        $entry->concepto = 'Source company entry';
+        $entry->fecha = date('Y-m-d');
+        $entry->numero = '1';
+        self::assertTrue($entry->save());
+        $this->cleanup[] = $entry;
+
+        $line = new \FacturaScripts\Dinamic\Model\Partida();
+        $line->idasiento = $entry->idasiento;
+        $line->concepto = 'Cross-company line';
+        $line->debe = 1;
+        $line->haber = 0;
+
+        $this->useCompanyContext((int)$second->idempresa, 'tester', true);
+        $this->expectException(KernelException::class);
+        $line->save();
+    }
+
     private function createExercise(Empresa $company): Ejercicio
     {
         $exercise = new Ejercicio();

@@ -93,4 +93,12 @@ final class MultiCompanyUserCompanyTest extends TestCase
         $this->cleanup[] = $assignment;
         self::assertTrue($assignment->delete());
     }
+
+    public function testInstallReturnsTableSql(): void
+    {
+        $model = new MultiCompanyUserCompany();
+        self::assertSame('multicompany_user_company', $model::tableName());
+        self::assertSame('id', $model::primaryColumn());
+        self::assertIsString($model->install());
+    }
 }

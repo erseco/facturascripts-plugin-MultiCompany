@@ -53,10 +53,8 @@ if (class_exists('\\FacturaScripts\\Dinamic\\Model\\Empresa')) {
     }
 }
 
-// Register plugin extensions and model guards once for the test process.
-if (class_exists('\\FacturaScripts\\Plugins\\MultiCompany\\Init')) {
-    (new \FacturaScripts\Plugins\MultiCompany\Init())->init();
-}
+// Register plugin extensions and model guards lazily from the fixtures, so the
+// first initialization happens inside the test process and is covered by it.
 
 // Fixture helpers: PHPUnit only discovers *Test.php files.
 $fixtures = __DIR__ . '/Plugins/MultiCompanyFixtures.php';

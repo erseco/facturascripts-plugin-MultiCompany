@@ -28,6 +28,10 @@ trait MultiCompanyFixtures
 
     protected function setUpFixtures(): void
     {
+        if (class_exists('\\FacturaScripts\\Plugins\\MultiCompany\\Init')) {
+            (new \FacturaScripts\Plugins\MultiCompany\Init())->init();
+        }
+
         $this->originalSessionUser = Session::get('user');
         $this->cleanup = [];
         CompanyContext::reset();

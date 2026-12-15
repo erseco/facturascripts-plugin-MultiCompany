@@ -89,6 +89,46 @@ final class CompanyScopeTest extends TestCase
         self::assertSame([], CompanyScope::whereFor($user));
     }
 
+    public function testEditListViewKeepsParentFilterAndAddsCompany(): void
+    {
+        $company = $this->createCompany('MIG');
+        $this->useCompanyContext((int)$company->idempresa, 'tester', true);
+
+        $view = new \FacturaScripts\Core\Lib\ExtendedController\EditListView(
+            'ListWarehouses',
+            'Warehouses',
+            'FacturaScripts\\Dinamic\\Model\\Almacen',
+            ''
+        );
+        $view->where = [\FacturaScripts\Core\Where::eq('nombre', 'no-match-parent')];
+        CompanyScope::applyToView(new \stdClass(), 'ListWarehouses', $view);
+
+        $fields = array_map(static function ($where) {
+            return $where->fields;
+        }, $view->where);
+        self::assertContains('nombre', $fields);
+        self::assertContains('idempresa', $fields);
+    }
+
+    public function testStockJoinIsLimitedToCompanyWarehouses(): void
+    {
+        $company = $this->createCompany('MIH');
+        $this->createWarehouse($company);
+        $this->useCompanyContext((int)$company->idempresa, 'tester', true);
+
+        $view = new class ('ListStock', 'Stock', 'FacturaScripts\\Dinamic\\Model\\Join\\StockProducto', '') extends ListView {
+            public function loadData($code = '', $where = [], $order = [], $offset = -1, $limit = -1)
+            {
+                $this->where = array_merge($this->where, $where);
+            }
+        };
+
+        CompanyScope::applyToView(new \stdClass(), 'ListStock', $view);
+
+        self::assertNotEmpty($view->where);
+        self::assertSame('codalmacen', $view->where[0]->fields);
+    }
+
     public function testScopeIsDisabledWithoutContext(): void
     {
         self::assertFalse(CompanyScope::isEnabled());

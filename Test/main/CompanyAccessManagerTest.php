@@ -79,4 +79,29 @@ final class CompanyAccessManagerTest extends TestCase
         $admin = $this->createAdminUser();
         self::assertFalse(CompanyAccessManager::canAccess($admin, 999999));
     }
+
+    public function testEmptyUserIsDenied(): void
+    {
+        $company = $this->createCompany('MPA');
+        $user = new \FacturaScripts\Dinamic\Model\User();
+        self::assertFalse(CompanyAccessManager::canAccess($user, (int)$company->idempresa));
+    }
+
+    public function testCompanyIdsAndUsersWithAccess(): void
+    {
+        $user = $this->createUser();
+        $first = $this->createCompany('MPB');
+        $second = $this->createCompany('MPC');
+        $this->assign($user, $first);
+        $this->assign($user, $second);
+
+        $ids = CompanyAccessManager::companyIds($user);
+        self::assertContains((int)$first->idempresa, $ids);
+        self::assertContains((int)$second->idempresa, $ids);
+
+        $users = CompanyAccessManager::usersWithAccess((int)$first->idempresa);
+        self::assertNotEmpty(array_filter($users, static function ($item) use ($user) {
+            return $item->nick === $user->nick;
+        }));
+    }
 }
