@@ -45,6 +45,7 @@ class Empresa
 
             $logoId = (int)($this->mc_idlogo ?? 0);
             if (empty($logoId)) {
+                $this->mc_idlogo = null;
                 return true;
             }
 

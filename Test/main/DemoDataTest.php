@@ -117,7 +117,7 @@ final class DemoDataTest extends TestCase
         self::assertTrue($realAttachment->exists());
 
         self::assertNotNull(MultiCompanyDemoRecord::findRecord('company', 'atlantico'));
-        self::assertNotNull(MultiCompanyDemoRecord::findRecord('user', 'contable'));
+        self::assertNotNull(MultiCompanyDemoRecord::findRecord('user', 'atlantico'));
         self::assertNotNull(MultiCompanyDemoRecord::findRecord('role', 'demo'));
         self::assertNotNull(MultiCompanyDemoRecord::findRecord('attachment', 'atlantico'));
     }

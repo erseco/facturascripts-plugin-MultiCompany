@@ -46,7 +46,7 @@ final class DemoData
 {
     public const PASSWORD = 'Demo1234!';
 
-    private const AMOUNTS = ['atlantico' => 111.11, 'teide' => 222.22, 'norte' => 333.33];
+    private const AMOUNTS = ['atlantico' => 111.11, 'base' => 444.44, 'norte' => 333.33, 'teide' => 222.22];
     private const DEMO_EMAIL_DOMAIN = 'multicompany.demo';
     private const DEMO_PREFIX = 'mc_demo_';
     private const ROLE_PAGES = [
@@ -62,6 +62,17 @@ final class DemoData
 
     /** @var array<int, array<string, string>> */
     private const COMPANIES = [
+        [
+            'key' => 'base',
+            'name' => '',
+            'short' => 'Base Demo',
+            'label' => 'Base',
+            'cif' => '',
+            'color' => '#6f42c1',
+            'logo' => '',
+            'city' => '',
+            'default' => '1',
+        ],
         [
             'key' => 'atlantico',
             'name' => 'Atlántico Demo, S.L.',
@@ -93,6 +104,76 @@ final class DemoData
             'city' => 'Puerto de la Cruz',
         ],
     ];
+
+    /** Demo users and the companies assigned to them. */
+    private const USERS = [
+        'atlantico' => ['companies' => ['atlantico']],
+        'base' => ['companies' => ['base']],
+        'norte' => ['companies' => ['norte']],
+        'teide' => ['companies' => ['teide']],
+        'multiuser' => ['companies' => ['atlantico', 'norte']],
+        'restricted' => ['companies' => []],
+    ];
+
+    /**
+     * Accounts shown in the demo panel: nick, password, companies and role.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function accounts(): array
+    {
+        $accounts = [[
+            'companies' => [Tools::trans('all')],
+            'demo' => false,
+            'key' => 'admin',
+            'nick' => 'admin',
+            'password' => 'admin',
+            'role' => 'admin',
+        ]];
+
+        foreach (self::USERS as $key => $definition) {
+            $registry = MultiCompanyDemoRecord::findRecord('user', $key);
+            if (null === $registry) {
+                continue;
+            }
+
+            $labels = [];
+            foreach ($definition['companies'] as $companyKey) {
+                $companyRegistry = MultiCompanyDemoRecord::findRecord('company', $companyKey);
+                $company = new Empresa();
+                if (null !== $companyRegistry && $company->load((int)$companyRegistry->idrecord)) {
+                    $labels[] = $company->nombrecorto;
+                }
+            }
+
+            $accounts[] = [
+                'companies' => empty($labels) ? [Tools::trans('no-companies')] : $labels,
+                'demo' => true,
+                'key' => $key,
+                'nick' => $registry->idrecord,
+                'password' => self::PASSWORD,
+                'role' => empty($definition['companies']) ? 'restricted' : 'company',
+            ];
+        }
+
+        return $accounts;
+    }
+
+    /** True when the nick is a registered demo account (never a real user). */
+    public static function isDemoAccount(string $nick): bool
+    {
+        $registry = MultiCompanyDemoRecord::findWhere([
+            Where::eq('entity', 'user'),
+            Where::eq('idrecord', $nick),
+        ]);
+        if (null === $registry) {
+            return false;
+        }
+
+        $user = new User();
+
+        return $user->load($nick) && self::isDemoUser($user);
+    }
 
     /** @return string[] */
     public static function install(): array
@@ -135,11 +216,17 @@ final class DemoData
 
             self::ensureSupplier();
             $role = self::ensureRole();
-            self::ensureUser('contable', ['atlantico', 'teide'], $companies, self::ensureRole('accountant'));
-            self::ensureUser('restringido', ['norte'], $companies, $role);
-            self::ensureUser('sinempresa', [], $companies, $role);
-            $messages[] = 'Demo users ready: ' . self::DEMO_PREFIX . 'contable, '
-                . self::DEMO_PREFIX . 'restringido, ' . self::DEMO_PREFIX . 'sinempresa';
+            $accountantRole = self::ensureRole('accountant');
+            foreach (self::USERS as $key => $definition) {
+                self::ensureUser(
+                    $key,
+                    $definition['companies'],
+                    $companies,
+                    empty($definition['companies']) ? $role : $accountantRole
+                );
+            }
+            self::removeObsoleteUsers();
+            $messages[] = 'Demo users ready: ' . implode(', ', array_keys(self::USERS));
 
             $messages = array_merge($messages, self::ensureAccountingEntries($companies, $exercises));
             $messages = array_merge($messages, self::ensureCommercialDocuments($companies, $exercises));
@@ -173,6 +260,11 @@ final class DemoData
         });
 
         foreach ($records as $record) {
+            // the Base demo is the installation default company: never delete it
+            if ('company' === $record->entity && 'base' === $record->reference) {
+                continue;
+            }
+
             $deleted = true;
             try {
                 switch ($record->entity) {
@@ -248,9 +340,12 @@ final class DemoData
         $company->mc_color = $data['color'];
         $company->mc_label = $data['label'];
         $company->mc_display_name = $data['short'];
-        $company->mc_idlogo = self::ensureLogo($data['key'], $data['logo'], $createdFiles);
+        $logoId = self::ensureLogo($data['key'], $data['logo'], $createdFiles);
+        $company->mc_idlogo = $logoId > 0 ? $logoId : null;
         if (false === $company->save()) {
-            throw new \RuntimeException('multicompany-demo-branding-save-failed');
+            throw new \RuntimeException(
+                'multicompany-demo-branding-save-failed: ' . $company->nombrecorto . ' #' . $company->idempresa
+            );
         }
     }
 
@@ -262,6 +357,18 @@ final class DemoData
             if ($company->load((int)$registry->idrecord)) {
                 return $company;
             }
+        }
+
+        // The Base demo reuses the installation's default company without
+        // changing its legal identity.
+        if (!empty($data['default'])) {
+            $company = new Empresa();
+            if (false === $company->load((int)Tools::settings('default', 'idempresa', 1))) {
+                throw new \RuntimeException('multicompany-demo-default-company-not-found');
+            }
+            MultiCompanyDemoRecord::remember('company', $data['key'], (string)$company->idempresa);
+
+            return $company;
         }
 
         $company = new Empresa();
@@ -727,6 +834,29 @@ final class DemoData
         }
 
         return $value;
+    }
+
+    private static function removeObsoleteUsers(): void
+    {
+        $records = MultiCompanyDemoRecord::all([Where::eq('entity', 'user')]);
+        foreach ($records as $record) {
+            if (isset(self::USERS[$record->reference])) {
+                continue;
+            }
+
+            $user = new User();
+            $deleted = true;
+            if ($user->load($record->idrecord) && self::isDemoUser($user)) {
+                foreach (MultiCompanyUserCompany::all([Where::eq('nick', $user->nick)]) as $assignment) {
+                    $assignment->delete();
+                }
+                $deleted = $user->delete();
+            }
+
+            if ($deleted) {
+                $record->delete();
+            }
+        }
     }
 
     private static function isDemoUser(User $user): bool

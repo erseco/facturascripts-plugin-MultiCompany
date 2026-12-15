@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Ernesto Serrano <info@ernesto.es>
 
 const { test, expect } = require('@playwright/test');
+const { execFileSync } = require('node:child_process');
 const {
     DEMO_PASSWORD,
     cardNames,
@@ -12,6 +13,11 @@ const {
     selectCompany,
     switchCompany
 } = require('./helpers');
+
+function query(sql) {
+    return execFileSync('docker', ['compose', 'exec', '-T', 'mariadb', 'mariadb', '-N', '-B',
+        '-ufacturascripts', '-pfacturascripts', 'facturascripts', '-e', sql], { encoding: 'utf8' }).trim();
+}
 
 test.describe('MultiCompany', () => {
     test('login requires an explicit company selection kept during navigation', async ({ page }) => {
@@ -32,7 +38,8 @@ test.describe('MultiCompany', () => {
     });
 
     test('a user with a single company still has to select it', async ({ page }) => {
-        await login(page, 'mc_demo_restringido', DEMO_PASSWORD);
+        const nick = query("SELECT idrecord FROM multicompany_demo WHERE entity='user' AND reference='norte'");
+        await login(page, nick, DEMO_PASSWORD);
 
         const names = await cardNames(page);
         expect(names.some((name) => name.includes('Norte'))).toBeTruthy();
@@ -47,7 +54,8 @@ test.describe('MultiCompany', () => {
     });
 
     test('a user without companies cannot enter', async ({ page }) => {
-        await login(page, 'mc_demo_sinempresa', DEMO_PASSWORD);
+        const nick = query("SELECT idrecord FROM multicompany_demo WHERE entity='user' AND reference='restricted'");
+        await login(page, nick, DEMO_PASSWORD);
 
         await expect(page.locator('.alert-danger')).toContainText(/empresa|company/i);
         expect(await cardNames(page)).toHaveLength(0);

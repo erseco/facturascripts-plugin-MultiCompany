@@ -33,6 +33,22 @@ Necesitas FacturaScripts 2026 o superior y PHP 8.1 o superior. Revisa las integr
 3. En **Administración → Usuarios**, abre la ficha de cada usuario y asigna las empresas permitidas en la pestaña **Empresas**. Los administradores tienen acceso a todas. Un usuario sin permisos de administrador ni empresas asignadas no podrá trabajar.
 4. Abre la ficha de cada empresa y configura un color, un logotipo y un nombre de aplicación que te ayuden a distinguirla.
 
+## Cuentas de demostración
+
+| Usuario | Contraseña | Empresas |
+|---|---|---|
+| `admin` | `admin` | Todas |
+| `mc_demo_atlantico` | `Demo1234!` | Atlántico |
+| `mc_demo_base` | `Demo1234!` | Base |
+| `mc_demo_norte` | `Demo1234!` | Norte |
+| `mc_demo_teide` | `Demo1234!` | Teide |
+| `mc_demo_multiuser` | `Demo1234!` | Atlántico y Norte |
+| `mc_demo_restricted` | `Demo1234!` | Ninguna |
+
+Estas cuentas solo existen en el entorno de demostración. La pantalla de
+selección permite entrar como cada una de ellas; el acceso usa la contraseña
+real y la autorización normal de FacturaScripts.
+
 ## Trabajar con varias empresas
 
 Al iniciar sesión, elige una empresa. Este paso se pide también a los administradores y a quienes solo tienen una empresa disponible. Para cambiar de empresa, usa el selector de la barra de navegación. Al cerrar sesión se borra la selección.

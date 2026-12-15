@@ -31,6 +31,12 @@ class SelectCompany extends Controller
     /** @var array */
     public $companies = [];
 
+    /** @var array */
+    public $demoAccounts = [];
+
+    /** @var string */
+    public $demoLoginUrl = '';
+
     /** @var bool */
     public $hasCompanies = false;
 
@@ -88,10 +94,33 @@ class SelectCompany extends Controller
         $this->logoutUrl = CompanyGate::url('login') . '?action=logout&multireqtoken='
             . $this->multiRequestProtection->newToken();
 
+        $demoModel = '\\FacturaScripts\\Dinamic\\Model\\MultiCompanyDemoRecord';
+        $demoData = '\\FacturaScripts\\Plugins\\MultiCompany\\Lib\\DemoData';
+        $demoEnabled = (bool)Tools::settings('MultiCompany', 'demo_enabled', false)
+            && class_exists($demoData)
+            && class_exists($demoModel);
+
+        if ($demoEnabled) {
+            $this->demoAccounts = $demoData::accounts();
+            $this->demoLoginUrl = CompanyGate::url('DemoLogin');
+
+            // first visit of the Playground: provision the demo automatically
+            if (
+                $user->admin
+                && 'GET' === strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'))
+                && '' === (string)$this->request->inputOrQuery('action', '')
+                && 0 === $demoModel::count()
+                && class_exists('\\FacturaScripts\\Plugins\\MultiCompany\\Controller\\MultiCompanyDemo')
+            ) {
+                header('Location: ' . CompanyGate::url('MultiCompanyDemo') . '?autorun=1');
+                exit;
+            }
+        }
+
         if (
             $user->admin
+            && $demoEnabled
             && class_exists('\\FacturaScripts\\Plugins\\MultiCompany\\Controller\\MultiCompanyDemo')
-            && (bool)Tools::settings('MultiCompany', 'demo_enabled', false)
         ) {
             $this->demoUrl = CompanyGate::url('MultiCompanyDemo');
         }

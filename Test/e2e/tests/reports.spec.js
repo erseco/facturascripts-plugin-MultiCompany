@@ -10,7 +10,7 @@ function query(sql) {
 }
 
 test('accounting reports are company scoped and exportable', async ({ page }) => {
-    const nick = query("SELECT idrecord FROM multicompany_demo WHERE entity='user' AND reference='contable'");
+    const nick = query("SELECT idrecord FROM multicompany_demo WHERE entity='user' AND reference='atlantico'");
     const atlantico = query("SELECT idrecord FROM multicompany_demo WHERE entity='company' AND reference='atlantico'");
     const teide = query("SELECT idrecord FROM multicompany_demo WHERE entity='company' AND reference='teide'");
     const exerciseA = query(`SELECT codejercicio FROM ejercicios WHERE idempresa=${atlantico} LIMIT 1`);

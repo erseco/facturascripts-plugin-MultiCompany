@@ -2,7 +2,8 @@
     "controllers": {
         "MultiCompanyHome": "public",
         "TrialBalance": "company",
-        "TaxSummary": "company"
+        "TaxSummary": "company",
+        "DemoLogin": "public"
     },
     "actions": {
         "EditEmpresa": [

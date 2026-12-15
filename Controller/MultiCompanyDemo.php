@@ -10,6 +10,7 @@ namespace FacturaScripts\Plugins\MultiCompany\Controller;
 
 use FacturaScripts\Core\Base\Controller;
 use FacturaScripts\Core\Tools;
+use FacturaScripts\Dinamic\Model\MultiCompanyDemoRecord;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyContext;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyGate;
 use FacturaScripts\Plugins\MultiCompany\Lib\ControllerAccessTrait;
@@ -54,24 +55,37 @@ class MultiCompanyDemo extends Controller
             return;
         }
 
-        if ('install' === $this->request->inputOrQuery('action', '')) {
-            if ($this->validateFormToken()) {
-                try {
-                    $this->messages = CompanyContext::withoutContext(static function () {
-                        return DemoData::install();
-                    });
-                    Tools::log()->notice('multicompany-demo-ready');
-
-                    // the demo changes companies: require a fresh selection afterwards
-                    CompanyContext::clearCookie($this->request->isSecure());
-
-                    header('Location: ' . CompanyGate::url('SelectCompany'));
-                    exit;
-                } catch (\Throwable $exception) {
-                    $this->error = true;
-                    Tools::log()->error('multicompany-demo-failed');
-                }
+        $autorun = '1' === (string)$this->request->queryOrInput('autorun', '');
+        if ($autorun && 'GET' === strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'))) {
+            if (MultiCompanyDemoRecord::count() > 0) {
+                header('Location: ' . CompanyGate::url('SelectCompany'));
+                exit;
             }
+            $this->installDemo();
+            return;
+        }
+
+        if ('install' === $this->request->inputOrQuery('action', '') && $this->validateFormToken()) {
+            $this->installDemo();
+        }
+    }
+
+    private function installDemo(): void
+    {
+        try {
+            $this->messages = CompanyContext::withoutContext(static function () {
+                return DemoData::install();
+            });
+            Tools::log()->notice('multicompany-demo-ready');
+
+            // the demo changes companies: require a fresh selection afterwards
+            CompanyContext::clearCookie($this->request->isSecure());
+
+            header('Location: ' . CompanyGate::url('SelectCompany'));
+            exit;
+        } catch (\Throwable $exception) {
+            $this->error = true;
+            Tools::log()->error('multicompany-demo-failed');
         }
     }
 }

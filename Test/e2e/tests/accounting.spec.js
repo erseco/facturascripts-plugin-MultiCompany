@@ -80,13 +80,13 @@ async function issue(page, company, amount, purchase = false) {
 }
 
 test('accountant issues and collects sales in two companies', async ({ page }) => {
-    const nick = query("SELECT idrecord FROM multicompany_demo WHERE entity='user' AND reference='contable'");
+    const nick = query("SELECT idrecord FROM multicompany_demo WHERE entity='user' AND reference='multiuser'");
     await login(page, nick, DEMO_PASSWORD);
     const a = await companyIdFromCard(page, 'Atlántico');
-    const b = await companyIdFromCard(page, 'Teide');
+    const b = await companyIdFromCard(page, 'Norte');
     await selectCompany(page, 'Atlántico');
     const first = await issue(page, a, '137.21');
-    await switchCompany(page, 'Teide');
+    await switchCompany(page, 'Norte');
     const deniedPdf = await page.request.get('/EditFacturaCliente?code=' + first.id + '&action=export&option=PDF');
     expect(deniedPdf.status()).toBe(403);
     const second = await issue(page, b, '243.82');
@@ -106,10 +106,10 @@ test('accountant issues and collects sales in two companies', async ({ page }) =
 });
 
 test('accountant records a purchase and pays the supplier', async ({ page }) => {
-    const nick = query("SELECT idrecord FROM multicompany_demo WHERE entity='user' AND reference='contable'");
+    const nick = query("SELECT idrecord FROM multicompany_demo WHERE entity='user' AND reference='multiuser'");
     await login(page, nick, DEMO_PASSWORD);
-    const company = await companyIdFromCard(page, 'Teide');
-    await selectCompany(page, 'Teide');
+    const company = await companyIdFromCard(page, 'Norte');
+    await selectCompany(page, 'Norte');
     const purchase = await issue(page, company, '82.19', true);
     await page.goto('/ListAsiento');
     await expect(page.locator('body')).toContainText(purchase.code);
@@ -119,7 +119,7 @@ test('accountant records a purchase and pays the supplier', async ({ page }) => 
 });
 
 test('accountant edits an existing draft invoice', async ({ page }) => {
-    const nick = query("SELECT idrecord FROM multicompany_demo WHERE entity='user' AND reference='contable'");
+    const nick = query("SELECT idrecord FROM multicompany_demo WHERE entity='user' AND reference='atlantico'");
     await login(page, nick, DEMO_PASSWORD);
     await selectCompany(page, 'Atlántico');
 
@@ -141,7 +141,7 @@ test('accountant edits an existing draft invoice', async ({ page }) => {
 });
 
 test('shared customer list hides company-global risk for restricted users', async ({ page }) => {
-    const nick = query("SELECT idrecord FROM multicompany_demo WHERE entity='user' AND reference='contable'");
+    const nick = query("SELECT idrecord FROM multicompany_demo WHERE entity='user' AND reference='atlantico'");
     await login(page, nick, DEMO_PASSWORD);
     await selectCompany(page, 'Atlántico');
 

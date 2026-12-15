@@ -59,9 +59,15 @@ try {
         echo '[setup-multicompany] ' . $message . "\n";
     }
 } catch (Throwable $exception) {
-    echo '[setup-multicompany] ERROR: demo provisioning failed: ' . $exception->getMessage() . "\n";
+    echo '[setup-multicompany] ERROR: demo provisioning failed: ' . get_class($exception) . ': '
+        . $exception->getMessage() . ' at ' . $exception->getFile() . ':' . $exception->getLine() . "\n";
     exit(1);
 }
 
 echo "[setup-multicompany] Demo ready. Login at http://localhost:8080 with admin/admin\n";
-echo "[setup-multicompany] Demo users (password Demo1234!): mc_demo_contable, mc_demo_restringido, mc_demo_sinempresa\n";
+$demoNicks = array_map(static function ($account) {
+    return $account['nick'];
+}, array_filter(DemoData::accounts(), static function ($account) {
+    return $account['demo'];
+}));
+echo '[setup-multicompany] Demo users (password Demo1234!): ' . implode(', ', $demoNicks) . "\n";

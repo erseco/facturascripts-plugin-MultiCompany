@@ -11,6 +11,7 @@ namespace FacturaScripts\Test\Plugins;
 use FacturaScripts\Dinamic\Model\Almacen;
 use FacturaScripts\Dinamic\Model\ApiKey;
 use FacturaScripts\Dinamic\Model\Empresa;
+use FacturaScripts\Dinamic\Model\FacturaCliente;
 use FacturaScripts\Dinamic\Model\MultiCompanyDemoRecord;
 use FacturaScripts\Dinamic\Model\User;
 use FacturaScripts\Plugins\MultiCompany\Lib\DemoData;
@@ -138,7 +139,7 @@ final class HttpSecurityTest extends TestCase
 
     public function testRestrictedUserOnlySeesAssignedCompany(): void
     {
-        $nick = $this->demoUserNick('restringido');
+        $nick = $this->demoUserNick('norte');
         $this->login($nick, DemoData::PASSWORD);
 
         $response = $this->request('GET', '/SelectCompany');
@@ -167,7 +168,7 @@ final class HttpSecurityTest extends TestCase
 
     public function testUserWithoutCompaniesCannotEnter(): void
     {
-        $this->login($this->demoUserNick('sinempresa'), DemoData::PASSWORD);
+        $this->login($this->demoUserNick('restricted'), DemoData::PASSWORD);
 
         $response = $this->request('GET', '/SelectCompany');
         self::assertSame(200, $response['status']);
@@ -181,7 +182,7 @@ final class HttpSecurityTest extends TestCase
     public function testCrossCompanyRecordReadIsDenied(): void
     {
         $foreignWarehouse = $this->createForeignWarehouse();
-        $this->login($this->demoUserNick('restringido'), DemoData::PASSWORD);
+        $this->login($this->demoUserNick('norte'), DemoData::PASSWORD);
         $response = $this->request('GET', '/SelectCompany');
         $this->selectCompanyFromPage($response['body'], $this->demoCompanyId('norte'));
 
@@ -192,7 +193,7 @@ final class HttpSecurityTest extends TestCase
 
     public function testUntrustedDocumentActionsAreStoppedBeforeDispatch(): void
     {
-        $this->login($this->demoUserNick('contable'), DemoData::PASSWORD);
+        $this->login($this->demoUserNick('atlantico'), DemoData::PASSWORD);
         $response = $this->request('GET', '/SelectCompany');
         $this->selectCompanyFromPage($response['body'], $this->demoCompanyId('atlantico'));
         $id = MultiCompanyDemoRecord::findRecord('invoice', 'atlantico')->idrecord;
@@ -209,10 +210,45 @@ final class HttpSecurityTest extends TestCase
         self::assertSame($before->total, $after->total);
     }
 
+    public function testCrossCompanyInvoiceReadAndDeleteAreDenied(): void
+    {
+        $this->login($this->demoUserNick('atlantico'), DemoData::PASSWORD);
+        $response = $this->request('GET', '/SelectCompany');
+        $this->selectCompanyFromPage($response['body'], $this->demoCompanyId('atlantico'));
+
+        $norteInvoice = new FacturaCliente();
+        self::assertTrue($norteInvoice->load((int)$this->demoRecordId('invoice', 'norte')));
+
+        $response = $this->request('GET', '/EditFacturaCliente?code=' . $norteInvoice->idfactura);
+        self::assertSame(403, $response['status']);
+        self::assertStringNotContainsString($norteInvoice->codigo, $response['body']);
+        self::assertStringNotContainsString($norteInvoice->nombrecliente, $response['body']);
+
+        $atlanticoInvoice = new FacturaCliente();
+        self::assertTrue($atlanticoInvoice->load((int)$this->demoRecordId('invoice', 'atlantico')));
+        $page = $this->request('GET', '/EditFacturaCliente?code=' . $atlanticoInvoice->idfactura);
+        self::assertSame(200, $page['status']);
+        preg_match('/name="multireqtoken" value="([^"]+)"/', $page['body'], $tokenMatch);
+        preg_match('/name="multicompany_context" value="([^"]+)"/', $page['body'], $contextMatch);
+        self::assertNotEmpty($tokenMatch[1] ?? '');
+        self::assertNotEmpty($contextMatch[1] ?? '');
+
+        $response = $this->request('POST', '/EditFacturaCliente?code=' . $norteInvoice->idfactura, [
+            'action' => 'delete',
+            'code' => (string)$norteInvoice->idfactura,
+            'multicompany_context' => html_entity_decode($contextMatch[1], ENT_QUOTES),
+            'multireqtoken' => html_entity_decode($tokenMatch[1], ENT_QUOTES),
+        ]);
+        self::assertSame(403, $response['status']);
+
+        $unchanged = new FacturaCliente();
+        self::assertTrue($unchanged->load((int)$norteInvoice->idfactura), 'the foreign invoice must not be deleted');
+    }
+
     public function testApiKeyOfRestrictedUserIsRejected(): void
     {
         $user = new User();
-        self::assertTrue($user->load($this->demoUserNick('restringido')));
+        self::assertTrue($user->load($this->demoUserNick('norte')));
 
         $apiKey = new ApiKey();
         $apiKey->apikey = 'mctest' . random_int(100000, 999999);
@@ -307,6 +343,14 @@ final class HttpSecurityTest extends TestCase
         self::assertNotNull($record);
 
         return (int)$record->idrecord;
+    }
+
+    private function demoRecordId(string $entity, string $key): string
+    {
+        $record = MultiCompanyDemoRecord::findRecord($entity, $key);
+        self::assertNotNull($record);
+
+        return $record->idrecord;
     }
 
     private function demoUserNick(string $key): string

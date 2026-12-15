@@ -94,3 +94,12 @@
         padding: 1rem;
     }
 }
+
+.mc-demo-accounts {
+    color: #212529;
+    text-align: left;
+}
+
+.mc-demo-accounts code {
+    color: #0d6efd;
+}

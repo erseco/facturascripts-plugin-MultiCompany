@@ -73,6 +73,54 @@
                 </div>
             {% endif %}
 
+            {% if fsc.demoAccounts %}
+                <div class="card mc-demo-accounts shadow-sm mt-4">
+                    <div class="card-header">
+                        <i class="fa-solid fa-users me-2" aria-hidden="true"></i>{{ trans('demo-accounts') }}
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>{{ trans('user') }}</th>
+                                    <th>{{ trans('password') }}</th>
+                                    <th>{{ trans('companies') }}</th>
+                                    <th class="text-end">{{ trans('access') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for account in fsc.demoAccounts %}
+                                    <tr>
+                                        <td><code>{{ account.nick }}</code></td>
+                                        <td><code>{{ account.password }}</code></td>
+                                        <td>
+                                            {% for company in account.companies %}
+                                                <span class="badge text-bg-secondary">{{ company }}</span>
+                                            {% endfor %}
+                                        </td>
+                                        <td class="text-end">
+                                            {% if account.demo %}
+                                                <form method="post" action="{{ fsc.demoLoginUrl }}" class="d-inline">
+                                                    {{ formToken() }}
+                                                    <input type="hidden" name="nick" value="{{ account.nick }}"/>
+                                                    <input type="hidden" name="password" value="{{ account.password }}"/>
+                                                    <button type="submit" class="btn btn-sm btn-outline-primary">
+                                                        <i class="fa-solid fa-right-to-bracket me-1" aria-hidden="true"></i>{{ trans('enter-as') }}
+                                                    </button>
+                                                </form>
+                                            {% else %}
+                                                <span class="text-muted small">{{ trans('demo-role-admin') }}</span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="card-footer text-muted small">{{ trans('demo-accounts-help') }}</div>
+                </div>
+            {% endif %}
+
             <footer class="text-center mt-4 mt-md-5">
                 {% if fsc.canManageCompanies %}
                     <a class="btn btn-outline-secondary btn-sm me-2" href="{{ asset('ListEmpresa') }}">
