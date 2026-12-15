@@ -65,6 +65,8 @@ guardar. Los cambios de empresa no escriben en los ajustes globales.
 ### Límites de esta versión
 
 El diario y el mayor de una subcuenta se han probado con facturas y cobros.
+La opción **Imprimir** de una factura genera el PDF con los datos fiscales de
+la empresa del documento. Los formatos avanzados no están habilitados.
 El balance de comprobación, el balance de situación, pérdidas y ganancias,
 los informes de IVA, la conciliación y las operaciones de cierre y apertura
 quedan fuera del flujo validado. Los núcleos probados no proporcionan todos

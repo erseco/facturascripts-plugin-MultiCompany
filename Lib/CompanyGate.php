@@ -158,6 +158,12 @@ final class CompanyGate
             self::deny();
         }
 
+        if ('GET' === $method && 'export' === $action && $business) {
+            if (empty($_GET['code']) || ($_GET['option'] ?? '') !== 'PDF' || isset($_GET['idformat'])) {
+                self::deny();
+            }
+        }
+
         // Document HTML views and ledger exports can run before loadData extensions.
         if ($business && str_starts_with($controller, 'Edit')) {
             $class = '\\FacturaScripts\\Dinamic\\Model\\' . substr($controller, 4);

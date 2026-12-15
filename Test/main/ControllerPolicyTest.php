@@ -98,6 +98,8 @@ final class ControllerPolicyTest extends TestCase
         self::assertFalse(ActionPolicy::isAllowed('EditFacturaCliente', 'save-doc', 'PUT'));
         self::assertTrue(ActionPolicy::isAllowed('EditFacturaCliente', 'edit'));
         self::assertTrue(ActionPolicy::isAllowed('ListFacturaCliente', 'export'));
+        self::assertTrue(ActionPolicy::isAllowed('EditFacturaCliente', 'export', 'GET'));
+        self::assertFalse(ActionPolicy::isAllowed('ListFacturaCliente', 'export', 'GET'));
         self::assertFalse(ActionPolicy::isAllowed('EditFacturaCliente', 'made-up-action'));
         self::assertTrue(ActionPolicy::isAllowed('EditUser', 'assign-all-companies'));
         self::assertTrue(ActionPolicy::isAllowed('EditEmpresa', 'reset-multicompany-branding'));

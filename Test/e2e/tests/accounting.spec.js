@@ -70,6 +70,10 @@ async function issue(page, company, amount, purchase = false) {
     await page.locator('button.dropdown-item.text-success:visible').click();
     await page.locator('.modal:visible .modal-footer .btn-primary').click();
     await expect(page.locator('button.dropdown-toggle:visible').filter({ hasText: 'Pagado' })).toBeVisible();
+    const pdfLink = await page.locator('a[href*="action=export"][href*="option=PDF"]').first().getAttribute('href');
+    const pdf = await page.request.get(new URL(pdfLink, page.url()).href);
+    expect(pdf.status()).toBe(200);
+    expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
     const rows = accounting(id, company, suffix);
     expect(Number(rows.split('\t')[5])).toBeCloseTo(Number(amount) * 1.21, 2);
     return { id, rows, code: rows.split('\t')[0] };
@@ -83,6 +87,8 @@ test('accountant issues and collects sales in two companies', async ({ page }) =
     await selectCompany(page, 'Atlántico');
     const first = await issue(page, a, '137.21');
     await switchCompany(page, 'Teide');
+    const deniedPdf = await page.request.get('/EditFacturaCliente?code=' + first.id + '&action=export&option=PDF');
+    expect(deniedPdf.status()).toBe(403);
     const second = await issue(page, b, '243.82');
     await page.goto('/ListAsiento');
     await expect(page.locator('body')).toContainText(second.code);

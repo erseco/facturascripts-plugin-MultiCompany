@@ -10,6 +10,7 @@
             <directory suffix=".php">Plugins/MultiCompany/Lib</directory>
             <file>Plugins/MultiCompany/Model/CodeModel.php</file>
             <file>Plugins/MultiCompany/Model/MultiCompanyUserCompany.php</file>
+            <file>Plugins/MultiCompany/Model/Empresa.php</file>
             <file>Plugins/MultiCompany/Model/User.php</file>
             <file>Plugins/MultiCompany/Init.php</file>
         </include>

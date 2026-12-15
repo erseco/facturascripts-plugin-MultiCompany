@@ -161,7 +161,7 @@ final class CompanyWritePolicy
             }
         }
 
-        if ($model->hasColumn('codejercicio') && !empty($model->codejercicio)) {
+        if ('Ejercicio' !== $modelName && $model->hasColumn('codejercicio') && !empty($model->codejercicio)) {
             $checked = true;
             CompanyScope::assertExercise((string)$model->codejercicio, $companyId);
         }

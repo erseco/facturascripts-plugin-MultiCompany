@@ -29,6 +29,18 @@ final class CompanyWriteGuardTest extends TestCase
         $this->tearDownFixtures();
     }
 
+    public function testNativeCompanyProvisioningAndNewFiscalYear(): void
+    {
+        $active = $this->createCompany('MYA');
+        $this->useCompanyContext((int)$active->idempresa, 'tester', true);
+        $new = $this->createCompany('MYB');
+        self::assertCount(1, $new->getWarehouses());
+        self::assertCount(1, \FacturaScripts\Dinamic\Model\FormaPago::allWhereEq('idempresa', $new->idempresa));
+        self::assertCount(1, $active->getWarehouses());
+        $exercise = $this->createExercise($active);
+        self::assertSame($active->idempresa, $exercise->idempresa);
+    }
+
     public function testPartialUpdateCannotReassignWarehouse(): void
     {
         $first = $this->createCompany('MPA');
