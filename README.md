@@ -434,6 +434,8 @@ hacen fallar el workflow. Un push a `main` solo ejecuta las comprobaciones.
 
 ## Playground
 
+![Playground de FacturaScripts con MultiCompany](.github/screenshot-playground.png)
+
 El [blueprint](blueprint.json) carga el plugin desde la rama `main`. El
 Playground no permite crear empresas ni usuarios desde el esquema del
 blueprint, así que tras el login automático el administrador llega a la
