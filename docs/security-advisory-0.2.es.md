@@ -3,7 +3,7 @@
 **Publicado por:** Ernesto Serrano
 **Versiones afectadas:** 0.1
 **Versión corregida:** 0.2
-**Gravedad:** Alta (salto de autorización para usuarios autenticados)
+**Gravedad:** Media (secreto de firma expuesto; integridad y elusión de defensas en profundidad)
 
 ## Resumen
 
@@ -11,22 +11,29 @@ La versión 0.1 guardaba el secreto de firma del token de selección de empresa
 en `MyFiles/multicompany.secret`, dentro de la raíz web. En el despliegue
 Docker, el servidor web servía ese archivo por HTTP sin autenticación.
 
-Un atacante que conozca el secreto y tenga cualquier cuenta autenticada en
-FacturaScripts puede falsificar el token de selección de esa cuenta y elegir
-una empresa a la que no está asignada. Esto anula la autorización por empresa
-de MultiCompany. Por sí solo no revela contraseñas ni registros contables: el
-atacante necesita una cuenta y sigue limitado por los permisos de rol de
-FacturaScripts de esa cuenta.
+Un atacante autenticado que conozca el secreto puede falsificar el token de
+selección de su propia cuenta y el contexto de formulario que emite el
+servidor para la protección frente a formularios obsoletos. En 0.1 el contexto
+de empresa vuelve a comprobar las asignaciones del usuario después de validar
+el token, así que el secreto expuesto **no** concede por sí solo acceso a una
+empresa no asignada. Se ha verificado en una instalación 0.1 aislada (ver
+«Impacto demostrado»).
+
+El secreto está ligado al nick del usuario y al hash de la `logkey` de
+autenticación, por lo que conocerlo no basta para falsificar un token de la
+sesión de otro usuario. Tampoco revela contraseñas ni registros contables.
 
 ## Impacto
 
-- Acceso entre empresas para usuarios autenticados, incluidas empresas a las
-  que no están asignados.
-- El mismo secreto firma el contexto de formulario que protege frente a
-  formularios obsoletos, por lo que esa protección también puede eludirse.
-- Los registros se pueden leer o modificar solo dentro de los permisos de la
-  cuenta comprometida. El acceso a una empresa no concede permisos de rol
-  adicionales.
+- Falsificar un token de selección válido para empresas **ya asignadas** a la
+  cuenta del atacante (se compromete la integridad de la selección).
+- Falsificar el contexto de formulario, eludiendo la protección frente a
+  formularios obsoletos.
+- **No** concede acceso a empresas no asignadas: la comprobación de
+  asignación se sigue aplicando.
+- No concede acceso a la sesión de otro usuario sin su `logkey`.
+- Los registros solo se pueden leer o modificar dentro de los permisos de la
+  cuenta del atacante.
 - No hay evidencia en el repositorio de explotación, y este aviso no afirma que
   se hayan comprometido credenciales ni datos contables. Cada administrador
   debe revisar su instalación.
@@ -47,11 +54,28 @@ archivo y la URL devuelve 404.
 
 ## Mitigación inmediata (antes de actualizar)
 
-- Restringe `/MyFiles/multicompany.secret` en el servidor web o desactiva el
-  plugin hasta actualizar.
+- Restringe el acceso a la instalación afectada (red, VPN o autenticación HTTP)
+  y bloquea `/MyFiles/multicompany.secret` en el servidor web.
+- No desactives MultiCompany como única mitigación: eso elimina por completo las
+  restricciones de autorización por empresa.
 - No confíes solo en borrar el archivo: 0.1 lo vuelve a generar cuando lo
   necesita.
 - Revisa el log de acceso del servidor web por si se ha descargado esa URL.
+
+## Impacto demostrado
+
+Probado en una instalación 0.1 aislada con un usuario asignado solo a la
+empresa A y una segunda empresa B:
+
+| Intento | Resultado |
+|---|---|
+| Token firmado con el secreto expuesto para la empresa B no asignada | Rechazado (`CompanyContext` no devuelve empresa) |
+| Token firmado con el secreto expuesto para la empresa A asignada | Aceptado |
+| Contexto de formulario falsificado con el secreto expuesto para la empresa A | Aceptado por la comprobación de formulario obsoleto |
+
+El impacto demostrado es, por tanto, un compromiso de la integridad de la
+selección y de la protección frente a formularios obsoletos, no un salto directo
+de la autorización por empresa.
 
 ## Actualización a 0.2
 

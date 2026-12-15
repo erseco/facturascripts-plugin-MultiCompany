@@ -3,7 +3,7 @@
 **Published by:** Ernesto Serrano
 **Affected versions:** 0.1
 **Fixed version:** 0.2
-**Severity:** High (authorization bypass for authenticated users)
+**Severity:** Medium (exposed signing secret; integrity and defense-in-depth bypass)
 
 ## Summary
 
@@ -11,22 +11,28 @@ Version 0.1 stored the signing secret of the company selection token in
 `MyFiles/multicompany.secret`, inside the web root. In the Docker deployment,
 the web server served that file over HTTP without authentication.
 
-An attacker who knows the secret and has any authenticated FacturaScripts
-account can forge the company selection token for that account and choose a
-company it is not assigned to. This bypasses MultiCompany's company
-authorization. It does not, by itself, reveal passwords or accounting
-records: the attacker still needs an account and is still limited by that
-account's FacturaScripts role permissions.
+An authenticated attacker who knows the secret can forge the company
+selection token for their own account and the server-issued form context used
+by the stale-form protection. The 0.1 company context still rechecks the
+user's company assignments after validating the token, so the exposed secret
+does **not** by itself grant access to a company the user is not assigned to.
+This was verified in an isolated 0.1 installation (see "Demonstrated impact").
+
+The secret is bound to the user's nick and to a hash of the authentication
+`logkey`, so the secret alone does not allow forging a token for another user's
+session. It does not reveal passwords or accounting records.
 
 ## Impact
 
-- Cross-company access for authenticated users, including companies they are
-  not assigned to.
-- The same secret also signs the form context used for stale-form protection,
-  so that protection can be bypassed as well.
+- Forging a valid company selection token for companies **already assigned**
+  to the attacker's account (selection integrity is compromised).
+- Forging the form context, which defeats the stale-form protection.
+- It does **not** grant access to unassigned companies: the assignment check
+  still applies.
+- It does not grant access to another user's session without that user's
+  `logkey`.
 - Records can be read or modified only within the permissions of the
-  compromised account. Company access does not grant additional role
-  permissions.
+  attacker's account.
 - There is no evidence in the repository of exploitation, and this advisory
   does not claim that credentials or accounting data were compromised.
   Deployed instances must be reviewed by their administrators.
@@ -47,10 +53,26 @@ URL returns 404.
 
 ## Immediate mitigation (before upgrading)
 
-- Restrict `/MyFiles/multicompany.secret` in the web server or disable the
-  plugin until the upgrade is done.
+- Restrict access to the affected installation (network, VPN or HTTP
+  authentication) and block `/MyFiles/multicompany.secret` in the web server.
+- Do not disable MultiCompany as the only mitigation: that removes the company
+  authorization restrictions entirely.
 - Do not rely on deleting the file alone: 0.1 generates it again when needed.
 - Review the web server access log for downloads of that URL.
+
+## Demonstrated impact
+
+Tested on an isolated 0.1 installation with a user assigned to company A only
+and a second company B:
+
+| Attempt | Result |
+|---|---|
+| Token signed with the exposed secret selecting unassigned company B | Rejected (`CompanyContext` returns no company) |
+| Token signed with the exposed secret selecting assigned company A | Accepted |
+| Form context forged with the exposed secret for company A | Accepted by the stale-form check |
+
+The demonstrated impact is therefore a compromise of selection integrity and
+of the stale-form protection, not a direct company-authorization bypass.
 
 ## Upgrade to 0.2
 
