@@ -9,48 +9,56 @@
 namespace FacturaScripts\Plugins\MultiCompany\Model;
 
 use FacturaScripts\Core\Model\User as CoreUser;
+use FacturaScripts\Core\Session;
+use FacturaScripts\Core\Tools;
+use FacturaScripts\Plugins\MultiCompany\Lib\CompanyAccessManager;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyContext;
 
 /**
  * User model that exposes the company selected for the current browser
  * session without persisting it.
  *
- * FacturaScripts reads User::idempresa to resolve the active company. The
- * plugin replaces that value in memory after loading the authenticated user,
- * and restores the database value before any save, so two sessions of the
- * same user never overwrite each other's company and the stored preference
- * never becomes proof of an explicit selection.
+ * FacturaScripts reads User::idempresa of the authenticated user to resolve
+ * the active company. The plugin replaces that value in memory on the
+ * instance loaded by the authentication, the first User of the request.
+ * Other instances, like the one of the user edit form, keep the stored
+ * preference.
+ *
+ * When saving, a value still equal to the active company is request state
+ * and the stored preference is written instead; any other value is an
+ * explicit new preference and is stored. A model extension cannot do this:
+ * the core has no hook after load().
  */
 class User extends CoreUser
 {
-    /** @var bool */
-    private $multicompanyApplied = false;
+    /** @var int|null */
+    private $multicompanyActive;
 
     /** @var int|null */
-    private $multicompanyOriginalCompany;
+    private $multicompanyStored;
 
     public function applyCompanyContext(int $companyId): void
     {
-        if ($this->multicompanyApplied) {
+        if (null !== $this->multicompanyActive) {
             return;
         }
 
-        $this->multicompanyOriginalCompany = $this->idempresa;
+        $this->multicompanyStored = $this->idempresa;
+        $this->multicompanyActive = $companyId;
         $this->idempresa = $companyId;
-        $this->multicompanyApplied = true;
     }
 
     public function clear(): void
     {
-        $this->multicompanyApplied = false;
-        $this->multicompanyOriginalCompany = null;
+        $this->multicompanyActive = null;
+        $this->multicompanyStored = null;
         parent::clear();
     }
 
     public function load($code): bool
     {
         $result = parent::load($code);
-        if ($result) {
+        if ($result && null === Session::get('user')) {
             CompanyContext::applyToUser($this);
         }
 
@@ -64,6 +72,22 @@ class User extends CoreUser
         });
     }
 
+    public function test(): bool
+    {
+        // a restricted user can only prefer one of the companies assigned to them
+        $original = $this->getOriginal('idempresa');
+        if (
+            $this->exists() && !$this->admin && !empty($this->idempresa)
+            && (string)$original !== (string)$this->idempresa
+            && false === CompanyAccessManager::canAccess($this, (int)$this->idempresa)
+        ) {
+            Tools::log()->warning('multicompany-company-not-allowed');
+            return false;
+        }
+
+        return parent::test();
+    }
+
     public function update(array $values): bool
     {
         return $this->withoutCompanyContext(function () use ($values) {
@@ -73,16 +97,24 @@ class User extends CoreUser
 
     private function withoutCompanyContext(callable $callback): bool
     {
-        if (false === $this->multicompanyApplied) {
+        if (null === $this->multicompanyActive) {
             return $callback();
         }
 
-        $applied = $this->idempresa;
-        $this->idempresa = $this->multicompanyOriginalCompany;
+        $explicit = (int)$this->idempresa !== $this->multicompanyActive;
+        if (false === $explicit) {
+            $this->idempresa = $this->multicompanyStored;
+        }
+
         try {
-            return $callback();
+            $result = $callback();
+            if ($result) {
+                $this->multicompanyStored = $this->idempresa;
+            }
+
+            return $result;
         } finally {
-            $this->idempresa = $applied;
+            $this->idempresa = $this->multicompanyActive;
         }
     }
 }
