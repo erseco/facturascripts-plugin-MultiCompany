@@ -8,13 +8,14 @@
 
 namespace FacturaScripts\Plugins\MultiCompany\Lib;
 
-use FacturaScripts\Core\DbQuery;
 use FacturaScripts\Core\KernelException;
 use FacturaScripts\Core\Tools;
 use FacturaScripts\Core\Where;
+use FacturaScripts\Dinamic\Model\Asiento;
 use FacturaScripts\Dinamic\Model\Ejercicio;
 use FacturaScripts\Dinamic\Model\FacturaCliente;
 use FacturaScripts\Dinamic\Model\FacturaProveedor;
+use FacturaScripts\Dinamic\Model\Partida;
 use FacturaScripts\Dinamic\Model\Subcuenta;
 
 /**
@@ -134,28 +135,35 @@ final class AccountingReportService
         ];
     }
 
-    /** @return array<string, array{debit: float, credit: float}> */
+    /**
+     * Aggregates native Asiento and Partida models, without engine-specific
+     * query builder features, so the report works on MySQL/MariaDB and SQLite.
+     *
+     * @return array<string, array{debit: float, credit: float}>
+     */
     private static function aggregate(string $codejercicio, string $from, string $to, bool $opening): array
     {
-        $where = [Where::eq('asientos.codejercicio', $codejercicio)];
+        $where = [Where::eq('codejercicio', $codejercicio)];
         if ('' !== $from) {
-            $where[] = Where::gte('asientos.fecha', $from);
+            $where[] = Where::gte('fecha', $from);
         }
-        $where[] = $opening ? Where::lt('asientos.fecha', $to) : Where::lte('asientos.fecha', $to);
+        $where[] = $opening ? Where::lt('fecha', $to) : Where::lte('fecha', $to);
 
-        $raw = DbQuery::table('partidas')
-            ->selectRaw('partidas.codsubcuenta, SUM(partidas.debe) AS debe, SUM(partidas.haber) AS haber')
-            ->join('asientos', 'partidas.idasiento', 'asientos.idasiento')
-            ->where($where)
-            ->groupBy('codsubcuenta')
-            ->get();
+        $ids = [];
+        foreach (Asiento::all($where) as $entry) {
+            $ids[] = (int)$entry->idasiento;
+        }
 
         $result = [];
-        foreach ($raw as $item) {
-            $result[(string)$item['codsubcuenta']] = [
-                'credit' => (float)$item['haber'],
-                'debit' => (float)$item['debe'],
-            ];
+        foreach (array_chunk($ids, 500) as $chunk) {
+            foreach (Partida::all([Where::in('idasiento', $chunk)]) as $line) {
+                $code = (string)$line->codsubcuenta;
+                if (false === isset($result[$code])) {
+                    $result[$code] = ['credit' => 0.0, 'debit' => 0.0];
+                }
+                $result[$code]['debit'] += (float)$line->debe;
+                $result[$code]['credit'] += (float)$line->haber;
+            }
         }
 
         return $result;
