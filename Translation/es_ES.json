@@ -1,13 +1,12 @@
 {
     "accounting-report-note": "Resumen de gestión acotado a la empresa activa y al ejercicio. No son cuentas anuales oficiales ni una declaración fiscal.",
-    "assets": "Activo",
     "assign-all-companies": "Asignar todas las empresas",
     "assign-all-companies-hint": "Da acceso a todas las empresas que existen ahora. Las empresas creadas después no se asignan automáticamente.",
     "base": "Base imponible",
     "change-company": "Cambiar de empresa",
-    "difference": "Diferencia",
+    "closing-balance": "Saldo final",
+    "date-out-of-exercise": "El rango de fechas estaba fuera del ejercicio seleccionado y se ha ajustado.",
     "enter-company": "Entrar en la empresa",
-    "equity": "Patrimonio neto",
     "go-to": "Ir a",
     "invalid-date-range": "El rango de fechas no es válido. Se han usado las fechas del ejercicio.",
     "mc-color": "Color primario",
@@ -52,6 +51,7 @@
     "multicompany-unavailable": "MultiCompany no está disponible",
     "multicompany-unavailable-context": "No se ha podido verificar el contexto de empresa. Inténtalo de nuevo después de revisar la instalación.",
     "multicompany-unavailable-help": "El plugin no ha podido verificar sus datos de autorización. Revisa el log de FacturaScripts y vuelve a desplegar el plugin.",
+    "opening-balance": "Saldo inicial",
     "purchase-tax": "IVA/IGIC soportado (compras)",
     "reset-branding": "Restablecer identidad",
     "reset-branding-hint": "Borra el color, el logotipo y las etiquetas de la aplicación de esta empresa. Los datos legales de la empresa no cambian.",
@@ -60,10 +60,12 @@
     "select-company-help": "Elige la empresa con la que quieres trabajar. Podrás cambiar más tarde sin cerrar sesión.",
     "shared-customers": "Clientes compartidos",
     "shared-products": "Productos compartidos",
+    "surcharge": "Recargo de equivalencia",
     "tax-difference": "Diferencia de impuestos",
+    "tax-management-note": "Resumen de gestión solo de facturas emitidas. Se excluyen los borradores. El impuesto soportado es el repercutido en las facturas de compra, no una valoración de su deducibilidad. No se distinguen criterio de caja, operaciones exentas ni regímenes especiales. No es una declaración tributaria ni el importe legalmente a pagar o devolver.",
     "tax-summary": "Resumen de impuestos",
     "to-date": "Hasta",
-    "total-passive": "Total patrimonio neto y pasivo",
     "trial-balance": "Balance de comprobación",
-    "user-company-assignments": "Asignaciones usuario-empresa"
+    "user-company-assignments": "Asignaciones usuario-empresa",
+    "withholdings": "Retenciones (IRPF)"
 }

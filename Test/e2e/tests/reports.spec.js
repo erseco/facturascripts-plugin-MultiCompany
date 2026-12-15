@@ -19,11 +19,16 @@ test('accounting reports are company scoped and exportable', async ({ page }) =>
     await login(page, nick, DEMO_PASSWORD);
     await selectCompany(page, 'Atlántico');
 
-    for (const report of ['TrialBalance', 'BalanceSheet', 'ProfitAndLoss', 'TaxSummary']) {
+    for (const report of ['TrialBalance', 'TaxSummary']) {
         const response = await page.goto('/' + report);
         expect(response.status()).toBe(200);
         await expect(page.locator('body')).not.toContainText('Undefined');
         await expect(page.locator('body')).toContainText('Atlántico Demo');
+    }
+
+    for (const removed of ['BalanceSheet', 'ProfitAndLoss']) {
+        await page.goto('/' + removed);
+        await expect(page).not.toHaveURL(new RegExp('/' + removed + '$'));
     }
 
     // a fiscal year of another company cannot be requested by URL

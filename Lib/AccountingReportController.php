@@ -81,12 +81,19 @@ abstract class AccountingReportController extends Controller
         $exercise = AccountingReportService::selectedExercise($code, $companyId);
         $this->exerciseCode = $exercise->codejercicio;
 
-        $from = (string)$this->request->queryOrInput('desde', $exercise->fechainicio);
-        $to = (string)$this->request->queryOrInput('hasta', $exercise->fechafin);
-        if (false === strtotime($from) || false === strtotime($to) || strtotime($from) > strtotime($to)) {
+        $start = $this->normalizeDate($exercise->fechainicio);
+        $end = $this->normalizeDate($exercise->fechafin);
+        $from = $this->normalizeDate((string)$this->request->queryOrInput('desde', $start));
+        $to = $this->normalizeDate((string)$this->request->queryOrInput('hasta', $end));
+
+        if (null === $from || null === $to || $from > $to) {
             $this->warning = 'invalid-date-range';
-            $from = $exercise->fechainicio;
-            $to = $exercise->fechafin;
+            $from = $start;
+            $to = $end;
+        } elseif ($from < $start || $to > $end) {
+            $this->warning = 'date-out-of-exercise';
+            $from = max($from, $start);
+            $to = min($to, $end);
         }
         $this->fromDate = $from;
         $this->toDate = $to;
@@ -96,6 +103,13 @@ abstract class AccountingReportController extends Controller
         if ('export' === (string)$this->request->queryOrInput('action', '')) {
             $this->exportAction($response);
         }
+    }
+
+    private function normalizeDate(string $date): ?string
+    {
+        $time = strtotime($date);
+
+        return false === $time ? null : date('Y-m-d', $time);
     }
 
     protected function exportAction(&$response): void

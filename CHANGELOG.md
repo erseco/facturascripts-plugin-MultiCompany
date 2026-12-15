@@ -4,21 +4,35 @@ Todas las novedades relevantes de este proyecto se documentan aquí. El formato
 sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto
 usa versiones compatibles con FacturaScripts (enteras o con un decimal).
 
-## [1.0] - En desarrollo
+## [0.3] - En desarrollo
 
 ### Añadido
 
-- Informes contables por empresa: balance de comprobación, balance de
-  situación, pérdidas y ganancias y resumen de impuestos (IVA/IGIC según la
-  configuración), con selección de ejercicio y rango de fechas, exportación a
-  PDF y CSV y acotado por la empresa activa.
+- Balance de comprobación por empresa con saldo inicial, movimientos del
+  periodo y saldo final, y resumen de impuestos (IVA/IGIC según la
+  configuración), ambos con selección de ejercicio y rango de fechas,
+  exportación a PDF y CSV y acotado por la empresa activa.
 - El plan contable de los ejercicios de demostración se importa con el servicio
   nativo y se generan asientos equilibrados y facturas de venta ficticias.
 - Pruebas de regresión para editar un borrador de factura existente desde la
   interfaz y para ocultar los totales globales de riesgo en las fichas y
   listados de clientes compartidos.
 
+### Eliminado
+
+- Los informes de balance de situación y pérdidas y ganancias propios: su
+  clasificación por el primer dígito de la cuenta no representa el Plan
+  General Contable español. Se retiran hasta contar con una implementación
+  nativa o existente fiable. El balance de comprobación y el resumen de
+  impuestos no se presentan como estados contables oficiales.
+
 ### Corregido
+
+- El balance de comprobación calcula saldo inicial, debe, haber y saldo final
+  del periodo, no solo la suma de movimientos del intervalo.
+- El resumen de impuestos excluye borradores, convierte a la moneda de la
+  empresa, separa recargo y retenciones, y no equipara impuesto soportado con
+  impuesto deducible.
 
 - La exportación de listados e informes de empresa ya no se rechaza por la
   regla de exportación de documentos.

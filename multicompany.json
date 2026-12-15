@@ -2,8 +2,6 @@
     "controllers": {
         "MultiCompanyHome": "public",
         "TrialBalance": "company",
-        "BalanceSheet": "company",
-        "ProfitAndLoss": "company",
         "TaxSummary": "company"
     },
     "actions": {
@@ -14,12 +12,6 @@
             "assign-all-companies"
         ],
         "TrialBalance": [
-            "export"
-        ],
-        "BalanceSheet": [
-            "export"
-        ],
-        "ProfitAndLoss": [
             "export"
         ],
         "TaxSummary": [

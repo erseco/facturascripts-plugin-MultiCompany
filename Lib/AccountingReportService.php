@@ -20,13 +20,12 @@ use FacturaScripts\Dinamic\Model\Subcuenta;
 /**
  * Company-scoped accounting aggregations built from the native models.
  *
- * These are management summaries, not official annual accounts or tax
- * filings. Every query is limited to one fiscal year of the active company.
+ * The trial balance follows the classic "sumas y saldos" semantics: opening
+ * balance, period movements and closing balance per subaccount. The tax
+ * summary is a management summary of issued invoices, not a tax return.
  */
 final class AccountingReportService
 {
-    public const TYPE_BALANCE = 'balance';
-    public const TYPE_PROFIT = 'profit';
     public const TYPE_TAX = 'tax';
     public const TYPE_TRIAL = 'trial';
 
@@ -37,94 +36,16 @@ final class AccountingReportService
     }
 
     /**
-     * @param array<int, array<string, mixed>> $rows
+     * Trial balance rows with opening, period and closing balances.
      *
-     * @return array<string, mixed>
-     */
-    public static function balanceSheet(array $rows): array
-    {
-        $groups = [
-            '1' => ['key' => 'equity', 'label' => 'equity', 'value' => 0.0],
-            '2' => ['key' => 'assets', 'label' => 'fixed-assets', 'value' => 0.0],
-            '3' => ['key' => 'assets', 'label' => 'stocks', 'value' => 0.0],
-            '4' => ['key' => 'liabilities', 'label' => 'creditors', 'value' => 0.0],
-            '5' => ['key' => 'assets', 'label' => 'treasury', 'value' => 0.0],
-            '6' => ['key' => 'expenses', 'label' => 'expenses', 'value' => 0.0],
-            '7' => ['key' => 'income', 'label' => 'income', 'value' => 0.0],
-        ];
-
-        foreach ($rows as $row) {
-            $group = substr((string)$row['code'], 0, 1);
-            if (false === isset($groups[$group])) {
-                continue;
-            }
-
-            $groups[$group]['value'] += (float)$row['balance'];
-        }
-
-        $assets = $groups['2']['value'] + $groups['3']['value'] + $groups['5']['value'];
-        $liabilities = -1 * $groups['4']['value'];
-        $equity = -1 * $groups['1']['value'];
-        $result = -1 * ($groups['6']['value'] + $groups['7']['value']);
-        $passive = $liabilities + $equity + $result;
-
-        return [
-            'assets' => $assets,
-            'equity' => $equity,
-            'liabilities' => $liabilities,
-            'result' => $result,
-            'total-passive' => $passive,
-            'difference' => round($assets - $passive, 2),
-            'groups' => $groups,
-        ];
-    }
-
-    /**
-     * @param array<int, array<string, mixed>> $rows
-     *
-     * @return array<string, mixed>
-     */
-    public static function profitAndLoss(array $rows): array
-    {
-        $expenses = [];
-        $income = [];
-        foreach ($rows as $row) {
-            $group = substr((string)$row['code'], 0, 1);
-            if ('6' === $group) {
-                $expenses[] = $row;
-            } elseif ('7' === $group) {
-                $income[] = $row;
-            }
-        }
-
-        $expenseTotal = array_sum(array_column($expenses, 'balance'));
-        $incomeTotal = -1 * array_sum(array_column($income, 'balance'));
-
-        return [
-            'expenses' => $expenses,
-            'expense-total' => $expenseTotal,
-            'income' => $income,
-            'income-total' => $incomeTotal,
-            'result' => $incomeTotal - $expenseTotal,
-        ];
-    }
-
-    /**
      * @return array<int, array<string, mixed>>
      */
     public static function rows(string $codejercicio, string $from, string $to): array
     {
-        $raw = DbQuery::table('partidas')
-            ->selectRaw('partidas.codsubcuenta, SUM(partidas.debe) AS debe, SUM(partidas.haber) AS haber')
-            ->join('asientos', 'partidas.idasiento', 'asientos.idasiento')
-            ->where([
-                Where::eq('asientos.codejercicio', $codejercicio),
-                Where::gte('asientos.fecha', $from),
-                Where::lte('asientos.fecha', $to),
-            ])
-            ->groupBy('codsubcuenta')
-            ->orderBy('codsubcuenta')
-            ->get();
+        $fromSql = self::sqlDate($from);
+        $toSql = self::sqlDate($to);
+        $opening = self::aggregate($codejercicio, '', $fromSql, true);
+        $period = self::aggregate($codejercicio, $fromSql, $toSql, false);
 
         $subaccounts = [];
         foreach (Subcuenta::all([Where::eq('codejercicio', $codejercicio)]) as $subaccount) {
@@ -132,21 +53,25 @@ final class AccountingReportService
         }
 
         $rows = [];
-        foreach ($raw as $item) {
-            $subaccount = $subaccounts[$item['codsubcuenta']] ?? null;
-            $debit = (float)$item['debe'];
-            $credit = (float)$item['haber'];
+        foreach (array_unique(array_merge(array_keys($opening), array_keys($period))) as $code) {
+            $subaccount = $subaccounts[$code] ?? null;
+            $openingAmount = round(($opening[$code]['debit'] ?? 0) - ($opening[$code]['credit'] ?? 0), 2);
+            $debit = round($period[$code]['debit'] ?? 0, 2);
+            $credit = round($period[$code]['credit'] ?? 0, 2);
             $rows[] = [
-                'account' => null === $subaccount
-                    ? substr((string)$item['codsubcuenta'], 0, 3)
-                    : $subaccount->codcuenta,
-                'balance' => round($debit - $credit, 2),
-                'code' => (string)$item['codsubcuenta'],
-                'credit' => round($credit, 2),
-                'debit' => round($debit, 2),
+                'account' => null === $subaccount ? substr((string)$code, 0, 3) : $subaccount->codcuenta,
+                'closing' => round($openingAmount + $debit - $credit, 2),
+                'code' => (string)$code,
+                'credit' => $credit,
+                'debit' => $debit,
                 'description' => null === $subaccount ? '' : $subaccount->descripcion,
+                'opening' => $openingAmount,
             ];
         }
+
+        usort($rows, static function ($first, $second) {
+            return strcmp($first['code'], $second['code']);
+        });
 
         return $rows;
     }
@@ -162,7 +87,10 @@ final class AccountingReportService
     }
 
     /**
-     * Sales and purchase tax summary for one company and fiscal year.
+     * Management tax summary of issued sales and purchase invoices.
+     *
+     * Input tax is the tax charged on purchase invoices; it is not a statement
+     * about its deductibility. Draft invoices are excluded.
      *
      * @return array<string, mixed>
      */
@@ -171,8 +99,9 @@ final class AccountingReportService
         $where = [
             Where::eq('idempresa', $companyId),
             Where::eq('codejercicio', $codejercicio),
-            Where::gte('fecha', $from),
-            Where::lte('fecha', $to),
+            Where::eq('editable', false),
+            Where::gte('fecha', self::sqlDate($from)),
+            Where::lte('fecha', self::sqlDate($to)),
         ];
 
         $sales = self::documentTotals(FacturaCliente::all($where));
@@ -188,44 +117,80 @@ final class AccountingReportService
     /**
      * @param array<int, array<string, mixed>> $rows
      *
-     * @return array<string, mixed>
+     * @return array<string, float>
      */
     public static function totals(array $rows): array
     {
+        $opening = array_sum(array_column($rows, 'opening'));
         $debit = array_sum(array_column($rows, 'debit'));
         $credit = array_sum(array_column($rows, 'credit'));
+        $closing = array_sum(array_column($rows, 'closing'));
 
         return [
-            'balance' => round($debit - $credit, 2),
+            'closing' => round($closing, 2),
             'credit' => round($credit, 2),
             'debit' => round($debit, 2),
+            'opening' => round($opening, 2),
         ];
+    }
+
+    /** @return array<string, array{debit: float, credit: float}> */
+    private static function aggregate(string $codejercicio, string $from, string $to, bool $opening): array
+    {
+        $where = [Where::eq('asientos.codejercicio', $codejercicio)];
+        if ('' !== $from) {
+            $where[] = Where::gte('asientos.fecha', $from);
+        }
+        $where[] = $opening ? Where::lt('asientos.fecha', $to) : Where::lte('asientos.fecha', $to);
+
+        $raw = DbQuery::table('partidas')
+            ->selectRaw('partidas.codsubcuenta, SUM(partidas.debe) AS debe, SUM(partidas.haber) AS haber')
+            ->join('asientos', 'partidas.idasiento', 'asientos.idasiento')
+            ->where($where)
+            ->groupBy('codsubcuenta')
+            ->get();
+
+        $result = [];
+        foreach ($raw as $item) {
+            $result[(string)$item['codsubcuenta']] = [
+                'credit' => (float)$item['haber'],
+                'debit' => (float)$item['debe'],
+            ];
+        }
+
+        return $result;
     }
 
     /**
      * @param array<int, object> $documents
      *
-     * @return array<string, float|int>
+     * @return array<string, mixed>
      */
     private static function documentTotals(array $documents): array
     {
         $base = 0.0;
+        $irpf = 0.0;
+        $surcharge = 0.0;
         $tax = 0.0;
         $total = 0.0;
         $rates = [];
         foreach ($documents as $document) {
-            $base += (float)$document->neto;
-            $tax += (float)$document->totaliva + (float)$document->totalrecargo;
-            $total += (float)$document->total;
+            $factor = empty($document->tasaconv) ? 1 : 1 / (float)$document->tasaconv;
+            $base += (float)$document->neto * $factor;
+            $tax += (float)$document->totaliva * $factor;
+            $surcharge += (float)$document->totalrecargo * $factor;
+            $irpf += (float)$document->totalirpf * $factor;
+            $total += !empty($document->totaleuros) ? (float)$document->totaleuros : (float)$document->total * $factor;
 
             foreach ($document->getLines() as $line) {
                 $rate = (string)(float)$line->iva;
                 if (false === isset($rates[$rate])) {
                     $rates[$rate] = ['base' => 0.0, 'tax' => 0.0];
                 }
-                $lineBase = (float)$line->pvptotal;
+                $lineBase = (float)$line->pvptotal * $factor;
                 $rates[$rate]['base'] += $lineBase;
                 $rates[$rate]['tax'] += $lineBase * (float)$line->iva / 100;
+                $rates[$rate]['tax'] += $lineBase * (float)$line->recargo / 100;
             }
         }
 
@@ -234,9 +199,18 @@ final class AccountingReportService
         return [
             'base' => round($base, 2),
             'count' => count($documents),
+            'irpf' => round($irpf, 2),
             'rates' => $rates,
+            'surcharge' => round($surcharge, 2),
             'tax' => round($tax, 2),
             'total' => round($total, 2),
         ];
+    }
+
+    private static function sqlDate(string $date): string
+    {
+        $time = strtotime($date);
+
+        return false === $time ? '' : date('Y-m-d', $time);
     }
 }

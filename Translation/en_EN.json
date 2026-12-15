@@ -1,13 +1,12 @@
 {
     "accounting-report-note": "Management summary scoped to the active company and fiscal year. It is not an official annual account or tax filing.",
-    "assets": "Assets",
     "assign-all-companies": "Assign all companies",
     "assign-all-companies-hint": "Grants access to every company that exists right now. Companies created later are not granted automatically.",
     "base": "Tax base",
     "change-company": "Change company",
-    "difference": "Difference",
+    "closing-balance": "Closing balance",
+    "date-out-of-exercise": "The date range was outside the selected fiscal year and has been adjusted.",
     "enter-company": "Enter company",
-    "equity": "Equity",
     "go-to": "Go to",
     "invalid-date-range": "The date range is invalid. The fiscal year dates have been used.",
     "mc-color": "Primary colour",
@@ -52,6 +51,7 @@
     "multicompany-unavailable": "MultiCompany is not available",
     "multicompany-unavailable-context": "The company context could not be verified. Please try again after checking the installation.",
     "multicompany-unavailable-help": "The plugin could not verify its authorization data. Check the FacturaScripts log and redeploy the plugin.",
+    "opening-balance": "Opening balance",
     "purchase-tax": "Purchase tax (input)",
     "reset-branding": "Reset branding",
     "reset-branding-hint": "Clears the application colour, logo and labels for this company. The legal company data is not changed.",
@@ -60,10 +60,12 @@
     "select-company-help": "Choose the company you want to work with. You can switch later without logging out.",
     "shared-customers": "Shared customers",
     "shared-products": "Shared products",
+    "surcharge": "Equivalence surcharge",
     "tax-difference": "Tax difference",
+    "tax-management-note": "Management summary of issued invoices only. Draft invoices are excluded. Input tax is the tax charged on purchase invoices, not an assessment of its deductibility. Cash accounting, exempt operations and special regimes are not distinguished. It is not a tax return or a statement of the amount legally payable or refundable.",
     "tax-summary": "Tax summary",
     "to-date": "To date",
-    "total-passive": "Total liabilities and equity",
     "trial-balance": "Trial balance",
-    "user-company-assignments": "User-company assignments"
+    "user-company-assignments": "User-company assignments",
+    "withholdings": "Withholdings (IRPF)"
 }

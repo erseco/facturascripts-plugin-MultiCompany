@@ -7,7 +7,7 @@ instalación: selección obligatoria de empresa al iniciar sesión, permisos de
 acceso por usuario, selector global de empresa, identidad visual propia de cada
 empresa y control de acceso consciente de la empresa activa.
 
-> **Versión 0.2 (beta de seguridad y compatibilidad).** Si vienes de 0.1,
+> **Versión 0.2 (beta de seguridad y compatibilidad); 0.3 en desarrollo.** Si vienes de 0.1,
 > actualiza: el secreto de firma de 0.1 podía descargarse por HTTP. 0.2 lo
 > elimina, rota la clave y pide de nuevo la selección de empresa. Consulta
 > [`docs/security-advisory-0.2.es.md`](docs/security-advisory-0.2.es.md) y
@@ -252,12 +252,10 @@ aunque hayas vuelto a la empresa inicial.
 En **Contabilidad** se añaden cuatro informes acotados a la empresa activa y
 al ejercicio seleccionado:
 
-- **Balance de comprobación**: debe, haber y saldo por subcuenta.
-- **Balance de situación**: activo, pasivo, patrimonio neto y resultado, con
-  comprobación de diferencias.
-- **Pérdidas y ganancias**: gastos, ingresos y resultado.
+- **Balance de comprobación**: saldo inicial, debe, haber y saldo final por
+  subcuenta.
 - **Resumen de impuestos**: IVA/IGIC repercutido y soportado por empresa, con
-  la diferencia.
+  recargo, retenciones y diferencia de gestión.
 
 Cada informe permite elegir ejercicio y rango de fechas, y exportarse a PDF o
 CSV con la misma información acotada. Los ejercicios de otra empresa no se
@@ -265,9 +263,11 @@ pueden solicitar por URL: el servidor valida el ejercicio contra la empresa
 activa.
 
 Son **resúmenes de gestión**, no cuentas anuales oficiales ni declaraciones
-fiscales. La presentación de impuestos, la conciliación bancaria avanzada y el
-cierre/apertura de ejercicios siguen fuera del flujo validado y documentados
-como limitaciones.
+fiscales. Los informes de balance de situación y pérdidas y ganancias se han
+retirado porque la clasificación por el primer dígito de la cuenta no es
+correcta según el Plan General Contable español. La presentación de impuestos,
+la conciliación bancaria avanzada y el cierre/apertura de ejercicios siguen
+fuera del flujo validado y documentados como limitaciones.
 
 ## Datos compartidos y aislamiento
 

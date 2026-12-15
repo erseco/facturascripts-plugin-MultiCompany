@@ -4,6 +4,7 @@
 
 | Versión | Soportada |
 |---|---|
+| 0.3 | En desarrollo |
 | 0.2 | Sí (beta) |
 | 0.1 | No: afectada por el aviso de seguridad; actualizar a 0.2 |
 | 1.x | Todavía no publicada |

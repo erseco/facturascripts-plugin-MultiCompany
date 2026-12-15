@@ -89,10 +89,13 @@ guardar. Los cambios de empresa no escriben en los ajustes globales.
 El diario y el mayor de una subcuenta se han probado con facturas y cobros.
 La opción **Imprimir** de una factura genera el PDF con los datos fiscales de
 la empresa del documento. Los formatos avanzados no están habilitados.
-El balance de comprobación, el balance de situación, pérdidas y ganancias y el
+El balance de comprobación (saldo inicial, movimientos y saldo final) y el
 resumen de impuestos están disponibles en **Contabilidad** y se acotan a la
 empresa activa y al ejercicio seleccionado; se exportan en PDF y CSV. Son
-resúmenes de gestión, no cuentas anuales oficiales ni declaraciones fiscales. La
+resúmenes de gestión, no cuentas anuales oficiales ni declaraciones fiscales.
+El balance de situación y las pérdidas y ganancias no se ofrecen porque no hay
+una implementación nativa fiable que respete la clasificación del Plan General
+Contable español. La
 presentación oficial de impuestos, la conciliación bancaria avanzada y las
 operaciones de cierre y apertura siguen fuera del flujo validado. Las acciones globales de
 cierre, renumeración y exportación contable masiva no se habilitan para el

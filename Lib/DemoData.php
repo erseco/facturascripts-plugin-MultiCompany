@@ -57,8 +57,6 @@ final class DemoData
         'ListFacturaCliente',
         'ListFacturaProveedor',
         'TrialBalance',
-        'BalanceSheet',
-        'ProfitAndLoss',
         'TaxSummary',
     ];
 
