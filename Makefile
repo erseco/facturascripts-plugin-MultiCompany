@@ -136,7 +136,7 @@ test: check-docker upd
 	@echo "Running tests..."
 	@echo ""
 	@docker compose exec $(CONTAINER) sh -c 'mkdir -p /tmp/fs-devtools && cd /tmp/fs-devtools && if [ ! -f vendor/bin/phpunit ]; then php84 /usr/local/bin/composer require --dev phpunit/phpunit --no-interaction; fi'
-	@docker compose exec $(CONTAINER) sh -c 'cd /var/www/html && mkdir -p Test/Plugins && cp -r Plugins/$(PLUGIN_NAME)/Test/main/* Test/Plugins/ 2>/dev/null || true && cp Plugins/$(PLUGIN_NAME)/Test/bootstrap.php Test/bootstrap.php 2>/dev/null || true && cp Plugins/$(PLUGIN_NAME)/Test/install-plugins.php Test/install-plugins.php 2>/dev/null || true'
+	@docker compose exec $(CONTAINER) sh -c 'cd /var/www/html && rm -rf Test/Plugins && mkdir -p Test/Plugins && cp -r Plugins/$(PLUGIN_NAME)/Test/main/* Test/Plugins/ 2>/dev/null || true && cp Plugins/$(PLUGIN_NAME)/Test/bootstrap.php Test/bootstrap.php 2>/dev/null || true && cp Plugins/$(PLUGIN_NAME)/Test/install-plugins.php Test/install-plugins.php 2>/dev/null || true'
 	@docker compose exec $(CONTAINER) sh -c 'cd /var/www/html && test -f Test/Plugins/install-plugins.txt || (echo "Error: No tests found in Test/main/" && exit 1)'
 	@docker compose exec $(CONTAINER) sh -c 'cd /var/www/html && php84 Test/install-plugins.php'
 	@docker compose exec $(CONTAINER) sh -c 'cd /var/www/html && test -f phpunit-plugins.xml || echo "<?xml version=\"1.0\" encoding=\"UTF-8\"?><phpunit bootstrap=\"Test/bootstrap.php\" colors=\"true\"><testsuites><testsuite name=\"PluginTests\"><directory>Test/Plugins</directory></testsuite></testsuites></phpunit>" > phpunit-plugins.xml'
