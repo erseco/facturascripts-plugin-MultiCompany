@@ -6,7 +6,7 @@ usa versiones compatibles con FacturaScripts (enteras o con un decimal).
 
 ## [Unreleased]
 
-## [1.0] - 2026-12-14
+## [1.0] - 2026-12-15
 
 ### Añadido
 

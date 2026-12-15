@@ -178,9 +178,11 @@ El detalle completo está en [`docs/data-isolation.md`](docs/data-isolation.md).
 
 ## Requisitos
 
-- FacturaScripts 2026 o superior.
-- PHP 8.1 o superior.
-- MySQL/MariaDB o SQLite (el núcleo de FacturaScripts 2026 admite ambos).
+- FacturaScripts 2026 o superior (probado con la versión del entorno de
+  desarrollo, 2026.x).
+- PHP 8.1 o superior (matriz de CI: 8.1, 8.2, 8.3, 8.4 y 8.5).
+- MySQL o MariaDB. El núcleo 2026 admite SQLite, pero este plugin solo se ha
+  verificado con MariaDB/MySQL.
 
 ## Instalación
 
@@ -232,7 +234,11 @@ demostración (`contable`, `restringido`, `sinempresa`) usan `Demo1234!`.
   permisos, revocación, contexto de sesión, filtrado de listados, IDOR,
   guardas de escritura de empresa cruzada y formularios obsoletos.
 - Cobertura mínima aplicada en CI sobre la lógica de seguridad (`Lib`, `Model`
-  e `Init`).
+  e `Init`), con un umbral del 90 %.
+- La interfaz se ha verificado con Playwright contra el entorno Docker
+  (selección obligatoria, cambio de empresa, branding, pestañas de
+  administración, listados acotados y vista móvil); la suite automatizada de
+  CI cubre el comportamiento del servidor.
 
 ## Empaquetado y release
 
