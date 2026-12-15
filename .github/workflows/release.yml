@@ -27,11 +27,11 @@ jobs:
         id: version
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          if ! echo "$VERSION" | grep -E '^[0-9]+(\.[0-9])?$'; then
-            echo "Invalid version: $VERSION. FacturaScripts accepts 1 or 1.2"
-            exit 1
-          fi
+          bin/release-status.sh "$VERSION" > /tmp/release-status.txt
           echo "VERSION=$VERSION" >> "$GITHUB_OUTPUT"
+          grep '^prerelease=' /tmp/release-status.txt >> "$GITHUB_OUTPUT"
+          grep '^forja_status=' /tmp/release-status.txt >> "$GITHUB_OUTPUT"
+          cat /tmp/release-status.txt
 
       - name: Update version in facturascripts.ini
         run: sed -i "s/^version.*/version = ${{ steps.version.outputs.VERSION }}/" facturascripts.ini
