@@ -151,6 +151,7 @@ final class AccountingReportServiceTest extends TestCase
      *
      * @dataProvider taxBreakdownCases
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('taxBreakdownCases')]
     public function testTaxBreakdownMatchesNativeTotals(
         array $lines,
         float $discount,
