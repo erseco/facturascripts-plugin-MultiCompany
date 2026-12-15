@@ -247,6 +247,28 @@ aunque hayas vuelto a la empresa inicial.
 
 ![Diario con facturas y cobros](.github/screenshot-journal.png)
 
+## Informes contables por empresa
+
+En **Contabilidad** se añaden cuatro informes acotados a la empresa activa y
+al ejercicio seleccionado:
+
+- **Balance de comprobación**: debe, haber y saldo por subcuenta.
+- **Balance de situación**: activo, pasivo, patrimonio neto y resultado, con
+  comprobación de diferencias.
+- **Pérdidas y ganancias**: gastos, ingresos y resultado.
+- **Resumen de impuestos**: IVA/IGIC repercutido y soportado por empresa, con
+  la diferencia.
+
+Cada informe permite elegir ejercicio y rango de fechas, y exportarse a PDF o
+CSV con la misma información acotada. Los ejercicios de otra empresa no se
+pueden solicitar por URL: el servidor valida el ejercicio contra la empresa
+activa.
+
+Son **resúmenes de gestión**, no cuentas anuales oficiales ni declaraciones
+fiscales. La presentación de impuestos, la conciliación bancaria avanzada y el
+cierre/apertura de ejercicios siguen fuera del flujo validado y documentados
+como limitaciones.
+
 ## Datos compartidos y aislamiento
 
 FacturaScripts no aísla todas las tablas por empresa. MultiCompany filtra lo

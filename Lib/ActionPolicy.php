@@ -45,7 +45,11 @@ final class ActionPolicy
         }
         if ('GET' === $method) {
             if ('export' === $action) {
-                return in_array($controller, ['EditFacturaCliente', 'EditFacturaProveedor'], true);
+                if (in_array($controller, ['EditFacturaCliente', 'EditFacturaProveedor'], true)) {
+                    return true;
+                }
+
+                return in_array($action, self::declarations()[$controller] ?? [], true);
             }
             return in_array($action, ['save-ok', 'delete-ok'], true);
         }

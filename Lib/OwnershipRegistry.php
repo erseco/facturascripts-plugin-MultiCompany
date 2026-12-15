@@ -52,6 +52,8 @@ final class OwnershipRegistry
         'LineaPedidoCliente' => ['PedidoCliente', 'idpedido'],
         'LineaPedidoProveedor' => ['PedidoProveedor', 'idpedido'],
         'LineaPresupuestoCliente' => ['PresupuestoCliente', 'idpresupuesto'],
+        'CuentaBancoCliente' => ['CuentaBanco', 'codcuenta'],
+        'CuentaBancoProveedor' => ['CuentaBanco', 'codcuenta'],
         'LineaPresupuestoProveedor' => ['PresupuestoProveedor', 'idpresupuesto'],
         'PagoCliente' => ['ReciboCliente', 'idrecibo'],
         'PagoProveedor' => ['ReciboProveedor', 'idrecibo'],
@@ -65,7 +67,8 @@ final class OwnershipRegistry
     /** Models that receive the write guard (direct and indirect ownership). */
     private const GUARDED_MODELS = [
         'AlbaranCliente', 'AlbaranProveedor', 'Almacen', 'Asiento', 'Cuenta', 'CuentaBanco',
-        'Ejercicio', 'FacturaCliente', 'FacturaProveedor', 'FormaPago', 'FormatoDocumento',
+        'CuentaBancoCliente', 'CuentaBancoProveedor', 'Ejercicio', 'FacturaCliente', 'FacturaProveedor',
+        'FormaPago', 'FormatoDocumento',
         'LineaAlbaranCliente', 'LineaAlbaranProveedor', 'LineaFacturaCliente', 'LineaFacturaProveedor',
         'LineaPedidoCliente', 'LineaPedidoProveedor', 'LineaPresupuestoCliente', 'LineaPresupuestoProveedor',
         'PagoCliente', 'PagoProveedor', 'Partida', 'PedidoCliente', 'PedidoProveedor',

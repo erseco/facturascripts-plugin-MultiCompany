@@ -8,7 +8,7 @@ El plugin filtra los listados y comprueba la empresa al abrir y guardar registro
 
 La versión 0.2 es una beta de seguridad y compatibilidad: si vienes de 0.1, actualiza y vuelve a seleccionar empresa. La 1.0 está en desarrollo.
 
-El perfil contable puede emitir facturas, registrar compras, cobrar y pagar recibos, consultar los asientos y exportar el mayor de una subcuenta en CSV. Los informes globales, el cierre y la apertura de ejercicios quedan fuera de este flujo. Las fichas con totales globales de riesgo o existencias tienen restricciones. Los logotipos de aplicación son públicos.
+El perfil contable puede emitir facturas, registrar compras, cobrar y pagar recibos, consultar los asientos, exportar el mayor de una subcuenta en CSV y consultar informes por empresa: balance de comprobación, balance de situación, pérdidas y ganancias y resumen de impuestos, con exportación a PDF y CSV. La presentación oficial de impuestos, la conciliación bancaria avanzada y el cierre/apertura de ejercicios quedan fuera de este flujo. Las fichas con totales globales de riesgo o existencias tienen restricciones. Los logotipos de aplicación son públicos.
 
 No es una solución completa de aislamiento multi-tenant: los datos maestros se comparten y los adjuntos de negocio no están separados por empresa. Para inquilinos que no confían entre sí, usa instalaciones independientes.
 

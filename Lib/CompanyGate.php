@@ -143,10 +143,6 @@ final class CompanyGate
 
         $policy = ControllerPolicy::policyFor($controller);
         $business = ControllerPolicy::COMPANY === $policy;
-        if (in_array($controller, ['EditCliente', 'EditProducto', 'ListProducto'], true)) {
-            // These native screens include global credit risk or stock totals.
-            self::deny();
-        }
         if (($business || !$admin) && !ActionPolicy::isAllowed($controller, $action, $method)) {
             self::deny();
         }
@@ -158,7 +154,7 @@ final class CompanyGate
             self::deny();
         }
 
-        if ('GET' === $method && 'export' === $action && $business) {
+        if ('GET' === $method && 'export' === $action && $business && str_starts_with($controller, 'Edit')) {
             if (empty($_GET['code']) || ($_GET['option'] ?? '') !== 'PDF' || isset($_GET['idformat'])) {
                 self::deny();
             }

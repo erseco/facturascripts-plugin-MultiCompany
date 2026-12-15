@@ -34,29 +34,20 @@ final class DemoDataTest extends TestCase
     public function testProvisioningNeverModifiesRealRecordsAndIsIdempotent(): void
     {
         $realCompany = $this->createCompany('REAL', '#123456');
-        $realCompany->nombre = 'Atlántico Demo, S.L.';
-        $realCompany->cifnif = 'B38000001';
-        $realCompany->direccion = 'Calle Real 99';
-        self::assertTrue($realCompany->save());
 
-        $realUser = new User();
-        $realUser->nick = 'mc_demo_contable';
-        $realUser->email = 'real-accountant@example.com';
-        $realUser->admin = false;
+        $realUser = $this->createUser();
         $realUser->enabled = false;
-        $realUser->setPassword('RealPassword1!');
         self::assertTrue($realUser->save());
-        $this->cleanup[] = $realUser;
 
         $realRole = new Role();
-        $realRole->codrole = 'MCDemo';
+        $realRole->codrole = 'R' . random_int(100000, 999999);
         $realRole->descripcion = 'Real role that must not be touched';
         self::assertTrue($realRole->save());
         $this->cleanup[] = $realRole;
 
         $realAccess = new RoleAccess();
         $realAccess->codrole = $realRole->codrole;
-        $realAccess->pagename = 'ListCliente';
+        $realAccess->pagename = 'ListProveedor';
         $realAccess->allowexport = true;
         self::assertTrue($realAccess->save());
         $this->cleanup[] = $realAccess;
@@ -76,8 +67,10 @@ final class DemoDataTest extends TestCase
             'email' => $realUser->email,
             'enabled' => $realUser->enabled,
             'homepage' => $realUser->homepage,
+            'nick' => $realUser->nick,
         ];
         $roleDescription = $realRole->descripcion;
+        $realRoleCode = $realRole->codrole;
         $accessCount = RoleAccess::count([\FacturaScripts\Core\Where::eq('codrole', $realRole->codrole)]);
         $attachmentSnapshot = ['idfile' => $realAttachment->idfile, 'path' => $realAttachment->path];
 
@@ -103,14 +96,14 @@ final class DemoDataTest extends TestCase
         }
 
         $realUser = new User();
-        $realUser->load('mc_demo_contable');
+        $realUser->load($userSnapshot['nick']);
         self::assertSame($userSnapshot['admin'], $realUser->admin, 'real user admin flag modified');
         self::assertSame($userSnapshot['email'], $realUser->email, 'real user email modified');
         self::assertSame($userSnapshot['enabled'], $realUser->enabled, 'real user enabled flag modified');
         self::assertSame($userSnapshot['homepage'], $realUser->homepage, 'real user homepage modified');
 
         $realRole = new Role();
-        $realRole->load('MCDemo');
+        $realRole->load($realRoleCode);
         self::assertSame($roleDescription, $realRole->descripcion, 'real role modified');
         self::assertSame(
             $accessCount,

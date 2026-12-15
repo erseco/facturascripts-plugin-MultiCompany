@@ -46,14 +46,20 @@ final class DemoData
 {
     public const PASSWORD = 'Demo1234!';
 
+    private const AMOUNTS = ['atlantico' => 111.11, 'teide' => 222.22, 'norte' => 333.33];
     private const DEMO_EMAIL_DOMAIN = 'multicompany.demo';
     private const DEMO_PREFIX = 'mc_demo_';
     private const ROLE_PAGES = [
         'ListAlmacen',
         'ListAsiento',
+        'ListCliente',
         'ListEjercicio',
         'ListFacturaCliente',
         'ListFacturaProveedor',
+        'TrialBalance',
+        'BalanceSheet',
+        'ProfitAndLoss',
+        'TaxSummary',
     ];
 
     /** @var array<int, array<string, string>> */
@@ -507,16 +513,17 @@ final class DemoData
             $entry->codejercicio = $exercise->codejercicio;
             $entry->idempresa = $company->idempresa;
             $entry->fecha = date('Y-m-d');
+            $amount = self::AMOUNTS[$key] ?? 100.0;
             $entry->concepto = 'MultiCompany demo entry';
-            $entry->importe = 100;
+            $entry->importe = $amount;
             $entry->numero = '1';
             if (false === $entry->save()) {
                 throw new \RuntimeException('multicompany-demo-entry-save-failed');
             }
 
             $rows = [
-                [$subaccounts[0], 100.0, 0.0],
-                [$subaccounts[1], 0.0, 100.0],
+                [$subaccounts[0], $amount, 0.0],
+                [$subaccounts[1], 0.0, $amount],
             ];
             foreach ($rows as [$subaccount, $debit, $credit]) {
                 $line = new Partida();
@@ -586,7 +593,7 @@ final class DemoData
             $line->referencia = $product->referencia;
             $line->descripcion = $product->descripcion;
             $line->cantidad = 1;
-            $line->pvpunitario = 100;
+            $line->pvpunitario = self::AMOUNTS[$key] ?? 100.0;
             if (false === $line->save()) {
                 $invoice->delete();
                 $messages[] = 'Invoice line could not be created for ' . $company->nombrecorto;

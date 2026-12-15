@@ -117,3 +117,36 @@ test('accountant records a purchase and pays the supplier', async ({ page }) => 
     await page.goto('/ListAsiento');
     await expect(page.locator('body')).not.toContainText(purchase.code);
 });
+
+test('accountant edits an existing draft invoice', async ({ page }) => {
+    const nick = query("SELECT idrecord FROM multicompany_demo WHERE entity='user' AND reference='contable'");
+    await login(page, nick, DEMO_PASSWORD);
+    await selectCompany(page, 'Atlántico');
+
+    await page.goto('/EditFacturaCliente');
+    await page.getByText('Cliente Demo MultiCompany', { exact: false }).first().click();
+    await page.getByText('Línea', { exact: true }).first().click();
+    await page.locator('[name=descripcion_n1]').fill('Borrador editable');
+    await page.locator('[name=pvpunitario_n1]').fill('50');
+    await page.locator('[name=pvpunitario_n1]').press('Tab');
+    await page.waitForLoadState('networkidle');
+    await page.getByText('Guardar', { exact: true }).first().click();
+    await expect(page).toHaveURL(/code=\d+/);
+    const id = new URL(page.url()).searchParams.get('code');
+
+    await page.locator('[name=observaciones]').first().fill('Borrador modificado');
+    await page.getByText('Guardar', { exact: true }).first().click();
+    await expect(page).toHaveURL(new RegExp('code=' + id));
+    expect(query(`SELECT observaciones FROM facturascli WHERE idfactura=${id}`)).toContain('Borrador modificado');
+});
+
+test('shared customer list hides company-global risk for restricted users', async ({ page }) => {
+    const nick = query("SELECT idrecord FROM multicompany_demo WHERE entity='user' AND reference='contable'");
+    await login(page, nick, DEMO_PASSWORD);
+    await selectCompany(page, 'Atlántico');
+
+    const response = await page.goto('/ListCliente');
+    expect(response.status()).toBe(200);
+    const header = await page.locator('table thead').first().innerText();
+    expect(header).not.toContain('Riesgo actual');
+});

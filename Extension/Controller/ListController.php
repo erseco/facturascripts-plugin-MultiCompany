@@ -35,6 +35,31 @@ class ListController
             foreach ($this->views as $view) {
                 CompanyScope::prepareView($view);
             }
+
+            if ($this->user->admin) {
+                return;
+            }
+
+            // These native lists show company-global aggregates
+            switch ($this->getClassName()) {
+                case 'ListCliente':
+                    foreach ($this->views as $view) {
+                        $view->disableColumn('current-risk');
+                        unset($view->filters['riesgoalcanzado']);
+                        foreach ($view->orderOptions as $key => $option) {
+                            if (in_array('riesgoalcanzado', $option['fields'], true)) {
+                                unset($view->orderOptions[$key]);
+                            }
+                        }
+                    }
+                    break;
+
+                case 'ListProducto':
+                    foreach ($this->views as $view) {
+                        $view->disableColumn('stock');
+                    }
+                    break;
+            }
         };
     }
 

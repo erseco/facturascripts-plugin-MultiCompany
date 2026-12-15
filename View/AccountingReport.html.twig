@@ -1,0 +1,231 @@
+{#
+    This file is part of MultiCompany plugin for FacturaScripts.
+    Copyright (C) 2026 Ernesto Serrano <info@ernesto.es>
+#}
+{% extends "Master/MenuBghTemplate.html.twig" %}
+
+{% set baseUrl = asset(fsc.url()) %}
+{% set query = '?codejercicio=' ~ fsc.exerciseCode|url_encode ~ '&desde=' ~ fsc.fromDate|url_encode ~ '&hasta=' ~ fsc.toDate|url_encode %}
+
+{% block body %}
+    <div class="container-fluid mt-3">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <h1 class="h4 mb-0"><i class="{{ fsc.getPageData().icon }} me-2" aria-hidden="true"></i>{{ fsc.title }}</h1>
+            <span class="badge text-bg-secondary">{{ fsc.empresa.nombre }}</span>
+            {% if fsc.empresa.cifnif %}<span class="badge text-bg-light">{{ fsc.empresa.cifnif }}</span>{% endif %}
+            <a class="btn btn-sm btn-outline-secondary ms-auto" href="{{ asset('MultiCompanyHome') }}">
+                <i class="fa-solid fa-house-chimney me-1" aria-hidden="true"></i>{{ trans('multicompany-home') }}
+            </a>
+        </div>
+
+        {% if fsc.warning %}
+            <div class="alert alert-warning" role="alert">{{ trans(fsc.warning) }}</div>
+        {% endif %}
+
+        {% if fsc.exercises %}
+            <form method="get" action="{{ baseUrl }}" class="card card-body shadow-sm mb-3">
+                <div class="row g-2 align-items-end">
+                    <div class="col-12 col-md-4">
+                        <label class="form-label" for="codejercicio">{{ trans('exercise') }}</label>
+                        <select class="form-select" id="codejercicio" name="codejercicio">
+                            {% for exercise in fsc.exercises %}
+                                <option value="{{ exercise.codejercicio }}"
+                                        {{ exercise.codejercicio == fsc.exerciseCode ? 'selected' : '' }}>
+                                    {{ exercise.nombre }} ({{ exercise.codejercicio }})
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label" for="desde">{{ trans('from-date') }}</label>
+                        <input class="form-control" type="date" id="desde" name="desde" value="{{ fsc.fromDate }}"/>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label" for="hasta">{{ trans('to-date') }}</label>
+                        <input class="form-control" type="date" id="hasta" name="hasta" value="{{ fsc.toDate }}"/>
+                    </div>
+                    <div class="col-12 col-md-2">
+                        <button class="btn btn-primary w-100" type="submit">
+                            <i class="fa-solid fa-search me-1" aria-hidden="true"></i>{{ trans('search') }}
+                        </button>
+                    </div>
+                </div>
+            </form>
+        {% endif %}
+
+        {% if fsc.exerciseCode %}
+            <div class="card shadow-sm mb-3">
+                <div class="card-header d-flex flex-wrap align-items-center gap-2">
+                    <span><i class="fa-regular fa-calendar me-1" aria-hidden="true"></i>{{ fsc.fromDate }} &ndash; {{ fsc.toDate }}</span>
+                    <span class="ms-auto d-flex gap-2">
+                        <a class="btn btn-sm btn-outline-danger" href="{{ baseUrl }}{{ query }}&action=export&option=PDF">
+                            <i class="fa-regular fa-file-pdf me-1" aria-hidden="true"></i>PDF
+                        </a>
+                        <a class="btn btn-sm btn-outline-success" href="{{ baseUrl }}{{ query }}&action=export&option=CSV">
+                            <i class="fa-regular fa-file-excel me-1" aria-hidden="true"></i>CSV
+                        </a>
+                    </span>
+                </div>
+
+                {% if fsc.reportType == 'trial' %}
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>{{ trans('subaccount') }}</th>
+                                    <th>{{ trans('description') }}</th>
+                                    <th class="text-end">{{ trans('debit') }}</th>
+                                    <th class="text-end">{{ trans('credit') }}</th>
+                                    <th class="text-end">{{ trans('balance') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for row in fsc.rows %}
+                                    <tr>
+                                        <td>{{ row.code }}</td>
+                                        <td>{{ row.description }}</td>
+                                        <td class="text-end">{{ money(row.debit) }}</td>
+                                        <td class="text-end">{{ money(row.credit) }}</td>
+                                        <td class="text-end">{{ money(row.balance) }}</td>
+                                    </tr>
+                                {% else %}
+                                    <tr><td colspan="5" class="text-center text-muted py-4">{{ trans('no-data') }}</td></tr>
+                                {% endfor %}
+                            </tbody>
+                            <tfoot>
+                                <tr class="fw-bold">
+                                    <td colspan="2">{{ trans('total') }}</td>
+                                    <td class="text-end">{{ money(fsc.totals.debit) }}</td>
+                                    <td class="text-end">{{ money(fsc.totals.credit) }}</td>
+                                    <td class="text-end">{{ money(fsc.totals.balance) }}</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                {% elseif fsc.reportType == 'balance' %}
+                    <div class="card-body">
+                        <div class="row g-2 mb-3">
+                            {% for key in ['assets', 'liabilities', 'equity', 'result'] %}
+                                <div class="col-6 col-md-3">
+                                    <div class="border rounded p-2 text-center h-100">
+                                        <div class="text-muted small">{{ trans(key) }}</div>
+                                        <div class="fs-5 fw-bold">{{ money(fsc.summary[key]) }}</div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                        <table class="table table-sm">
+                            <tbody>
+                                <tr><th>{{ trans('total-passive') }}</th><td class="text-end">{{ money(fsc.summary['total-passive']) }}</td></tr>
+                                <tr class="{{ fsc.summary.difference|abs > 0.01 ? 'table-warning' : '' }}">
+                                    <th>{{ trans('difference') }}</th><td class="text-end">{{ money(fsc.summary.difference) }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>{{ trans('subaccount') }}</th>
+                                        <th>{{ trans('description') }}</th>
+                                        <th class="text-end">{{ trans('balance') }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for row in fsc.rows %}
+                                        <tr>
+                                            <td>{{ row.code }}</td>
+                                            <td>{{ row.description }}</td>
+                                            <td class="text-end">{{ money(row.balance) }}</td>
+                                        </tr>
+                                    {% else %}
+                                        <tr><td colspan="3" class="text-center text-muted py-4">{{ trans('no-data') }}</td></tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                {% elseif fsc.reportType == 'profit' %}
+                    <div class="card-body">
+                        <div class="row g-2 mb-3">
+                            <div class="col-6 col-md-4">
+                                <div class="border rounded p-2 text-center h-100">
+                                    <div class="text-muted small">{{ trans('expenses') }}</div>
+                                    <div class="fs-5 fw-bold">{{ money(fsc.summary['expense-total']) }}</div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <div class="border rounded p-2 text-center h-100">
+                                    <div class="text-muted small">{{ trans('income') }}</div>
+                                    <div class="fs-5 fw-bold">{{ money(fsc.summary['income-total']) }}</div>
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <div class="border rounded p-2 text-center h-100 {{ fsc.summary.result >= 0 ? 'border-success' : 'border-danger' }}">
+                                    <div class="text-muted small">{{ trans('result') }}</div>
+                                    <div class="fs-5 fw-bold">{{ money(fsc.summary.result) }}</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>{{ trans('subaccount') }}</th>
+                                        <th>{{ trans('description') }}</th>
+                                        <th class="text-end">{{ trans('amount') }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for row in fsc.summary.expenses %}
+                                        <tr><td>{{ row.code }}</td><td>{{ row.description }}</td><td class="text-end">{{ money(row.balance) }}</td></tr>
+                                    {% endfor %}
+                                    {% for row in fsc.summary.income %}
+                                        <tr><td>{{ row.code }}</td><td>{{ row.description }}</td><td class="text-end">{{ money(-1 * row.balance) }}</td></tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                {% elseif fsc.reportType == 'tax' %}
+                    <div class="card-body">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>{{ trans('concept') }}</th>
+                                    <th class="text-end">{{ trans('documents') }}</th>
+                                    <th class="text-end">{{ trans('base') }}</th>
+                                    <th class="text-end">{{ trans('tax') }}</th>
+                                    <th class="text-end">{{ trans('total') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for key, label in {'sales': 'sales-tax', 'purchases': 'purchase-tax'} %}
+                                    {% set data = fsc.summary[key] %}
+                                    <tr>
+                                        <td>{{ trans(label) }}</td>
+                                        <td class="text-end">{{ data.count }}</td>
+                                        <td class="text-end">{{ money(data.base) }}</td>
+                                        <td class="text-end">{{ money(data.tax) }}</td>
+                                        <td class="text-end">{{ money(data.total) }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                            <tfoot>
+                                <tr class="fw-bold">
+                                    <td colspan="3">{{ trans('tax-difference') }}</td>
+                                    <td class="text-end">{{ money(fsc.summary.difference) }}</td>
+                                    <td></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                {% endif %}
+            </div>
+        {% endif %}
+
+        <p class="text-muted small">
+            <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>{{ trans('accounting-report-note') }}
+        </p>
+    </div>
+{% endblock %}

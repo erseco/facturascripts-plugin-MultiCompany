@@ -89,10 +89,12 @@ guardar. Los cambios de empresa no escriben en los ajustes globales.
 El diario y el mayor de una subcuenta se han probado con facturas y cobros.
 La opción **Imprimir** de una factura genera el PDF con los datos fiscales de
 la empresa del documento. Los formatos avanzados no están habilitados.
-El balance de comprobación, el balance de situación, pérdidas y ganancias,
-los informes de IVA, la conciliación y las operaciones de cierre y apertura
-quedan fuera del flujo validado. Los núcleos probados no proporcionan todos
-estos informes como controladores independientes. Las acciones globales de
+El balance de comprobación, el balance de situación, pérdidas y ganancias y el
+resumen de impuestos están disponibles en **Contabilidad** y se acotan a la
+empresa activa y al ejercicio seleccionado; se exportan en PDF y CSV. Son
+resúmenes de gestión, no cuentas anuales oficiales ni declaraciones fiscales. La
+presentación oficial de impuestos, la conciliación bancaria avanzada y las
+operaciones de cierre y apertura siguen fuera del flujo validado. Las acciones globales de
 cierre, renumeración y exportación contable masiva no se habilitan para el
 perfil contable. Los informes añadidos por otros plugins requieren una
 revisión de sus consultas.

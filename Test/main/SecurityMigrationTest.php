@@ -9,8 +9,8 @@
 namespace FacturaScripts\Test\Plugins;
 
 use FacturaScripts\Dinamic\Model\Asiento;
-use FacturaScripts\Dinamic\Model\Empresa;
 use FacturaScripts\Dinamic\Model\Ejercicio;
+use FacturaScripts\Dinamic\Model\Empresa;
 use FacturaScripts\Dinamic\Model\MultiCompanyUserCompany;
 use FacturaScripts\Plugins\MultiCompany\Lib\SecurityMigration;
 use FacturaScripts\Plugins\MultiCompany\Lib\SelectionSecret;
