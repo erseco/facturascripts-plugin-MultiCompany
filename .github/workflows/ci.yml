@@ -352,10 +352,10 @@ jobs:
 
       - name: Build and extract the package
         run: |
-          make package VERSION=0.2
+          make package VERSION=0.4
           rm -rf /tmp/mc-package
           mkdir -p /tmp/mc-package
-          unzip -q dist/MultiCompany-0.2.zip -d /tmp/mc-package
+          unzip -q dist/MultiCompany-0.4.zip -d /tmp/mc-package
 
       - name: Write an isolated compose file
         run: |
@@ -488,17 +488,16 @@ jobs:
             exit 1
           fi
 
-      - name: Build and inspect the package
+      # make package also runs bin/check-package.sh on the ZIP
+      - name: Build and check the package
         run: |
-          make package VERSION=0.2
-          unzip -l dist/MultiCompany-0.2.zip
-          unzip -l dist/MultiCompany-0.2.zip | grep 'MultiCompany/facturascripts.ini'
-          unzip -l dist/MultiCompany-0.2.zip | grep 'MultiCompany/Init.php'
-          if unzip -l dist/MultiCompany-0.2.zip | grep -E 'MultiCompany/(Test|docs|\.github|docker)/'; then
-            echo "Development files must not be packaged"
-            exit 1
-          fi
-          if unzip -l dist/MultiCompany-0.2.zip | grep -E 'MultiCompany/(Controller/MultiCompanyDemo|Lib/DemoData|Model/MultiCompanyDemoRecord)'; then
-            echo "Demo files must not be packaged"
+          make package VERSION=0.4
+          unzip -l dist/MultiCompany-0.4.zip
+          # the check must refuse a package that ships demo code
+          cp dist/MultiCompany-0.4.zip /tmp/bad.zip
+          mkdir -p /tmp/bad/MultiCompany/Controller && touch /tmp/bad/MultiCompany/Controller/DemoLogin.php
+          (cd /tmp/bad && zip -q /tmp/bad.zip MultiCompany/Controller/DemoLogin.php)
+          if sh bin/check-package.sh /tmp/bad.zip 0.4; then
+            echo "check-package.sh accepted demo code"
             exit 1
           fi

@@ -1,0 +1,30 @@
+# Paths left out of the production ZIP (tar --exclude-from patterns).
+# Development and tooling
+./.git
+./.github
+./.gitignore
+./.gitattributes
+./.DS_Store
+./.php-cs-fixer.php
+./.php-cs-fixer.cache
+./bin
+./blueprint.json
+./codecov.yml
+./dist
+./docker
+./docker-compose.yml
+./docs
+./Makefile
+./node_modules
+./phpcs.xml
+./phpunit-coverage.xml
+./Test
+./vendor
+# Demo-only code: the Playground installs it, production never does
+./Assets/IMG
+./Controller/DemoLogin.php
+./Controller/MultiCompanyDemo.php
+./Lib/DemoData.php
+./Model/MultiCompanyDemoRecord.php
+./Table/multicompany_demo.xml
+./View/MultiCompanyDemo.html.twig
