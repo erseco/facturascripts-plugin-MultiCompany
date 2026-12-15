@@ -245,9 +245,102 @@ final class CompanyScopeTest extends TestCase
         CompanyScope::prepareViews(['MadeUpTab' => $stub], 'MadeUpTab');
     }
 
+    public function testHiddenViewIsEmptiedAfterLoading(): void
+    {
+        $company = $this->createCompany('MJH');
+        $this->useCompanyContext((int)$company->idempresa, 'tester', false);
+        $stub = $this->aggregateView('MadeUpModel');
+        $stub->cursor = ['row'];
+        $stub->count = 1;
+
+        CompanyScope::applyToView($stub);
+        self::assertSame([], $stub->cursor);
+        self::assertSame(0, $stub->count);
+        self::assertFalse($stub->settings['active']);
+    }
+
+    /** Issue #1, finding 6: global totals are hidden from restricted users and labelled for administrators. */
+    public function testGlobalAggregatesOfSharedRecords(): void
+    {
+        $company = $this->createCompany('MJG');
+
+        $this->useCompanyContext((int)$company->idempresa, 'tester', false);
+        $restricted = $this->aggregateView('Cliente');
+        CompanyScope::prepareViews(['ListCliente' => $restricted], 'ListCliente');
+        self::assertSame(['current-risk'], $restricted->disabled);
+        self::assertArrayNotHasKey('riesgoalcanzado', $restricted->filters);
+        self::assertArrayHasKey('nombre', $restricted->filters);
+        self::assertSame([1], array_keys($restricted->orderOptions));
+
+        $this->useCompanyContext((int)$company->idempresa, 'admin', true);
+        $admin = $this->aggregateView('Cliente');
+        CompanyScope::prepareViews(['ListCliente' => $admin], 'ListCliente');
+        self::assertSame([], $admin->disabled);
+        self::assertSame('multicompany-global-current-risk', $admin->column->title);
+        self::assertArrayHasKey('riesgoalcanzado', $admin->filters);
+    }
+
+    public function testExerciseOfAnotherCompanyIsRejected(): void
+    {
+        $company = $this->createCompany('MJE');
+        $exercise = \FacturaScripts\Dinamic\Model\Ejercicio::findWhere([
+            \FacturaScripts\Core\Where::notEq('idempresa', $company->idempresa),
+        ]);
+        self::assertNotNull($exercise);
+
+        $this->expectException(KernelException::class);
+        CompanyScope::assertExercise($exercise->codejercicio, (int)$company->idempresa);
+    }
+
     public function testModelName(): void
     {
         self::assertSame('stdClass', CompanyScope::modelName(new \stdClass()));
+    }
+
+    private function aggregateView(string $modelName): object
+    {
+        $view = new class ($modelName) {
+            public $column;
+            public $count = 0;
+            public $cursor = [];
+            public $disabled = [];
+            public $filters = ['nombre' => true, 'riesgoalcanzado' => true];
+            public $model;
+            public $orderOptions = [['fields' => ['riesgoalcanzado']], ['fields' => ['nombre']]];
+            public $settings = ['active' => true];
+            public $where = [];
+
+            public function __construct(string $modelName)
+            {
+                $this->column = new \stdClass();
+                $this->column->title = 'current-risk';
+                $this->model = new class ($modelName) {
+                    private $name;
+
+                    public function __construct(string $name)
+                    {
+                        $this->name = $name;
+                    }
+
+                    public function modelClassName(): string
+                    {
+                        return $this->name;
+                    }
+                };
+            }
+
+            public function columnForName(string $name)
+            {
+                return 'current-risk' === $name ? $this->column : null;
+            }
+
+            public function disableColumn(string $name): void
+            {
+                $this->disabled[] = $name;
+            }
+        };
+
+        return $view;
     }
 
     private function createWarehouse(Empresa $company): Almacen

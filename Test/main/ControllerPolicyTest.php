@@ -152,6 +152,8 @@ final class ControllerPolicyTest extends TestCase
         self::assertFalse(ActionPolicy::inputsBelongTo(['codejercicio' => $code], $own));
         self::assertFalse(ActionPolicy::inputsBelongTo(['idempresa' => (string)$second->idempresa], $own));
         self::assertFalse(ActionPolicy::inputsBelongTo(['codejercicio' => ['x']], $own));
+        self::assertFalse(ActionPolicy::inputsBelongTo(['idempresa' => ['x']], $own));
+        self::assertFalse(ActionPolicy::inputsBelongTo(['idformat' => '999999999'], $own));
         self::assertTrue(ActionPolicy::inputsBelongTo(['exercise' => $code], (int)$second->idempresa));
     }
 

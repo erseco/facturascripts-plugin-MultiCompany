@@ -94,6 +94,19 @@ final class MultiCompanyUserCompanyTest extends TestCase
         self::assertTrue($assignment->delete());
     }
 
+    /** Issue #1, finding 10: assignments are managed from the user page. */
+    public function testUrlsPointToExistingPages(): void
+    {
+        $assignment = new MultiCompanyUserCompany();
+        self::assertSame('ListUser', $assignment->url());
+        self::assertSame('ListMultiCompanyUserCompany', $assignment->url('list'));
+
+        $assignment->nick = 'some user';
+        self::assertSame('EditUser?code=some%20user&activetab=ListMultiCompanyUserCompanySub', $assignment->url());
+        self::assertSame('EditUser?code=some%20user&activetab=ListMultiCompanyUserCompanySub', $assignment->url('edit'));
+        self::assertSame('ListUser', $assignment->url('new'));
+    }
+
     public function testInstallReturnsTableSql(): void
     {
         $model = new MultiCompanyUserCompany();
