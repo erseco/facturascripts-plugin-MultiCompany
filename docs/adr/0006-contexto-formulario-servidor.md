@@ -1,5 +1,7 @@
 # ADR 0006: contexto de formulario emitido por el servidor
 
+Estado: sustituido por el ADR 0008 en la versión 0.4.
+
 ## Contexto
 
 La primera versión añadía un campo oculto con JavaScript y aceptaba su

@@ -211,14 +211,11 @@ final class CompanyContextTest extends TestCase
         self::assertNull(CompanyContext::generation());
         self::assertFalse(CompanyContext::hasSelection());
         self::assertNull(CompanyContext::failure());
-        self::assertSame('', CompanyContext::formContext());
-        self::assertFalse(CompanyContext::validateFormContext(''));
 
         $company = $this->createCompany('MDT');
         CompanyContext::select((int)$company->idempresa, 'tester', true, 'generation-x');
         self::assertSame('generation-x', CompanyContext::generation());
         self::assertTrue(CompanyContext::hasSelection());
-        self::assertNotEmpty(CompanyContext::formContext());
     }
 
     /**

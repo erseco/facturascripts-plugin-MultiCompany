@@ -38,7 +38,7 @@ final class ControllerPolicy
         'EditEmpresa', 'EditLogMessage', 'EditPageOption', 'EditRole', 'EditSettings',
         'ListApiKey', 'ListAttachedFile', 'ListCronJob', 'ListEmailNotification', 'ListEmpresa',
         'ListLogMessage', 'ListPageOption', 'ListRole', 'ListSettings', 'ListUser', 'MegaSearch',
-        'MultiCompanyDemo', 'SendMail',
+        'SendMail',
     ];
 
     /** ...except these ones, which rely on the native ownership rules (own user only). */

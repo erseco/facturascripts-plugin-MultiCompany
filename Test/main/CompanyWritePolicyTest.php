@@ -224,27 +224,19 @@ final class CompanyWritePolicyTest extends TestCase
         self::assertTrue(CompanyWritePolicy::check($this->fakeModel('MadeUpModel', [])));
     }
 
-    public function testBrowserPostWithoutFormContextIsRejected(): void
+    public function testBrowserPostIsValidatedByOwnershipWithoutFormToken(): void
     {
         $company = $this->createCompany('MNR');
         $this->useCompanyContext((int)$company->idempresa, 'tester', true);
         $this->fakeBrowserPost();
 
+        // a form rendered for another company posts that company
+        $_POST['idempresa'] = (string)((int)$company->idempresa + 1000);
         $model = $this->fakeModel('FacturaCliente', ['idempresa']);
+        $model->idempresa = (int)$company->idempresa + 1000;
 
         $this->expectException(KernelException::class);
         CompanyWritePolicy::check($model);
-    }
-
-    public function testBrowserPostWithValidFormContextIsAllowed(): void
-    {
-        $company = $this->createCompany('MNS');
-        $this->useCompanyContext((int)$company->idempresa, 'tester', true);
-        $this->fakeBrowserPost();
-        $_POST['multicompany_context'] = CompanyContext::formContext();
-
-        $model = $this->fakeModel('FacturaCliente', ['idempresa']);
-        self::assertTrue(CompanyWritePolicy::check($model));
     }
 
     public function testAssertModelBelongsToBranches(): void

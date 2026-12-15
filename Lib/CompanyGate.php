@@ -98,7 +98,6 @@ final class CompanyGate
 
         if (CompanyContext::hasSelection()) {
             $this->checkSelectedCompanyPath($path);
-            FormContextInjector::start();
             return;
         }
 
@@ -106,7 +105,8 @@ final class CompanyGate
             return;
         }
 
-        $this->redirectToSelection($this->isGetRequest() ? $path : '');
+        $query = (string)($_SERVER['QUERY_STRING'] ?? '');
+        $this->redirectToSelection($this->isGetRequest() ? $path . ('' === $query ? '' : '?' . $query) : '');
     }
 
     public static function controllerFromPath(string $path): string
@@ -140,72 +140,60 @@ final class CompanyGate
         if (!is_string($action) || (isset($_GET['action']) && $_GET['action'] !== $action)) {
             self::deny();
         }
-
-        $policy = ControllerPolicy::policyFor($controller);
-        $business = ControllerPolicy::COMPANY === $policy;
-        if (($business || !$admin) && !ActionPolicy::isAllowed($controller, $action, $method)) {
-            self::deny();
+        if (!ActionPolicy::isAllowed($controller, $action, $method, $admin)) {
+            self::deny('multicompany-action-unsupported');
         }
 
-        if (
-            ($business || ControllerPolicy::SHARED === $policy) && 'POST' === $method
-            && !CompanyWritePolicy::hasValidFormContext()
-        ) {
-            self::deny();
-        }
-
-        if ('GET' === $method && 'export' === $action && $business && str_starts_with($controller, 'Edit')) {
-            if (empty($_GET['code']) || ($_GET['option'] ?? '') !== 'PDF' || isset($_GET['idformat'])) {
+        if (ControllerPolicy::COMPANY === ControllerPolicy::policyFor($controller)) {
+            $companyId = (int)CompanyContext::companyId();
+            if (!ActionPolicy::inputsBelongTo(array_merge($_GET, $_POST), $companyId)) {
                 self::deny();
             }
+            $this->checkRecordOwnership($controller, $companyId);
         }
 
-        // Document HTML views and ledger exports can run before loadData extensions.
-        if ($business && str_starts_with($controller, 'Edit')) {
-            $class = '\\FacturaScripts\\Dinamic\\Model\\' . substr($controller, 4);
-            if (
-                is_subclass_of($class, \FacturaScripts\Core\Model\Base\BusinessDocument::class)
-                && empty($_GET['code']) && empty($_POST['code'])
-            ) {
-                $document = new $class();
-                if (null === $document->codalmacen || null === $document->codpago) {
-                    http_response_code(422);
-                    exit(Tools::trans('multicompany-missing-defaults'));
-                }
-            }
-            foreach ([$_GET['code'] ?? '', $_POST['code'] ?? ''] as $code) {
-                if ('' === $code || '0' === $code) {
-                    continue;
-                }
-                if (!is_string($code) || !class_exists($class)) {
-                    self::deny();
-                }
-                $record = new $class();
-                if (!$record->load($code)) {
-                    self::deny();
-                }
-                try {
-                    CompanyWritePolicy::assertModelBelongsTo($record, CompanyContext::companyId());
-                } catch (\FacturaScripts\Core\KernelException $exception) {
-                    self::deny();
-                }
-            }
-        }
-
-        if ($admin) {
-            return;
-        }
-
-        if (in_array($controller, ['EditUser', 'EditUserTwoFactor'], true) && false === $this->isOwnUserEdition()) {
+        if (!$admin && in_array($controller, ['EditUser', 'EditUserTwoFactor'], true) && !$this->isOwnUserEdition()) {
             header('Location: ' . self::url('MultiCompanyHome') . '?denied=' . urlencode($controller));
             exit;
         }
     }
 
-    private static function deny(): void
+    /**
+     * Some native actions load the requested record before the controller
+     * extensions run (document HTML, ledger exports): check it here.
+     */
+    private function checkRecordOwnership(string $controller, int $companyId): void
     {
+        $class = '\\FacturaScripts\\Dinamic\\Model\\' . substr($controller, 4);
+        if (!str_starts_with($controller, 'Edit') || !class_exists($class)) {
+            return;
+        }
+
+        foreach ([$_GET['code'] ?? '', $_POST['code'] ?? ''] as $code) {
+            if ('' === $code || '0' === $code) {
+                continue;
+            }
+            $record = new $class();
+            if (!is_string($code) || !$record->load($code)) {
+                self::deny();
+            }
+            try {
+                CompanyWritePolicy::assertModelBelongsTo($record, $companyId);
+            } catch (\FacturaScripts\Core\KernelException $exception) {
+                self::deny();
+            }
+        }
+    }
+
+    private static function deny(string $reason = 'multicompany-cross-company-denied'): void
+    {
+        $message = Tools::trans($reason);
+        if (str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'text/html')) {
+            self::renderPage(403, Tools::trans('access-denied'), $message, self::url('MultiCompanyHome'));
+        }
+
         http_response_code(403);
-        exit('Access denied');
+        exit('Access denied: ' . $message);
     }
 
     private function isOwnUserEdition(): bool
@@ -342,7 +330,8 @@ final class CompanyGate
     private function redirectToSelection(string $target): void
     {
         $url = self::url('SelectCompany');
-        if ('' !== $target) {
+        $target = SafeRedirect::sanitize($target, static fn (): bool => true);
+        if (SafeRedirect::DEFAULT_TARGET !== $target) {
             $url .= '?redirect=' . urlencode($target);
         }
 
@@ -368,11 +357,9 @@ final class CompanyGate
 
     private function respondUnavailable(string $reason, string $path = ''): void
     {
-        http_response_code(503);
         header('Retry-After: 60');
-        header('Content-Type: text/html; charset=UTF-8');
-
         if ($this->isApiPath($path)) {
+            http_response_code(503);
             header('Content-Type: application/json');
             echo json_encode([
                 'status' => 'error',
@@ -381,27 +368,33 @@ final class CompanyGate
             exit;
         }
 
-        $title = htmlspecialchars(Tools::trans('multicompany-unavailable'), ENT_QUOTES, 'UTF-8');
-        $help = htmlspecialchars(
+        self::renderPage(
+            503,
+            Tools::trans('multicompany-unavailable'),
             'context' === $reason
                 ? Tools::trans('multicompany-unavailable-context')
                 : Tools::trans('multicompany-unavailable-help'),
-            ENT_QUOTES,
-            'UTF-8'
+            self::url('login')
         );
-        $login = htmlspecialchars(self::url('login'), ENT_QUOTES, 'UTF-8');
-        $deploy = htmlspecialchars(self::url('deploy'), ENT_QUOTES, 'UTF-8');
+    }
+
+    /** Minimal standalone page: the gate runs before any controller or template. */
+    private static function renderPage(int $status, string $title, string $message, string $link): void
+    {
+        http_response_code($status);
+        header('Content-Type: text/html; charset=UTF-8');
+        $escape = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
 
         echo '<!doctype html><html lang="es"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1">'
-            . '<meta name="robots" content="noindex"><title>' . $title . '</title>'
+            . '<meta name="robots" content="noindex"><title>' . $escape($title) . '</title>'
             . '<style>body{font-family:system-ui,sans-serif;background:#f8f9fa;color:#212529;'
             . 'display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0}'
             . 'main{background:#fff;border-radius:.75rem;box-shadow:0 1rem 3rem rgba(0,0,0,.15);'
             . 'max-width:34rem;padding:2rem}h1{font-size:1.35rem;margin-top:0}'
             . 'a{color:#0d6efd}</style></head><body><main>'
-            . '<h1>' . $title . '</h1><p>' . $help . '</p>'
-            . '<p><a href="' . $login . '">Login</a> &middot; <a href="' . $deploy . '">Deploy</a></p>'
+            . '<h1>' . $escape($title) . '</h1><p>' . $escape($message) . '</p>'
+            . '<p><a href="' . $escape($link) . '">' . $escape(Tools::trans('back')) . '</a></p>'
             . '</main></body></html>';
         exit;
     }

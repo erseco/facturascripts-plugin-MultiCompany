@@ -67,18 +67,4 @@ final class SelectionTokenTest extends TestCase
         self::assertNotSame($first, $second);
         self::assertNotSame(SelectionToken::generation($first), SelectionToken::generation($second));
     }
-
-    public function testFormContextIsBoundToCompanyAndGeneration(): void
-    {
-        $context = SelectionToken::formContext(5, 'generation-a');
-
-        self::assertTrue(SelectionToken::validateFormContext($context, 5, 'generation-a'));
-        self::assertFalse(SelectionToken::validateFormContext($context, 6, 'generation-a'));
-        self::assertFalse(SelectionToken::validateFormContext($context, 5, 'generation-b'));
-        self::assertFalse(SelectionToken::validateFormContext('', 5, 'generation-a'));
-
-        $parts = explode('|', $context);
-        $parts[1] = '6';
-        self::assertFalse(SelectionToken::validateFormContext(implode('|', $parts), 5, 'generation-a'));
-    }
 }

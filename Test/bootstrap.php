@@ -57,7 +57,8 @@ if (class_exists('\\FacturaScripts\\Dinamic\\Model\\Empresa')) {
 // first initialization happens inside the test process and is covered by it.
 
 // Fixture helpers: PHPUnit only discovers *Test.php files.
-$fixtures = __DIR__ . '/Plugins/MultiCompanyFixtures.php';
-if (is_file($fixtures)) {
-    require_once $fixtures;
+foreach (['MultiCompanyFixtures', 'HttpTestClient'] as $helper) {
+    if (is_file(__DIR__ . '/Plugins/' . $helper . '.php')) {
+        require_once __DIR__ . '/Plugins/' . $helper . '.php';
+    }
 }

@@ -14,7 +14,7 @@
 | IDOR en fichas y listados | Filtro antes de la consulta, comprobación de la ficha cargada y guardas de escritura |
 | Cambio de empresa de un registro existente | Se comparan los valores persistidos originales con los actuales |
 | Escritura cruzada | Se validan empresa, ejercicio, asiento y documento padre |
-| Formulario obsoleto tras cambiar de empresa | Contexto firmado por el servidor en cada formulario POST y generación de selección |
+| Formulario obsoleto tras cambiar de empresa | La petición envía datos de la otra empresa (`idempresa`, ejercicio, registro) y se rechaza por propiedad |
 | API sin contexto de empresa | Se rechazan claves de API de no administradores |
 | Asignación de empresas por el propio usuario | El modelo de asignaciones exige sesión de administrador |
 | Revocación de permisos con sesión abierta | Se consulta la asignación en cada petición |
@@ -22,7 +22,7 @@
 | CSRF en la selección/cambio | Tokens `multireqtoken` nativos verificados en el servidor |
 | Color/logo maliciosos | Validación de formato y MIME, rechazo de SVG y copia pública controlada |
 | Aprovisionamiento de demo sobre datos reales | Registro `multicompany_demo`; nunca se reutilizan registros no registrados |
-| XSS | Twig escapa; el color se valida como `#rrggbb`; el contexto de formulario es un valor firmado |
+| XSS | Twig escapa; el color se valida como `#rrggbb` |
 
 ## Secretos y criptografía
 

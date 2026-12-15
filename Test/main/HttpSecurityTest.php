@@ -26,10 +26,9 @@ use PHPUnit\Framework\TestCase;
  */
 final class HttpSecurityTest extends TestCase
 {
-    private const PASSWORD = 'admin';
+    use HttpTestClient;
 
-    /** @var string */
-    private $cookieJar;
+    private const PASSWORD = 'admin';
 
     /** @var Almacen[] */
     private $cleanupWarehouses = [];
@@ -199,11 +198,10 @@ final class HttpSecurityTest extends TestCase
         $id = MultiCompanyDemoRecord::findRecord('invoice', 'atlantico')->idrecord;
         $url = '/EditFacturaCliente?code=' . $id;
         $before = \FacturaScripts\Dinamic\Model\FacturaCliente::find($id);
-        self::assertSame(403, $this->request('GET', $url . '&action=save-paid')['status']);
-        self::assertSame(403, $this->request('POST', $url, ['action' => 'save-paid'])['status']);
-        self::assertSame(403, $this->request('POST', $url, [
-            'action' => 'save-doc', 'multicompany_context' => 'invalid',
-        ])['status']);
+        // the native permissions and form token refuse them: nothing changes
+        $this->request('GET', $url . '&action=save-paid');
+        $this->request('POST', $url, ['action' => 'save-paid']);
+        $this->request('POST', $url, ['action' => 'save-doc', 'multireqtoken' => 'invalid']);
         $after = \FacturaScripts\Dinamic\Model\FacturaCliente::find($id);
         self::assertSame($before->pagada, $after->pagada);
         self::assertSame($before->idasiento, $after->idasiento);
@@ -229,14 +227,11 @@ final class HttpSecurityTest extends TestCase
         $page = $this->request('GET', '/EditFacturaCliente?code=' . $atlanticoInvoice->idfactura);
         self::assertSame(200, $page['status']);
         preg_match('/name="multireqtoken" value="([^"]+)"/', $page['body'], $tokenMatch);
-        preg_match('/name="multicompany_context" value="([^"]+)"/', $page['body'], $contextMatch);
         self::assertNotEmpty($tokenMatch[1] ?? '');
-        self::assertNotEmpty($contextMatch[1] ?? '');
 
         $response = $this->request('POST', '/EditFacturaCliente?code=' . $norteInvoice->idfactura, [
             'action' => 'delete',
             'code' => (string)$norteInvoice->idfactura,
-            'multicompany_context' => html_entity_decode($contextMatch[1], ENT_QUOTES),
             'multireqtoken' => html_entity_decode($tokenMatch[1], ENT_QUOTES),
         ]);
         self::assertSame(403, $response['status']);
@@ -284,178 +279,28 @@ final class HttpSecurityTest extends TestCase
         }
     }
 
-    public function testFormsContainServerIssuedContext(): void
+    /** A form opened in one company and submitted after switching company is rejected. */
+    public function testStaleFormIsRejectedAfterSwitchingCompany(): void
     {
+        $warehouse = $this->createForeignWarehouse();
         $this->login('admin', self::PASSWORD);
-        $response = $this->request('GET', '/SelectCompany');
-        $this->selectCompanyFromPage($response['body'], $this->demoCompanyId('atlantico'));
+        $this->selectCompany($this->demoCompanyId('atlantico'));
+        $form = $this->pageToken('/EditAlmacen?code=' . urlencode($warehouse->codalmacen));
+        self::assertSame(200, $form['page']['status']);
 
-        $response = $this->request('GET', '/EditFacturaCliente');
-        self::assertSame(200, $response['status']);
-        self::assertGreaterThan(
-            0,
-            preg_match_all('/name="multicompany_context" value="([^"]+)"/', $response['body'], $matches)
-        );
-        self::assertStringStartsWith('f1|', html_entity_decode($matches[1][0], ENT_QUOTES));
-    }
+        $this->selectCompany($this->demoCompanyId('norte'));
+        $response = $this->request('POST', '/EditAlmacen?code=' . urlencode($warehouse->codalmacen), [
+            'action' => 'edit',
+            'activetab' => 'EditAlmacen',
+            'code' => $warehouse->codalmacen,
+            'codalmacen' => $warehouse->codalmacen,
+            'idempresa' => (string)$warehouse->idempresa,
+            'nombre' => 'Renamed from a stale tab',
+        ] + $form['fields']);
+        self::assertSame(403, $response['status']);
 
-    private function baseUrl(): string
-    {
-        return rtrim((string)(getenv('FS_TEST_BASE_URL') ?: 'http://localhost:8080'), '/');
-    }
-
-    private function cookies(): array
-    {
-        $cookies = [];
-        foreach (file($this->cookieJar) ?: [] as $line) {
-            $line = str_starts_with($line, '#HttpOnly_') ? substr($line, strlen('#HttpOnly_')) : $line;
-            if (empty($line) || $line[0] === '#' || strpos($line, "\t") === false) {
-                continue;
-            }
-
-            $parts = explode("\t", rtrim($line, "\n"));
-            if (count($parts) >= 7) {
-                $cookies[$parts[5]] = urldecode($parts[6]);
-            }
-        }
-
-        return $cookies;
-    }
-
-    private function createForeignWarehouse(): Almacen
-    {
-        $company = new Empresa();
-        self::assertTrue($company->load($this->demoCompanyId('atlantico')));
-
-        $warehouse = new Almacen();
-        $warehouse->codalmacen = 'H' . random_int(100, 999);
-        $warehouse->nombre = 'Foreign warehouse ' . random_int(1000, 9999);
-        $warehouse->idempresa = $company->idempresa;
-        self::assertTrue($warehouse->save());
-        $this->cleanupWarehouses[] = $warehouse;
-
-        return $warehouse;
-    }
-
-    private function demoCompanyId(string $key): int
-    {
-        $record = MultiCompanyDemoRecord::findRecord('company', $key);
-        self::assertNotNull($record);
-
-        return (int)$record->idrecord;
-    }
-
-    private function demoRecordId(string $entity, string $key): string
-    {
-        $record = MultiCompanyDemoRecord::findRecord($entity, $key);
-        self::assertNotNull($record);
-
-        return $record->idrecord;
-    }
-
-    private function demoUserNick(string $key): string
-    {
-        $record = MultiCompanyDemoRecord::findRecord('user', $key);
-        self::assertNotNull($record);
-
-        return $record->idrecord;
-    }
-
-    private function login(string $nick, string $password): void
-    {
-        $response = $this->request('GET', '/login');
-        self::assertSame(200, $response['status']);
-        self::assertSame(1, preg_match('/name="multireqtoken" value="([^"]+)"/', $response['body'], $matches));
-
-        $response = $this->request('POST', '/login', [
-            'action' => 'login',
-            'fsNick' => $nick,
-            'fsPassword' => $password,
-            'multireqtoken' => html_entity_decode($matches[1], ENT_QUOTES),
-        ]);
-        self::assertContains($response['status'], [302, 303]);
-    }
-
-    private function request(string $method, string $path, array $data = [], array $headers = []): array
-    {
-        $handle = curl_init($this->baseUrl() . $path);
-        curl_setopt_array($handle, [
-            CURLOPT_COOKIEJAR => $this->cookieJar,
-            CURLOPT_COOKIEFILE => $this->cookieJar,
-            CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_HEADER => true,
-            CURLOPT_HTTPHEADER => array_merge(['Expect:'], $headers),
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => 30,
-        ]);
-
-        if ('POST' === $method) {
-            curl_setopt($handle, CURLOPT_POST, true);
-            curl_setopt($handle, CURLOPT_POSTFIELDS, http_build_query($data));
-        }
-
-        $raw = (string)curl_exec($handle);
-        $status = (int)curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
-        $headerSize = (int)curl_getinfo($handle, CURLINFO_HEADER_SIZE);
-
-        $headersRaw = substr($raw, 0, $headerSize);
-        $body = substr($raw, $headerSize);
-        $location = '';
-        if (preg_match('/^Location:\s*(.+)$/mi', $headersRaw, $matches)) {
-            $location = trim($matches[1]);
-        }
-
-        return ['body' => $body, 'location' => $location, 'status' => $status];
-    }
-
-    private function selectCompanyFromPage(string $html, int $companyId): void
-    {
-        self::assertGreaterThan(0, preg_match_all('/<form\b.*?<\/form>/s', $html, $forms));
-        $token = '';
-        foreach ($forms[0] as $form) {
-            if (str_contains($form, 'name="idempresa" value="' . $companyId . '"')) {
-                preg_match('/name="multireqtoken" value="([^"]+)"/', $form, $matches);
-                $token = html_entity_decode($matches[1] ?? '', ENT_QUOTES);
-                break;
-            }
-        }
-        self::assertNotSame('', $token);
-
-        $response = $this->request('POST', '/SelectCompany', [
-            'action' => 'select',
-            'idempresa' => (string)$companyId,
-            'multireqtoken' => $token,
-        ]);
-        self::assertContains($response['status'], [302, 303]);
-    }
-
-    private function serverIsReady(): bool
-    {
-        $handle = curl_init($this->baseUrl() . '/login');
-        curl_setopt_array($handle, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => 5,
-        ]);
-        $result = curl_exec($handle);
-        $status = (int)curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
-
-        return false !== $result && $status === 200;
-    }
-
-    private function setCookie(string $name, string $value): void
-    {
-        $lines = file($this->cookieJar) ?: [];
-        foreach ($lines as $index => $line) {
-            $raw = str_starts_with($line, '#HttpOnly_') ? substr($line, strlen('#HttpOnly_')) : $line;
-            if (empty($raw) || $raw[0] === '#' || strpos($raw, "\t") === false) {
-                continue;
-            }
-            $parts = explode("\t", rtrim($raw, "\n"));
-            if (($parts[5] ?? '') === $name) {
-                $parts[6] = urlencode($value);
-                $lines[$index] = implode("\t", $parts) . "\n";
-            }
-        }
-        file_put_contents($this->cookieJar, implode('', $lines));
+        $stored = new Almacen();
+        self::assertTrue($stored->load($warehouse->codalmacen));
+        self::assertSame($warehouse->nombre, $stored->nombre);
     }
 }

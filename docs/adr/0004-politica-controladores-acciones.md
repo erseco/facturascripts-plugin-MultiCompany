@@ -1,5 +1,8 @@
 # ADR 0004: política explícita de controladores y acciones
 
+Estado: la lista exhaustiva de acciones queda sustituida por el ADR 0008 en la
+versión 0.4. La clasificación de controladores sigue vigente.
+
 ## Contexto
 
 La primera versión permitía cualquier controlador cuyo nombre empezara por

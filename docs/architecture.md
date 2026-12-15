@@ -20,21 +20,20 @@ Init.php
 
 Lib/
   ├── CompanyContext        contexto de empresa de la petición
-  ├── SelectionToken        token v2 firmado y contexto de formulario
+  ├── SelectionToken        token v2 firmado de la selección
   ├── SelectionSecret       secreto de instalación exclusivo del servidor
   ├── CompanyAccessManager  política usuario-empresa
   ├── CompanyCatalog        empresas autorizadas para Twig
   ├── CompanyBranding       color, logo y nombres de la empresa
   ├── CompanyLogoStorage    copia pública controlada del logo de branding
   ├── CompanyScope          acotado de vistas antes y después de la consulta
-  ├── CompanyWritePolicy    propiedad persistida, referencias y formularios
+  ├── CompanyWritePolicy    propiedad persistida y referencias
   ├── CompanyWriteGuard     extensión de modelo (save/update/delete)
   ├── CompanyGate           puerta de entrada y política de rutas
   ├── ControllerPolicy      registro explícito de controladores
-  ├── ActionPolicy          acciones permitidas y declaraciones de plugins
+  ├── ActionPolicy          acciones de terceros y datos de empresa de la petición
   ├── PluginState           estado ready/missing/error
   ├── OwnershipRegistry     clasificación única de propiedad de datos
-  ├── FormContextInjector   contexto firmado en formularios POST
   ├── ColorHelper           validación y contraste WCAG
   ├── SafeRedirect          destinos internos sin open redirect
   ├── ControllerAccessTrait acceso mínimo a páginas propias
@@ -52,15 +51,17 @@ Lib/
    - resuelve el contexto de empresa de la sesión;
    - si hay usuario autenticado y no hay selección, redirige a `SelectCompany`;
    - si la selección existe, revalida la empresa y aplica `ControllerPolicy`
-     (y `ActionPolicy` en peticiones no GET);
+     y `ActionPolicy`; en los controladores de empresa comprueba que
+     `idempresa`, el ejercicio, el formato y el registro abierto sean de la
+     empresa activa;
    - para usuarios no administradores, limita los controladores no acotados.
 3. El kernel ejecuta el controlador de FacturaScripts.
 4. `Controller::privateCore()` carga el usuario y aplica `User::idempresa` en
    memoria mediante la extensión de `Model\User`.
 5. `createViews()` añade el filtro de empresa a las vistas antes de que el
    controlador consulte los datos.
-6. Las guardas de modelo validan cualquier escritura y `FormContextInjector`
-   añade el contexto firmado a los formularios de la respuesta.
+6. Las guardas de modelo validan cualquier escritura. Un formulario obsoleto
+   de otra empresa se rechaza porque envía datos de esa empresa (ADR 0008).
 
 ## Selección de empresa
 
@@ -69,8 +70,7 @@ v2|<idempresa>|<expira>|<nonce>|<hash nick>|<hash logkey>|<HMAC>
 ```
 
 - El HMAC usa una clave privada fuera de la raíz web. Consulta [Seguridad](../SECURITY.md).
-- El nonce identifica la generación de la selección: un formulario de una
-  selección anterior deja de ser válido aunque se vuelva a la misma empresa.
+- El nonce identifica la generación de la selección.
 - La `logkey` solo interviene como hash: no es el secreto de firma.
 - El núcleo mantiene una única `logkey` por usuario, por lo que no se promete
   soporte de sesiones simultáneas independientes: un nuevo login invalida las
@@ -82,14 +82,13 @@ v2|<idempresa>|<expira>|<nonce>|<hash nick>|<hash logkey>|<HMAC>
 |---|---|
 | `CompanyGate` | Impide navegar sin selección y aplica la política de rutas |
 | `ControllerPolicy` | Clasifica controladores; lo desconocido se deniega |
-| `ActionPolicy` | Lista explícita de acciones para usuarios restringidos |
+| `ActionPolicy` | Acciones nativas, declaradas por terceros y datos de empresa de la petición |
 | Extensión `EditController` | Verifica la ficha abierta y prepara vistas |
 | Extensión `ListController` | Añade condiciones de empresa antes de cargar |
 | `Model\CodeModel` | Filtra autocompletados y selectores de negocio |
 | `CompanyWriteGuard` | Guarda `saveBefore`, `updateBefore` y `deleteBefore` |
 | `Model\User` | Contexto de empresa sin persistencia |
 | `Model\MultiCompanyUserCompany` | Validación y autorización de asignaciones |
-| `FormContextInjector` | Contexto firmado por el servidor en formularios POST |
 
 ## Puntos de extensión usados
 

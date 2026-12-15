@@ -56,10 +56,6 @@ final class CompanyWritePolicy
             self::deny();
         }
 
-        if (self::requiresFormContext() && !self::hasValidFormContext()) {
-            throw new KernelException('AccessDenied', Tools::trans('multicompany-stale-form'));
-        }
-
         if ($ownership === OwnershipRegistry::SHARED) {
             return true;
         }
@@ -279,13 +275,6 @@ final class CompanyWritePolicy
         }
     }
 
-    public static function hasValidFormContext(): bool
-    {
-        $value = $_POST['multicompany_context'] ?? $_SERVER['HTTP_X_MULTICOMPANY_CONTEXT'] ?? '';
-
-        return is_string($value) && CompanyContext::validateFormContext($value);
-    }
-
     private static function deny(): void
     {
         throw new KernelException('AccessDenied', Tools::trans('multicompany-cross-company-denied'));
@@ -330,15 +319,5 @@ final class CompanyWritePolicy
 
         // otherwise it comes from a default setting: normalize to the active company
         $model->idempresa = $companyId;
-    }
-
-    private static function requiresFormContext(): bool
-    {
-        if (false === self::isBrowserRequestWithSession()) {
-            return false;
-        }
-
-        return !in_array(strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET'), ['GET', 'HEAD', 'OPTIONS'], true)
-            || isset($_GET['action']);
     }
 }
