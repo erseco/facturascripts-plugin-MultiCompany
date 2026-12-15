@@ -24,7 +24,7 @@ El aviso completo está en `docs/security-advisory-0.2.es.md`.
 
 ## Antes de activar el plugin
 
-Necesitas FacturaScripts 2026.65 o superior y PHP 8.1 o superior. Revisa las integraciones que usan la API. Mientras MultiCompany esté activo, FacturaScripts rechazará las claves de usuarios sin permisos de administrador.
+Necesitas FacturaScripts 2026 o superior y PHP 8.1 o superior. Revisa las integraciones que usan la API. Mientras MultiCompany esté activo, FacturaScripts rechazará las claves de usuarios sin permisos de administrador.
 
 ## Instalación y permisos
 
