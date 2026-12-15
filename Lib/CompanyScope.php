@@ -22,8 +22,8 @@ use FacturaScripts\Dinamic\Model\Ejercicio;
  */
 final class CompanyScope
 {
-    /** @var array<int, bool> */
-    private static $prepared = [];
+    /** @var \WeakMap|null */
+    private static $prepared;
 
     public static function isEnabled(): bool
     {
@@ -38,7 +38,7 @@ final class CompanyScope
     public static function prepareView($view): void
     {
         $companyId = CompanyContext::companyId();
-        if (null === $companyId || null === $view->model || isset(self::$prepared[spl_object_id($view)])) {
+        if (null === $companyId || null === $view->model || self::isPrepared($view)) {
             return;
         }
 
@@ -49,7 +49,7 @@ final class CompanyScope
             return;
         }
 
-        self::$prepared[spl_object_id($view)] = true;
+        self::markPrepared($view);
 
         $model = $view->model;
         if ($model instanceof \FacturaScripts\Dinamic\Model\Join\StockProducto) {
@@ -105,7 +105,7 @@ final class CompanyScope
             return;
         }
 
-        if (false === isset(self::$prepared[spl_object_id($view)])) {
+        if (false === self::isPrepared($view)) {
             self::prepareView($view);
             if ($view instanceof \FacturaScripts\Core\Lib\ExtendedController\ListView) {
                 $view->loadData();
@@ -198,6 +198,19 @@ final class CompanyScope
             $view->where[] = $condition;
         }
         $view->loadData();
+    }
+
+    private static function isPrepared($view): bool
+    {
+        self::$prepared = self::$prepared ?? new \WeakMap();
+
+        return isset(self::$prepared[$view]);
+    }
+
+    private static function markPrepared($view): void
+    {
+        self::$prepared = self::$prepared ?? new \WeakMap();
+        self::$prepared[$view] = true;
     }
 
     private static function warehouseSubquery(int $companyId): string

@@ -275,9 +275,11 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Remove demo setup from docker-compose.yml
+      - name: Remove plugin mount and demo setup from docker-compose.yml
         run: |
-          # The demo is provisioned after copying the plugin into the container.
+          # The plugin is copied into the container after it starts, and the
+          # demo is provisioned explicitly afterwards.
+          sed -i '/\.\/:/d' docker-compose.yml
           sed -i '/POST_CONFIGURE_COMMANDS:/d' docker-compose.yml
           sed -i '/setup-multicompany.php/d' docker-compose.yml
 
@@ -382,7 +384,6 @@ jobs:
                 FS_COMPANY_NAME: "Package Test Company"
               volumes:
                 - package_data:/var/www/html/volume
-                - /tmp/mc-package/MultiCompany:/var/www/html/Plugins/MultiCompany
               depends_on:
                 mariadb:
                   condition: service_healthy
@@ -404,6 +405,15 @@ jobs:
             sleep 3
           done
           curl -fsS http://localhost:8082/login > /dev/null
+
+      - name: Copy the packaged plugin into the container
+        run: |
+          docker compose -f /tmp/mc-package/docker-compose.yml -p mc-package exec -T facturascripts \
+            mkdir -p /var/www/html/Plugins/MultiCompany
+          docker compose -f /tmp/mc-package/docker-compose.yml -p mc-package cp \
+            /tmp/mc-package/MultiCompany/. facturascripts:/var/www/html/Plugins/MultiCompany/
+          docker compose -f /tmp/mc-package/docker-compose.yml -p mc-package exec -T facturascripts \
+            chown -R nobody:nobody /var/www/html/Plugins/MultiCompany || true
 
       - name: Enable the packaged plugin and verify it initializes
         run: |
