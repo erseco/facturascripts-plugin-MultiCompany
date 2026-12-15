@@ -102,8 +102,9 @@ final class MultiCompanyUserCompanyTest extends TestCase
         self::assertSame('ListMultiCompanyUserCompany', $assignment->url('list'));
 
         $assignment->nick = 'some user';
-        self::assertSame('EditUser?code=some%20user&activetab=ListMultiCompanyUserCompanySub', $assignment->url());
-        self::assertSame('EditUser?code=some%20user&activetab=ListMultiCompanyUserCompanySub', $assignment->url('edit'));
+        $edit = 'EditUser?code=some%20user&activetab=ListMultiCompanyUserCompanySub';
+        self::assertSame($edit, $assignment->url());
+        self::assertSame($edit, $assignment->url('edit'));
         self::assertSame('ListUser', $assignment->url('new'));
     }
 
