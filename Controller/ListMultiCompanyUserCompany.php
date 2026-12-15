@@ -11,7 +11,8 @@ namespace FacturaScripts\Plugins\MultiCompany\Controller;
 use FacturaScripts\Core\Lib\ExtendedController\ListController;
 
 /**
- * Central overview of user-to-company assignments.
+ * Central overview of user-to-company assignments. Each row opens the
+ * companies tab of the user page, where assignments are managed.
  */
 class ListMultiCompanyUserCompany extends ListController
 {
@@ -34,19 +35,13 @@ class ListMultiCompanyUserCompany extends ListController
             'fa-solid fa-users-gear'
         )
             ->addSearchFields(['nick'])
-            ->addOrderBy(['nick'], 'user')
+            ->addOrderBy(['nick'], 'user', 1)
             ->addOrderBy(['idempresa'], 'company')
             ->addFilterSelect('company', 'company', 'idempresa', $this->companyValues());
 
-        $this->setSettings('ListMultiCompanyUserCompany', 'btnNew', true);
+        // assignments are created from the companies tab of each user
+        $this->setSettings('ListMultiCompanyUserCompany', 'btnNew', false);
         $this->setSettings('ListMultiCompanyUserCompany', 'btnPrint', true);
-    }
-
-    protected function loadData($viewName, $view)
-    {
-        if ('ListMultiCompanyUserCompany' === $viewName) {
-            $view->loadData('', [], ['nick' => 'ASC']);
-        }
     }
 
     private function companyValues(): array
