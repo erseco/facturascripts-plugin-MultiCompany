@@ -229,8 +229,8 @@ El detalle completo está en [`docs/data-isolation.md`](docs/data-isolation.md).
 - FacturaScripts 2026 o superior (probado con la versión del entorno de
   desarrollo, 2026.x).
 - PHP 8.1 o superior (matriz de CI: 8.1, 8.2, 8.3, 8.4 y 8.5).
-- MySQL o MariaDB. El núcleo 2026 admite SQLite, pero este plugin solo se ha
-  verificado con MariaDB/MySQL.
+- MySQL o MariaDB (verificado) y SQLite (verificado en CI contra la rama de
+  soporte SQLite del núcleo, que es la que usa el Playground).
 
 ## Instalación
 
@@ -254,6 +254,29 @@ El detalle completo está en [`docs/data-isolation.md`](docs/data-isolation.md).
    aplicación.
 5. Cierra sesión y comprueba el flujo completo con cada usuario.
 
+## Migración, recuperación y copias de seguridad
+
+- **Actualización desde la primera versión**: las asignaciones y el branding se
+  conservan. Los tokens de selección antiguos (`v1`) se rechazan por seguridad:
+  cada usuario deberá elegir empresa una vez tras actualizar.
+- **Migración de permisos**: en una instalación existente, los no
+  administradores empiezan sin asignaciones (denegación por defecto). Un
+  administrador debe asignarles empresas. Los administradores conservan el
+  acceso global.
+- **Recuperación**: un administrador puede entrar en Empresas y Usuarios antes
+  de seleccionar empresa. Si la tabla de autorización no se puede consultar, el
+  plugin responde 503 en lugar de desactivar las restricciones; revisa el log,
+  ejecuta `make deploy` (o el despliegue desde el panel) y vuelve a intentarlo.
+- **Secreto perdido**: si se borra `MyFiles/multicompany.secret`, las
+  selecciones activas dejan de validar y se pide de nuevo la empresa. No se
+  pierde ningún dato.
+- **Copias de seguridad**: copia la base de datos y todo `MyFiles` (incluye
+  adjuntos y el secreto de selección). Sin el secreto, las selecciones activas
+  caducan; los datos de negocio no se ven afectados.
+- **Desactivar el plugin**: deja de aplicar sus restricciones y vuelve el
+  comportamiento nativo. No borres los datos si quieres recuperarlas al
+  reactivarlo.
+
 ## Desarrollo
 
 ```bash
@@ -275,6 +298,10 @@ make package VERSION=1.0   # genera dist/MultiCompany-1.0.zip
 Credenciales del entorno de desarrollo: `admin/admin`. Los usuarios de
 demostración (`mc_demo_contable`, `mc_demo_restringido`, `mc_demo_sinempresa`)
 usan `Demo1234!`.
+
+La compatibilidad con SQLite se comprueba en CI con un commit fijado de la rama
+de soporte SQLite del núcleo, hasta que esa funcionalidad esté en la rama
+principal upstream.
 
 ## Pruebas
 
