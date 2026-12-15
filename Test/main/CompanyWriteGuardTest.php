@@ -13,6 +13,7 @@ use FacturaScripts\Dinamic\Model\Almacen;
 use FacturaScripts\Dinamic\Model\Asiento;
 use FacturaScripts\Dinamic\Model\Ejercicio;
 use FacturaScripts\Dinamic\Model\Empresa;
+use FacturaScripts\Plugins\MultiCompany\Lib\CompanyWritePolicy;
 use PHPUnit\Framework\TestCase;
 
 final class CompanyWriteGuardTest extends TestCase
@@ -201,14 +202,60 @@ final class CompanyWriteGuardTest extends TestCase
         $entry->save();
     }
 
-    private function createExercise(Empresa $company): Ejercicio
+    public function testSameCompanyExerciseChangeIsAllowed(): void
     {
+        $company = $this->createCompany('MFA');
+        $first = $this->createExercise($company);
+        $second = $this->createExercise($company, 1);
+        $entry = $this->createEntry($company, $first);
+
+        $this->useCompanyContext((int)$company->idempresa, 'tester', true);
+        $entry->codejercicio = $second->codejercicio;
+
+        self::assertTrue(CompanyWritePolicy::check($entry));
+    }
+
+    public function testOtherCompanyExerciseChangeIsRejected(): void
+    {
+        $firstCompany = $this->createCompany('MFB');
+        $secondCompany = $this->createCompany('MFC');
+        $firstExercise = $this->createExercise($firstCompany);
+        $secondExercise = $this->createExercise($secondCompany);
+        $entry = $this->createEntry($firstCompany, $firstExercise);
+
+        $this->useCompanyContext((int)$firstCompany->idempresa, 'tester', true);
+        $entry->codejercicio = $secondExercise->codejercicio;
+
+        $this->expectException(KernelException::class);
+        CompanyWritePolicy::check($entry);
+    }
+
+    private function createEntry(Empresa $company, Ejercicio $exercise): Asiento
+    {
+        $entry = new Asiento();
+        $entry->codejercicio = $exercise->codejercicio;
+        $entry->idempresa = $company->idempresa;
+        $entry->concepto = 'Exercise change test';
+        $entry->fecha = date('Y-m-d', strtotime($exercise->fechainicio));
+        $entry->numero = '1';
+        self::assertTrue($entry->save());
+        $this->cleanup[] = $entry;
+
+        return $entry;
+    }
+
+    private function createExercise(Empresa $company, int $yearOffset = 0): Ejercicio
+    {
+        $year = (int)date('Y') + $yearOffset;
         $exercise = new Ejercicio();
-        $exercise->codejercicio = 'T' . random_int(100, 999);
+        do {
+            $code = 'T' . random_int(100, 999);
+        } while (null !== Ejercicio::find($code));
+        $exercise->codejercicio = $code;
         $exercise->nombre = 'Test exercise';
         $exercise->idempresa = $company->idempresa;
-        $exercise->fechainicio = date('Y') . '-01-01';
-        $exercise->fechafin = date('Y') . '-12-31';
+        $exercise->fechainicio = $year . '-01-01';
+        $exercise->fechafin = $year . '-12-31';
         $exercise->longsubcuenta = 10;
         self::assertTrue($exercise->save());
         $this->cleanup[] = $exercise;

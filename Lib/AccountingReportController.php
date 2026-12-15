@@ -48,6 +48,9 @@ abstract class AccountingReportController extends Controller
     /** @var string */
     public $warning = '';
 
+    /** @var string Export format selected for this request. */
+    protected $exportOption = 'PDF';
+
     abstract protected function buildReport(string $codejercicio, string $from, string $to): void;
 
     abstract protected function exportHeaders(): array;
@@ -81,35 +84,21 @@ abstract class AccountingReportController extends Controller
         $exercise = AccountingReportService::selectedExercise($code, $companyId);
         $this->exerciseCode = $exercise->codejercicio;
 
-        $start = $this->normalizeDate($exercise->fechainicio);
-        $end = $this->normalizeDate($exercise->fechafin);
-        $from = $this->normalizeDate((string)$this->request->queryOrInput('desde', $start));
-        $to = $this->normalizeDate((string)$this->request->queryOrInput('hasta', $end));
-
-        if (null === $from || null === $to || $from > $to) {
-            $this->warning = 'invalid-date-range';
-            $from = $start;
-            $to = $end;
-        } elseif ($from < $start || $to > $end) {
-            $this->warning = 'date-out-of-exercise';
-            $from = max($from, $start);
-            $to = min($to, $end);
-        }
-        $this->fromDate = $from;
-        $this->toDate = $to;
+        $range = ReportDateRange::resolve(
+            (string)$exercise->fechainicio,
+            (string)$exercise->fechafin,
+            (string)$this->request->queryOrInput('desde', ''),
+            (string)$this->request->queryOrInput('hasta', '')
+        );
+        $this->warning = $range['warning'];
+        $this->fromDate = $range['from'];
+        $this->toDate = $range['to'];
 
         $this->buildReport($this->exerciseCode, $this->fromDate, $this->toDate);
 
         if ('export' === (string)$this->request->queryOrInput('action', '')) {
             $this->exportAction($response);
         }
-    }
-
-    private function normalizeDate(string $date): ?string
-    {
-        $time = strtotime($date);
-
-        return false === $time ? null : date('Y-m-d', $time);
     }
 
     protected function exportAction(&$response): void
@@ -123,6 +112,7 @@ abstract class AccountingReportController extends Controller
         if (false === in_array($option, ['CSV', 'PDF'], true)) {
             $option = 'PDF';
         }
+        $this->exportOption = $option;
 
         $export = new ExportManager();
         $export->setCompany((int)$this->empresa->idempresa);
@@ -130,5 +120,13 @@ abstract class AccountingReportController extends Controller
         $export->addTablePage($this->exportHeaders(), $this->exportRows(), [], $this->title);
         $export->show($response);
         $this->setTemplate(false);
+    }
+
+    /** Numeric values for CSVs, localized money for PDFs. */
+    protected function formatAmount(float $value): string
+    {
+        return 'CSV' === $this->exportOption ?
+            number_format($value, 2, '.', '') :
+            Tools::money($value);
     }
 }

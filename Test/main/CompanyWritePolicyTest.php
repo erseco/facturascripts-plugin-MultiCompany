@@ -380,7 +380,10 @@ final class CompanyWritePolicyTest extends TestCase
     private function createExercise(Empresa $company): Ejercicio
     {
         $exercise = new Ejercicio();
-        $exercise->codejercicio = 'W' . random_int(100, 999);
+        do {
+            $code = 'W' . random_int(100, 999);
+        } while (null !== Ejercicio::find($code));
+        $exercise->codejercicio = $code;
         $exercise->nombre = 'Write policy exercise';
         $exercise->idempresa = $company->idempresa;
         $exercise->fechainicio = date('Y') . '-01-01';

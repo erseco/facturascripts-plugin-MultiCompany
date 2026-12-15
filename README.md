@@ -249,7 +249,7 @@ aunque hayas vuelto a la empresa inicial.
 
 ## Informes contables por empresa
 
-En **Contabilidad** se añaden cuatro informes acotados a la empresa activa y
+En **Contabilidad** se añaden dos informes acotados a la empresa activa y
 al ejercicio seleccionado:
 
 - **Balance de comprobación**: saldo inicial, debe, haber y saldo final por

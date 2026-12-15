@@ -41,5 +41,12 @@ test('accounting reports are company scoped and exportable', async ({ page }) =>
 
     const csv = await page.request.get(`/TrialBalance?action=export&option=CSV&codejercicio=${exerciseA}`);
     expect(csv.status()).toBe(200);
-    expect(await csv.text()).toContain('Subcuenta');
+    const csvText = await csv.text();
+    expect(csvText).toContain('Subcuenta');
+    expect(csvText).toContain('Saldo inicial');
+    expect(csvText).toContain('Saldo final');
+    const csvLines = csvText.trim().split(/\r?\n/);
+    expect(csvLines.length).toBeGreaterThan(1);
+    // CSV amounts are plain numbers with a dot decimal separator
+    expect(csvLines[1]).toMatch(/;"?\d+\.\d{2}"?;"?\d+\.\d{2}"?;"?\d+\.\d{2}"?;"?\d+\.\d{2}"?$/);
 });

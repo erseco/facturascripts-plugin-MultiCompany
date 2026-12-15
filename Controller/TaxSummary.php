@@ -48,15 +48,15 @@ class TaxSummary extends AccountingReportController
             $data = $this->summary[$key];
             $rows[] = [
                 $headers[0] => Tools::trans($label),
-                $headers[1] => Tools::money($data['base']),
-                $headers[2] => Tools::money($data['tax']),
-                $headers[3] => Tools::money($data['total']),
+                $headers[1] => $this->formatAmount((float)$data['base']),
+                $headers[2] => $this->formatAmount((float)$data['tax']),
+                $headers[3] => $this->formatAmount((float)$data['total']),
             ];
         }
         $rows[] = [
             $headers[0] => Tools::trans('tax-difference'),
             $headers[1] => '',
-            $headers[2] => Tools::money($this->summary['difference']),
+            $headers[2] => $this->formatAmount((float)$this->summary['difference']),
             $headers[3] => '',
         ];
 

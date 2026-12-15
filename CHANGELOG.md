@@ -30,6 +30,14 @@ usa versiones compatibles con FacturaScripts (enteras o con un decimal).
 
 - El balance de comprobación calcula saldo inicial, debe, haber y saldo final
   del periodo, no solo la suma de movimientos del intervalo.
+- La exportación del balance de comprobación usa las columnas reales del
+  informe (saldo inicial, debe, haber y saldo final) e incluye totales; el CSV
+  usa números sin separador de miles aptos para hoja de cálculo.
+- La validación de fechas es estricta: rechaza fechas de calendario imposibles
+  y, si el periodo queda fuera del ejercicio, vuelve al rango completo del
+  ejercicio en lugar de generar un intervalo invertido.
+- Se permite cambiar de ejercicio dentro de la misma empresa en registros
+  existentes; los cambios a ejercicios de otra empresa siguen bloqueados.
 - El resumen de impuestos excluye borradores, convierte a la moneda de la
   empresa, separa recargo y retenciones, y no equipara impuesto soportado con
   impuesto deducible.

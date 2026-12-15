@@ -35,9 +35,10 @@ class TrialBalance extends AccountingReportController
         return [
             Tools::trans('subaccount'),
             Tools::trans('description'),
+            Tools::trans('opening-balance'),
             Tools::trans('debit'),
             Tools::trans('credit'),
-            Tools::trans('balance'),
+            Tools::trans('closing-balance'),
         ];
     }
 
@@ -49,11 +50,21 @@ class TrialBalance extends AccountingReportController
             $rows[] = [
                 $headers[0] => $row['code'],
                 $headers[1] => $row['description'],
-                $headers[2] => Tools::money($row['debit']),
-                $headers[3] => Tools::money($row['credit']),
-                $headers[4] => Tools::money($row['balance']),
+                $headers[2] => $this->formatAmount((float)$row['opening']),
+                $headers[3] => $this->formatAmount((float)$row['debit']),
+                $headers[4] => $this->formatAmount((float)$row['credit']),
+                $headers[5] => $this->formatAmount((float)$row['closing']),
             ];
         }
+
+        $rows[] = [
+            $headers[0] => '',
+            $headers[1] => Tools::trans('total'),
+            $headers[2] => $this->formatAmount((float)$this->totals['opening']),
+            $headers[3] => $this->formatAmount((float)$this->totals['debit']),
+            $headers[4] => $this->formatAmount((float)$this->totals['credit']),
+            $headers[5] => $this->formatAmount((float)$this->totals['closing']),
+        ];
 
         return $rows;
     }
