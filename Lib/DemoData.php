@@ -100,6 +100,11 @@ final class DemoData
         \FacturaScripts\Core\Cache::delete('model-fields-Empresa');
         \FacturaScripts\Core\Cache::delete('model-Empresa-list');
         \FacturaScripts\Core\DbUpdater::rebuild();
+
+        // the static field cache of an already loaded class survives the cache delete
+        $fields = new \ReflectionProperty(Empresa::class, 'fields');
+        $fields->setAccessible(true);
+        $fields->setValue(null, []);
         new Empresa();
 
         // create the demo registry table before opening the transaction
