@@ -19,14 +19,6 @@
 /QUICKSTART.md          export-ignore
 /README.md              export-ignore
 
-# Demo-only code (Playground and Docker load the repository archive, not the release ZIP)
-/Controller/MultiCompanyDemo.php export-ignore
-/View/MultiCompanyDemo.html.twig export-ignore
-/Lib/DemoData.php export-ignore
-/Model/MultiCompanyDemoRecord.php export-ignore
-/Table/multicompany_demo.xml export-ignore
-/Assets/IMG/            export-ignore
-
 # Build and dependencies
 /vendor/                export-ignore
 /node_modules/          export-ignore

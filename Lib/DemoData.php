@@ -27,6 +27,7 @@ use FacturaScripts\Dinamic\Model\MultiCompanyDemoRecord;
 use FacturaScripts\Dinamic\Model\MultiCompanyUserCompany;
 use FacturaScripts\Dinamic\Model\Partida;
 use FacturaScripts\Dinamic\Model\Producto;
+use FacturaScripts\Dinamic\Model\Proveedor;
 use FacturaScripts\Dinamic\Model\Role;
 use FacturaScripts\Dinamic\Model\RoleAccess;
 use FacturaScripts\Dinamic\Model\RoleUser;
@@ -128,8 +129,9 @@ final class DemoData
                 $messages[] = 'Company ready: ' . $company->nombrecorto;
             }
 
+            self::ensureSupplier();
             $role = self::ensureRole();
-            self::ensureUser('contable', ['atlantico', 'teide'], $companies, $role);
+            self::ensureUser('contable', ['atlantico', 'teide'], $companies, self::ensureRole('accountant'));
             self::ensureUser('restringido', ['norte'], $companies, $role);
             self::ensureUser('sinempresa', [], $companies, $role);
             $messages[] = 'Demo users ready: ' . self::DEMO_PREFIX . 'contable, '
@@ -160,7 +162,7 @@ final class DemoData
         $records = MultiCompanyDemoRecord::all();
         $priority = [
             'invoice' => 1, 'entry' => 2, 'user' => 3, 'role' => 4,
-            'customer' => 5, 'product' => 6, 'attachment' => 7, 'company' => 8,
+            'customer' => 5, 'supplier' => 5, 'product' => 6, 'attachment' => 7, 'company' => 8,
         ];
         usort($records, static function ($first, $second) use ($priority) {
             return ($priority[$first->entity] ?? 9) <=> ($priority[$second->entity] ?? 9);
@@ -184,8 +186,9 @@ final class DemoData
                         }
                         break;
 
+                    case 'supplier':
                     case 'customer':
-                        $customer = new Cliente();
+                        $customer = 'supplier' === $record->entity ? new Proveedor() : new Cliente();
                         if ($customer->load($record->idrecord)) {
                             $deleted = $customer->delete();
                         }
@@ -337,31 +340,38 @@ final class DemoData
         return (int)$file->idfile;
     }
 
-    private static function ensureRole(): Role
+    private static function ensureRole(string $key = 'demo'): Role
     {
-        $registry = MultiCompanyDemoRecord::findRecord('role', 'demo');
+        $registry = MultiCompanyDemoRecord::findRecord('role', $key);
         $role = new Role();
         if (null !== $registry && $role->load($registry->idrecord)) {
-            self::ensureRoleAccess($role);
+            self::ensureRoleAccess($role, 'accountant' === $key);
             return $role;
         }
 
         $role = new Role();
         $role->codrole = self::uniqueRoleCode();
-        $role->descripcion = 'MultiCompany demo';
+        $role->descripcion = 'MultiCompany demo ' . $key;
         if (false === $role->save()) {
             throw new \RuntimeException('multicompany-demo-role-save-failed');
         }
 
-        MultiCompanyDemoRecord::remember('role', 'demo', $role->codrole);
-        self::ensureRoleAccess($role);
+        MultiCompanyDemoRecord::remember('role', $key, $role->codrole);
+        self::ensureRoleAccess($role, 'accountant' === $key);
 
         return $role;
     }
 
-    private static function ensureRoleAccess(Role $role): void
+    private static function ensureRoleAccess(Role $role, bool $accountant): void
     {
-        foreach (self::ROLE_PAGES as $page) {
+        $pages = self::ROLE_PAGES;
+        if ($accountant) {
+            $pages = array_merge($pages, [
+                'EditFacturaCliente', 'EditFacturaProveedor', 'EditAsiento', 'ListCuenta', 'EditSubcuenta',
+                'ListReciboCliente', 'ListReciboProveedor', 'EditReciboCliente', 'EditReciboProveedor',
+            ]);
+        }
+        foreach ($pages as $page) {
             $access = RoleAccess::findWhere([
                 Where::eq('codrole', $role->codrole),
                 Where::eq('pagename', $page),
@@ -374,7 +384,7 @@ final class DemoData
             $access->codrole = $role->codrole;
             $access->pagename = $page;
             $access->allowexport = true;
-            $access->allowupdate = false;
+            $access->allowupdate = $accountant;
             $access->allowdelete = false;
             $access->allowimport = false;
             if (false === $access->save()) {
@@ -594,6 +604,29 @@ final class DemoData
         }
 
         return $messages;
+    }
+
+    private static function ensureSupplier(): void
+    {
+        $record = MultiCompanyDemoRecord::findRecord('supplier', 'demo');
+        if ($record && Proveedor::find($record->idrecord)) {
+            return;
+        }
+
+        $supplier = new Proveedor();
+        $supplier->nombre = self::uniqueName('Proveedor Demo MultiCompany', static function ($value) {
+            return Proveedor::findWhere([Where::eq('nombre', $value)]);
+        });
+        $supplier->razonsocial = $supplier->nombre . ', S.L.';
+        $supplier->codpais = 'ESP';
+        $supplier->cifnif = self::uniqueName('B38009998', static function ($value) {
+            return Proveedor::findWhere([Where::eq('cifnif', $value)]);
+        });
+        $supplier->tipoidfiscal = 'CIF';
+        if (!$supplier->save()) {
+            throw new \RuntimeException('multicompany-demo-supplier-save-failed');
+        }
+        MultiCompanyDemoRecord::remember('supplier', 'demo', $supplier->codproveedor);
     }
 
     private static function ensureDemoCustomer(): Cliente

@@ -9,7 +9,7 @@
             confirmSwitch: {{ trans('multicompany-confirm-switch')|json_encode|raw }}
         };
     </script>
-    <script src="{{ asset('Plugins/MultiCompany/Assets/JS/MultiCompany.js') }}"></script>
+    <script data-context="{{ multicompany_context() }}" src="{{ asset('Plugins/MultiCompany/Assets/JS/MultiCompany.js') }}"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             var company = {{ (branding.label ~ ' · ')|json_encode|raw }};

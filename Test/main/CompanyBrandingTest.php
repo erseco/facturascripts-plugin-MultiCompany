@@ -57,6 +57,15 @@ final class CompanyBrandingTest extends TestCase
         self::assertStringStartsWith(CompanyLogoStorage::FOLDER, $branding->logoPath);
         self::assertFileExists(FS_FOLDER . '/' . $branding->logoPath);
         self::assertNotEmpty($branding->toArray()['legalName']);
+        $other = $this->createCompany('MBX');
+        $other->mc_idlogo = $image->idfile;
+        self::assertTrue($other->save());
+        $company->mc_idlogo = null;
+        self::assertTrue($company->save());
+        self::assertFileExists(FS_FOLDER . '/' . $branding->logoPath);
+        self::assertTrue($other->delete());
+        self::assertFileDoesNotExist(FS_FOLDER . '/' . $branding->logoPath);
+        self::assertFileExists($image->getFullPath());
     }
 
     public function testUnsafeLogoIsNotExposed(): void

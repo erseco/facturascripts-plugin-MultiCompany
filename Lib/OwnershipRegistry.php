@@ -37,7 +37,7 @@ final class OwnershipRegistry
 
     /** Master data shared by every company in the core schema. */
     private const SHARED_MODELS = [
-        'AgenciaTransporte', 'Agente', 'Atributo', 'AtributoValor', 'Ciudad', 'Cliente',
+        'AgenciaTransporte', 'Agente', 'Atributo', 'AtributoValor', 'Ciudad', 'Cliente', 'ConceptoPartida',
         'CodigoPostal', 'Contacto', 'CuentaEspecial', 'Diario', 'Divisa', 'EstadoDocumento',
         'Familia', 'Fabricante', 'GrupoClientes', 'Impuesto', 'Pais', 'Producto', 'Proveedor',
         'Provincia', 'Retencion', 'Serie', 'Tarifa', 'Variante',
@@ -53,8 +53,8 @@ final class OwnershipRegistry
         'LineaPedidoProveedor' => ['PedidoProveedor', 'idpedido'],
         'LineaPresupuestoCliente' => ['PresupuestoCliente', 'idpresupuesto'],
         'LineaPresupuestoProveedor' => ['PresupuestoProveedor', 'idpresupuesto'],
-        'PagoCliente' => ['Asiento', 'idasiento'],
-        'PagoProveedor' => ['Asiento', 'idasiento'],
+        'PagoCliente' => ['ReciboCliente', 'idrecibo'],
+        'PagoProveedor' => ['ReciboProveedor', 'idrecibo'],
         'Partida' => ['Asiento', 'idasiento'],
         'Stock' => ['Almacen', 'codalmacen'],
     ];
@@ -70,7 +70,7 @@ final class OwnershipRegistry
         'LineaPedidoCliente', 'LineaPedidoProveedor', 'LineaPresupuestoCliente', 'LineaPresupuestoProveedor',
         'PagoCliente', 'PagoProveedor', 'Partida', 'PedidoCliente', 'PedidoProveedor',
         'PresupuestoCliente', 'PresupuestoProveedor', 'ReciboCliente', 'ReciboProveedor',
-        'RegularizacionImpuestos', 'SecuenciaDocumento', 'Stock', 'Subcuenta',
+        'RegularizacionImpuesto', 'SecuenciaDocumento', 'Stock', 'Subcuenta',
     ];
 
     /** @var array<string, array<string, array>> */
@@ -88,6 +88,10 @@ final class OwnershipRegistry
 
         if (isset(self::INDIRECT_PARENTS[$modelName]) || in_array($modelName, self::INDIRECT_EXERCISE_MODELS, true)) {
             return self::INDIRECT;
+        }
+
+        if (!in_array($modelName, self::GUARDED_MODELS, true)) {
+            return self::UNSUPPORTED;
         }
 
         $table = self::tableForModel($modelName);

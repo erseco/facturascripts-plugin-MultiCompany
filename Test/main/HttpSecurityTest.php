@@ -34,6 +34,9 @@ final class HttpSecurityTest extends TestCase
 
     protected function setUp(): void
     {
+        if (getenv('MC_REQUIRE_HTTP')) {
+            self::assertTrue(function_exists('curl_init') && $this->serverIsReady());
+        }
         if (false === function_exists('curl_init')) {
             self::markTestSkipped('The curl extension is not available');
         }
@@ -58,6 +61,15 @@ final class HttpSecurityTest extends TestCase
 
         if (is_string($this->cookieJar) && is_file($this->cookieJar)) {
             unlink($this->cookieJar);
+        }
+    }
+
+    public function testSigningKeyIsNotPublic(): void
+    {
+        foreach (['/MyFiles/multicompany.secret', '/selection.key'] as $path) {
+            $response = $this->request('GET', $path);
+            self::assertNotSame(200, $response['status']);
+            self::assertDoesNotMatchRegularExpression('/^[0-9a-f]{64}$/D', trim($response['body']));
         }
     }
 
@@ -175,6 +187,25 @@ final class HttpSecurityTest extends TestCase
         $response = $this->request('GET', '/EditAlmacen?code=' . urlencode($foreignWarehouse->codalmacen));
         self::assertSame(403, $response['status']);
         self::assertStringNotContainsString($foreignWarehouse->nombre, $response['body']);
+    }
+
+    public function testUntrustedDocumentActionsAreStoppedBeforeDispatch(): void
+    {
+        $this->login($this->demoUserNick('contable'), DemoData::PASSWORD);
+        $response = $this->request('GET', '/SelectCompany');
+        $this->selectCompanyFromPage($response['body'], $this->demoCompanyId('atlantico'));
+        $id = MultiCompanyDemoRecord::findRecord('invoice', 'atlantico')->idrecord;
+        $url = '/EditFacturaCliente?code=' . $id;
+        $before = \FacturaScripts\Dinamic\Model\FacturaCliente::find($id);
+        self::assertSame(403, $this->request('GET', $url . '&action=save-paid')['status']);
+        self::assertSame(403, $this->request('POST', $url, ['action' => 'save-paid'])['status']);
+        self::assertSame(403, $this->request('POST', $url, [
+            'action' => 'save-doc', 'multicompany_context' => 'invalid',
+        ])['status']);
+        $after = \FacturaScripts\Dinamic\Model\FacturaCliente::find($id);
+        self::assertSame($before->pagada, $after->pagada);
+        self::assertSame($before->idasiento, $after->idasiento);
+        self::assertSame($before->total, $after->total);
     }
 
     public function testApiKeyOfRestrictedUserIsRejected(): void

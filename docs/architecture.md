@@ -68,8 +68,7 @@ Lib/
 v2|<idempresa>|<expira>|<nonce>|<hash nick>|<hash logkey>|<HMAC>
 ```
 
-- El HMAC usa `MyFiles/multicompany.secret`, generado aleatoriamente y nunca
-  accesible al navegador.
+- El HMAC usa una clave privada fuera de la raíz web. Consulta [Seguridad](../SECURITY.md).
 - El nonce identifica la generación de la selección: un formulario de una
   selección anterior deja de ser válido aunque se vuelva a la misma empresa.
 - La `logkey` solo interviene como hash: no es el secreto de firma.

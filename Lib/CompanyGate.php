@@ -98,7 +98,6 @@ final class CompanyGate
 
         if (CompanyContext::hasSelection()) {
             $this->checkSelectedCompanyPath($path);
-            CompanyDefaults::apply();
             FormContextInjector::start();
             return;
         }
@@ -129,29 +128,82 @@ final class CompanyGate
 
     private function checkSelectedCompanyPath(string $path): void
     {
-        if (CompanyContext::isAdmin()) {
-            return;
-        }
-
         $controller = self::controllerFromPath($path);
-        if (false === ControllerPolicy::isAllowedForRestricted($controller)) {
+        $admin = CompanyContext::isAdmin();
+        if (!$admin && !ControllerPolicy::isAllowedForRestricted($controller)) {
             header('Location: ' . self::url('MultiCompanyHome') . '?denied=' . urlencode($controller));
             exit;
         }
 
-        $action = (string)($_POST['action'] ?? $_GET['action'] ?? '');
+        $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+        $action = $_POST['action'] ?? $_GET['action'] ?? '';
+        if (!is_string($action) || (isset($_GET['action']) && $_GET['action'] !== $action)) {
+            self::deny();
+        }
+
+        $policy = ControllerPolicy::policyFor($controller);
+        $business = ControllerPolicy::COMPANY === $policy;
+        if (in_array($controller, ['EditCliente', 'EditProducto', 'ListProducto'], true)) {
+            // These native screens include global credit risk or stock totals.
+            self::deny();
+        }
+        if (($business || !$admin) && !ActionPolicy::isAllowed($controller, $action, $method)) {
+            self::deny();
+        }
+
         if (
-            strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'GET'
-            && false === ActionPolicy::isAllowed($controller, $action)
+            ($business || ControllerPolicy::SHARED === $policy) && 'POST' === $method
+            && !CompanyWritePolicy::hasValidFormContext()
         ) {
-            header('Location: ' . self::url('MultiCompanyHome') . '?deniedAction=' . urlencode($action));
-            exit;
+            self::deny();
+        }
+
+        // Document HTML views and ledger exports can run before loadData extensions.
+        if ($business && str_starts_with($controller, 'Edit')) {
+            $class = '\\FacturaScripts\\Dinamic\\Model\\' . substr($controller, 4);
+            if (
+                is_subclass_of($class, \FacturaScripts\Core\Model\Base\BusinessDocument::class)
+                && empty($_GET['code']) && empty($_POST['code'])
+            ) {
+                $document = new $class();
+                if (null === $document->codalmacen || null === $document->codpago) {
+                    http_response_code(422);
+                    exit(Tools::trans('multicompany-missing-defaults'));
+                }
+            }
+            foreach ([$_GET['code'] ?? '', $_POST['code'] ?? ''] as $code) {
+                if ('' === $code || '0' === $code) {
+                    continue;
+                }
+                if (!is_string($code) || !class_exists($class)) {
+                    self::deny();
+                }
+                $record = new $class();
+                if (!$record->load($code)) {
+                    self::deny();
+                }
+                try {
+                    CompanyWritePolicy::assertModelBelongsTo($record, CompanyContext::companyId());
+                } catch (\FacturaScripts\Core\KernelException $exception) {
+                    self::deny();
+                }
+            }
+        }
+
+        if ($admin) {
+            return;
         }
 
         if (in_array($controller, ['EditUser', 'EditUserTwoFactor'], true) && false === $this->isOwnUserEdition()) {
             header('Location: ' . self::url('MultiCompanyHome') . '?denied=' . urlencode($controller));
             exit;
         }
+    }
+
+    private static function deny(): void
+    {
+        http_response_code(403);
+        exit('Access denied');
     }
 
     private function isOwnUserEdition(): bool

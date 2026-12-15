@@ -100,7 +100,7 @@ test.describe('MultiCompany', () => {
 
         await page.goto('/ListAlmacen');
         const editLink = page.locator('a[href*="EditAlmacen"]').first();
-        test.skip((await editLink.count()) === 0, 'No warehouse available in the demo company');
+        await expect(editLink).toBeVisible();
         await editLink.click();
         await page.waitForLoadState('networkidle');
 
@@ -119,6 +119,13 @@ test.describe('MultiCompany', () => {
             /Acceso denegado|Access denied|no tiene permiso|not allowed/i
         );
 
+        await secondPage.goto('/ListAlmacen');
+        await expect(secondPage.locator('body')).not.toContainText(name);
+        await switchCompany(secondPage, 'Atlántico');
+        await page.goBack();
+        await page.locator('input[name="nombre"]').first().fill(name);
+        await page.locator('form:has(input[name="nombre"]) button[type="submit"]').first().click();
+        await expect(page.locator('body')).toContainText(/Access denied/i);
         await secondPage.goto('/ListAlmacen');
         await expect(secondPage.locator('body')).not.toContainText(name);
         await secondPage.close();

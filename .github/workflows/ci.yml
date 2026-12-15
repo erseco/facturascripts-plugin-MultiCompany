@@ -44,7 +44,7 @@ jobs:
         run: |
           docker compose exec -T facturascripts mkdir -p /var/www/html/Plugins/MultiCompany
           docker compose cp . facturascripts:/var/www/html/Plugins/MultiCompany/
-          docker compose exec -T facturascripts chown -R nobody:nobody /var/www/html/Plugins/MultiCompany || true
+          docker compose exec -T -u root facturascripts chown -R nobody:nobody /var/www/html/Plugins/MultiCompany
 
       - name: Run code style check
         run: make lint
@@ -70,6 +70,10 @@ jobs:
     strategy:
       matrix:
         php-version: ['8.1', '8.2', '8.3', '8.4', '8.5']
+        core: [master]
+        include:
+          - php-version: '8.4'
+            core: '924d11727a500efd36c86b3810bcfac8dcf87b09' # v2026.85
 
     services:
       mysql:
@@ -95,20 +99,24 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php-version }}
-          extensions: mbstring, intl, curl, dom, json, pdo, mysql, xml, zip, soap, sqlite3
+          extensions: gd, mbstring, intl, curl, dom, json, pdo, mysql, xml, zip, soap, sqlite3
           tools: composer
           coverage: ${{ matrix.php-version == '8.3' && 'pcov' || 'none' }}
 
       - name: Download FacturaScripts
         run: |
-          git clone --depth=1 https://github.com/NeoRazorX/facturascripts.git facturascripts
+          git init facturascripts
           cd facturascripts
+          git fetch --depth=1 https://github.com/NeoRazorX/facturascripts.git "${{ matrix.core }}"
+          git checkout FETCH_HEAD
+          git rev-parse HEAD
+          grep -A3 'function version()' Core/Kernel.php
           composer install --no-interaction --prefer-dist --no-dev
 
       - name: Install plugin
         run: |
           mkdir -p facturascripts/Plugins/MultiCompany
-          cp -r plugin/* facturascripts/Plugins/MultiCompany/
+          cp -R plugin/* facturascripts/Plugins/MultiCompany/
 
       - name: Setup FacturaScripts
         working-directory: facturascripts
@@ -137,7 +145,7 @@ jobs:
       - name: Copy tests to FacturaScripts Test directory
         run: |
           mkdir -p facturascripts/Test/Plugins
-          cp -r plugin/Test/main/* facturascripts/Test/Plugins/
+          cp -R plugin/Test/main/* facturascripts/Test/Plugins/
           cp plugin/Test/bootstrap.php facturascripts/Test/bootstrap.php
           cp plugin/Test/install-plugins.php facturascripts/Test/install-plugins.php
 
@@ -194,7 +202,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: mbstring, intl, curl, dom, json, pdo, pdo_sqlite, sqlite3, xml, zip, soap
+          extensions: gd, mbstring, intl, curl, dom, json, pdo, pdo_sqlite, sqlite3, xml, zip, soap
           tools: composer
           coverage: none
 
@@ -211,7 +219,7 @@ jobs:
       - name: Install plugin
         run: |
           mkdir -p facturascripts/Plugins/MultiCompany
-          cp -r plugin/* facturascripts/Plugins/MultiCompany/
+          cp -R plugin/* facturascripts/Plugins/MultiCompany/
 
       - name: Setup FacturaScripts with SQLite
         working-directory: facturascripts
@@ -241,7 +249,7 @@ jobs:
       - name: Copy tests to FacturaScripts Test directory
         run: |
           mkdir -p facturascripts/Test/Plugins
-          cp -r plugin/Test/main/* facturascripts/Test/Plugins/
+          cp -R plugin/Test/main/* facturascripts/Test/Plugins/
           cp plugin/Test/bootstrap.php facturascripts/Test/bootstrap.php
           cp plugin/Test/install-plugins.php facturascripts/Test/install-plugins.php
 
@@ -301,7 +309,7 @@ jobs:
         run: |
           docker compose exec -T facturascripts mkdir -p /var/www/html/Plugins/MultiCompany
           docker compose cp . facturascripts:/var/www/html/Plugins/MultiCompany/
-          docker compose exec -T facturascripts chown -R nobody:nobody /var/www/html/Plugins/MultiCompany || true
+          docker compose exec -T -u root facturascripts chown -R nobody:nobody /var/www/html/Plugins/MultiCompany
           docker compose exec -T facturascripts sh -c \
             'cd /var/www/html && php84 Plugins/MultiCompany/docker/setup-multicompany.php'
 
@@ -412,8 +420,8 @@ jobs:
             mkdir -p /var/www/html/Plugins/MultiCompany
           docker compose -f /tmp/mc-package/docker-compose.yml -p mc-package cp \
             /tmp/mc-package/MultiCompany/. facturascripts:/var/www/html/Plugins/MultiCompany/
-          docker compose -f /tmp/mc-package/docker-compose.yml -p mc-package exec -T facturascripts \
-            chown -R nobody:nobody /var/www/html/Plugins/MultiCompany || true
+          docker compose -f /tmp/mc-package/docker-compose.yml -p mc-package exec -T -u root facturascripts \
+            chown -R nobody:nobody /var/www/html/Plugins/MultiCompany
 
       - name: Enable the packaged plugin and verify it initializes
         run: |
@@ -434,7 +442,7 @@ jobs:
 
           docker compose -f /tmp/mc-package/docker-compose.yml -p mc-package exec -T mariadb \
             mariadb -u facturascripts -pfacturascripts facturascripts \
-            -e "show tables like 'multicompany_user_company';" | grep -q multicompany_user_company
+            -e "show tables like 'multicompany_user_company';" | grep multicompany_user_company
 
       - name: Stop the package environment
         if: always()
@@ -471,13 +479,13 @@ jobs:
         run: |
           make package VERSION=1.0
           unzip -l dist/MultiCompany-1.0.zip
-          unzip -l dist/MultiCompany-1.0.zip | grep -q 'MultiCompany/facturascripts.ini'
-          unzip -l dist/MultiCompany-1.0.zip | grep -q 'MultiCompany/Init.php'
-          if unzip -l dist/MultiCompany-1.0.zip | grep -Eq 'MultiCompany/(Test|docs|\.github|docker)/'; then
+          unzip -l dist/MultiCompany-1.0.zip | grep 'MultiCompany/facturascripts.ini'
+          unzip -l dist/MultiCompany-1.0.zip | grep 'MultiCompany/Init.php'
+          if unzip -l dist/MultiCompany-1.0.zip | grep -E 'MultiCompany/(Test|docs|\.github|docker)/'; then
             echo "Development files must not be packaged"
             exit 1
           fi
-          if unzip -l dist/MultiCompany-1.0.zip | grep -Eq 'MultiCompany/(Controller/MultiCompanyDemo|Lib/DemoData|Model/MultiCompanyDemoRecord)'; then
+          if unzip -l dist/MultiCompany-1.0.zip | grep -E 'MultiCompany/(Controller/MultiCompanyDemo|Lib/DemoData|Model/MultiCompanyDemoRecord)'; then
             echo "Demo files must not be packaged"
             exit 1
           fi

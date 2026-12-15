@@ -162,7 +162,7 @@ final class CompanyScope
     public static function assertExercise(string $code, int $companyId): void
     {
         $exercise = new Ejercicio();
-        if ($exercise->load($code) && (int)$exercise->idempresa !== $companyId) {
+        if (false === $exercise->load($code) || (int)$exercise->idempresa !== $companyId) {
             throw new KernelException('AccessDenied', Tools::trans('multicompany-access-denied'));
         }
     }

@@ -35,7 +35,8 @@ final class CompanyWriteGuard
     public function updateBefore(): Closure
     {
         return function () {
-            return CompanyWritePolicy::check($this);
+            // Core updateBefore receives no proposed values. Only save() can validate them.
+            return CompanyWritePolicy::check($this) && null === CompanyContext::companyId();
         };
     }
 }

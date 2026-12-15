@@ -142,7 +142,7 @@ test: check-docker upd
 	@docker compose exec $(CONTAINER) sh -c 'cd /var/www/html && test -f phpunit-plugins.xml || echo "<?xml version=\"1.0\" encoding=\"UTF-8\"?><phpunit bootstrap=\"Test/bootstrap.php\" colors=\"true\"><testsuites><testsuite name=\"PluginTests\"><directory>Test/Plugins</directory></testsuite></testsuites></phpunit>" > phpunit-plugins.xml'
 	@echo "Running PHPUnit..."
 	@echo ""
-	@docker compose exec $(CONTAINER) sh -c 'cd /var/www/html && php84 /tmp/fs-devtools/vendor/bin/phpunit -c phpunit-plugins.xml'
+	@docker compose exec $(CONTAINER) sh -c 'cd /var/www/html && MC_REQUIRE_HTTP=1 php84 /tmp/fs-devtools/vendor/bin/phpunit --fail-on-empty-test-suite -c phpunit-plugins.xml'
 	@echo ""
 	@echo "Tests completed!"
 

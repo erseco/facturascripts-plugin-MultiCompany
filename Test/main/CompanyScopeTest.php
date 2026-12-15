@@ -14,8 +14,8 @@ use FacturaScripts\Core\Lib\ExtendedController\ListView;
 use FacturaScripts\Core\Tools;
 use FacturaScripts\Dinamic\Model\Almacen;
 use FacturaScripts\Dinamic\Model\Empresa;
+use FacturaScripts\Dinamic\Model\FacturaCliente;
 use FacturaScripts\Dinamic\Model\Settings;
-use FacturaScripts\Plugins\MultiCompany\Lib\CompanyDefaults;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyScope;
 use PHPUnit\Framework\TestCase;
 
@@ -141,33 +141,35 @@ final class CompanyScopeTest extends TestCase
     {
         $first = $this->createCompany('MHA');
         $second = $this->createCompany('MHB');
-        $this->createWarehouse($first);
-        $this->createWarehouse($second);
-
-        $originalId = Tools::settings('default', 'idempresa');
-        $originalWarehouse = Tools::settings('default', 'codalmacen');
         $before = new Settings();
         $before->load('default');
-
-        try {
-            $expectedWarehouse = \FacturaScripts\Dinamic\Model\Almacen::findWhere([
-                \FacturaScripts\Core\Where::eq('idempresa', $second->idempresa),
-            ]);
-            self::assertNotNull($expectedWarehouse);
-
-            $this->useCompanyContext((int)$second->idempresa, 'tester', true);
-            CompanyDefaults::apply();
-
-            self::assertSame((int)$second->idempresa, (int)Tools::settings('default', 'idempresa'));
-            self::assertSame($expectedWarehouse->codalmacen, Tools::settings('default', 'codalmacen'));
-
-            $after = new Settings();
-            $after->load('default');
-            self::assertSame($before->codalmacen, $after->codalmacen, 'defaults must not be persisted');
-        } finally {
-            Tools::settingsSet('default', 'idempresa', $originalId);
-            Tools::settingsSet('default', 'codalmacen', $originalWarehouse);
+        $this->useCompanyContext((int)$second->idempresa, 'tester', true);
+        $invoice = new FacturaCliente();
+        self::assertSame((int)$second->idempresa, (int)$invoice->idempresa);
+        self::assertNotNull($invoice->codalmacen);
+        self::assertNotNull($invoice->codpago);
+        $user = new \FacturaScripts\Dinamic\Model\User();
+        $user->nick = 'tester';
+        $user->idempresa = $first->idempresa;
+        $user->codalmacen = Almacen::allWhereEq('idempresa', $first->idempresa)[0]->codalmacen;
+        $warehouse = $invoice->codalmacen;
+        self::assertTrue($invoice->setAuthor($user));
+        self::assertSame($warehouse, $invoice->codalmacen);
+        self::assertSame((int)$second->idempresa, (int)$invoice->idempresa);
+        $customer = new \FacturaScripts\Dinamic\Model\Cliente();
+        $customer->codpago = 'foreign';
+        $payment = $invoice->codpago;
+        $invoice->setSubject($customer);
+        self::assertSame($payment, $invoice->codpago);
+        Tools::settingsSet('MultiCompany', 'demo_enabled', Tools::settings('MultiCompany', 'demo_enabled', false));
+        self::assertTrue(Tools::settingsSave());
+        $after = new Settings();
+        $after->load('default');
+        foreach (['idempresa', 'codalmacen', 'codpago'] as $key) {
+            self::assertSame($before->{$key}, $after->{$key});
         }
+        $this->useCompanyContext((int)$first->idempresa, 'tester', true);
+        self::assertNotSame($invoice->codalmacen, (new FacturaCliente())->codalmacen);
     }
 
     public function testScopeIsDisabledWithoutContext(): void

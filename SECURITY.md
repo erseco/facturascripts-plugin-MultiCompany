@@ -34,16 +34,22 @@ MultiCompany añade una capa de autorización por empresa sobre FacturaScripts:
 
 ## Secretos
 
-El token de selección se firma con `MyFiles/multicompany.secret`:
+En producción, configura `FS_MULTICOMPANY_SECRET` con 64 caracteres hexadecimales
+en minúsculas generados con `bin2hex(random_bytes(32))`. Guarda el valor fuera del
+directorio web e inyéctalo desde la configuración privada del servidor. Usa la
+misma clave en todas las réplicas. Al rotarla, reinicia los procesos PHP y pide
+a los usuarios que vuelvan a seleccionar empresa.
 
-- Se genera con `random_bytes(32)` la primera vez que se necesita.
-- Se guarda con permisos `0600` y extensión no servible por el controlador
-  `Myfiles`.
-- La creación está serializada con un bloqueo exclusivo para evitar secretos
-  distintos en peticiones concurrentes.
-- No se incluye en el ZIP del plugin ni en el repositorio.
-- Si se elimina, las selecciones activas dejan de validar y se pide de nuevo la
-  empresa (comportamiento seguro).
+Sin configuración, el plugin genera una clave en una carpeta privada del
+directorio temporal del sistema, fuera de la raíz web. Si el sistema limpia
+ese directorio, las selecciones caducan. La clave dañada provoca un error.
+Sustitúyela por una nueva sin copiar la clave antigua de MyFiles.
+
+En Nginx, Apache y otros servidores, comprueba que ningún alias, volumen o
+ruta de descarga publica el directorio temporal, la configuración privada o
+las copias de seguridad. La actualización retira `MyFiles/multicompany.secret`
+y deja de utilizarlo. Si existía, considera expuesta esa clave, purga la caché
+del proxy y verifica que la URL antigua ya no devuelve el archivo.
 
 ## Limitaciones
 

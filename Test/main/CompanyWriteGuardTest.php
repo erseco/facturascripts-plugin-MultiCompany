@@ -29,6 +29,16 @@ final class CompanyWriteGuardTest extends TestCase
         $this->tearDownFixtures();
     }
 
+    public function testPartialUpdateCannotReassignWarehouse(): void
+    {
+        $first = $this->createCompany('MPA');
+        $second = $this->createCompany('MPB');
+        $warehouse = $this->createWarehouse($first);
+        $this->useCompanyContext((int)$first->idempresa, 'tester', true);
+        self::assertFalse($warehouse->update(['idempresa' => $second->idempresa]));
+        self::assertSame($first->idempresa, Almacen::find($warehouse->codalmacen)->idempresa);
+    }
+
     public function testUpdatingAnotherCompanyRecordIsRejected(): void
     {
         $first = $this->createCompany('MGA');
@@ -79,7 +89,7 @@ final class CompanyWriteGuardTest extends TestCase
         $_COOKIE['fsNick'] = 'tester';
         $_COOKIE['fsLogkey'] = 'test-logkey';
         $_SERVER['REQUEST_METHOD'] = 'POST';
-        $_POST['multireqtoken'] = 'test-token';
+        unset($_POST['multireqtoken']);
         $_POST['multicompany_context'] = (string)((int)$company->idempresa + 100);
         $warehouse->nombre = 'Stale form';
 

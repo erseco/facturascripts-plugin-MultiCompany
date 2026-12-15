@@ -26,8 +26,7 @@
 
 ## Secretos y criptografía
 
-- Secreto de selección: `MyFiles/multicompany.secret`, 32 bytes aleatorios,
-  `0600`, extensión no servible, creación con `flock`.
+- [Clave de selección y rotación](../SECURITY.md#secretos).
 - Firma: `hash_hmac('sha256', propósito . '|' . payload, secreto)`.
 - Comparación: `hash_equals`.
 - La `logkey` solo se usa como hash dentro del payload, no como clave.
@@ -68,5 +67,5 @@
 - HTTPS obligatorio.
 - Mantener el plugin activo si se usan sus restricciones.
 - Revisar periódicamente las asignaciones usuario-empresa.
-- Copias de seguridad de la base de datos y de `MyFiles` (incluido el secreto).
+- Copias de seguridad de la base de datos y de `MyFiles` y copia separada de la configuración privada.
 - Para inquilinos no confiables, una instalación por inquilino.

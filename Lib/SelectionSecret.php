@@ -10,23 +10,10 @@ namespace FacturaScripts\Plugins\MultiCompany\Lib;
 
 use FacturaScripts\Core\Tools;
 
-/**
- * Server-only installation secret used to sign company selection tokens.
- *
- * It is generated with random_bytes() the first time it is needed and stored
- * in MyFiles with a non-servable extension and 0600 permissions. The file is
- * never part of the plugin package and never leaves the server. Access is
- * serialized with an exclusive lock so concurrent requests cannot generate
- * different secrets.
- */
+/** A configured key takes precedence over the private per-installation key. */
 final class SelectionSecret
 {
-    public const FILE_NAME = 'multicompany.secret';
-
-    private const MIN_LENGTH = 64;
-
-    /** @var string|null */
-    private static $secret;
+    private static ?string $secret = null;
 
     public static function get(): string
     {
@@ -34,39 +21,62 @@ final class SelectionSecret
             return self::$secret;
         }
 
-        $path = Tools::folder('MyFiles', self::FILE_NAME);
-        Tools::folderCheckOrCreate(dirname($path));
+        $configured = Tools::config('multicompany_secret');
+        if (null !== $configured) {
+            return self::$secret = self::validate($configured);
+        }
 
-        $handle = @fopen($path, 'c+');
-        if (false === $handle) {
+        $base = realpath(sys_get_temp_dir());
+        $root = realpath(empty($_SERVER['DOCUMENT_ROOT']) ? FS_FOLDER : $_SERVER['DOCUMENT_ROOT']);
+        if (false === $base || false === $root || str_starts_with($base . '/', rtrim($root, '/') . '/')) {
             throw new \RuntimeException('multicompany-secret-unavailable');
         }
 
-        try {
-            if (false === flock($handle, LOCK_EX)) {
-                throw new \RuntimeException('multicompany-secret-lock-failed');
-            }
-
-            $content = trim((string)stream_get_contents($handle));
-            if (strlen($content) < self::MIN_LENGTH) {
-                $content = bin2hex(random_bytes(32));
-                ftruncate($handle, 0);
-                rewind($handle);
-                if (false === fwrite($handle, $content)) {
-                    throw new \RuntimeException('multicompany-secret-write-failed');
-                }
-                fflush($handle);
-            }
-
-            @chmod($path, 0600);
-        } finally {
-            flock($handle, LOCK_UN);
-            fclose($handle);
+        $directory = $base . '/fs-multicompany-' . hash('sha256', realpath(FS_FOLDER));
+        if (!@mkdir($directory, 0700) && (!is_dir($directory) || is_link($directory))) {
+            throw new \RuntimeException('multicompany-secret-unavailable');
+        }
+        if (
+            (fileperms($directory) & 0777) !== 0700
+            || (function_exists('posix_geteuid') && fileowner($directory) !== posix_geteuid())
+        ) {
+            throw new \RuntimeException('multicompany-secret-permissions');
         }
 
-        self::$secret = $content;
+        return self::$secret = self::loadPrivateKey($directory);
+    }
 
-        return self::$secret;
+    public static function loadPrivateKey(string $directory): string
+    {
+        $path = $directory . '/selection.key';
+        $lock = @fopen($directory . '/selection.lock', 'c');
+        if (!$lock || !flock($lock, LOCK_EX)) {
+            throw new \RuntimeException('multicompany-secret-lock-failed');
+        }
+        try {
+            clearstatcache(true, $path);
+            if (!file_exists($path)) {
+                $tmp = $path . '.new';
+                $key = bin2hex(random_bytes(32));
+                if (64 !== @file_put_contents($tmp, $key) || !chmod($tmp, 0600) || !rename($tmp, $path)) {
+                    @unlink($tmp);
+                    throw new \RuntimeException('multicompany-secret-write-failed');
+                }
+            }
+
+            return self::validate(@file_get_contents($path));
+        } finally {
+            fclose($lock);
+        }
+    }
+
+    private static function validate($key): string
+    {
+        if (!is_string($key) || !preg_match('/^[0-9a-f]{64}$/D', $key)) {
+            throw new \RuntimeException('multicompany-secret-invalid');
+        }
+
+        return $key;
     }
 
     public static function reset(): void

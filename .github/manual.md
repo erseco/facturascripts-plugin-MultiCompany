@@ -1,0 +1,101 @@
+# Manual de MultiCompany
+
+## Antes de activar el plugin
+
+Necesitas FacturaScripts 2026.65 o superior y PHP 8.1 o superior. Revisa las integraciones que usan la API. Mientras MultiCompany esté activo, FacturaScripts rechazará las claves de usuarios sin permisos de administrador.
+
+## Instalación y permisos
+
+1. En **Administración → Plugins**, sube el ZIP de MultiCompany y activa el plugin.
+2. Entra como administrador y revisa **Administración → Empresas**. Puedes acceder a Empresas y Usuarios antes de elegir una empresa.
+3. En **Administración → Usuarios**, abre la ficha de cada usuario y asigna las empresas permitidas en la pestaña **Empresas**. Los administradores tienen acceso a todas. Un usuario sin permisos de administrador ni empresas asignadas no podrá trabajar.
+4. Abre la ficha de cada empresa y configura un color, un logotipo y un nombre de aplicación que te ayuden a distinguirla.
+
+## Trabajar con varias empresas
+
+Al iniciar sesión, elige una empresa. Este paso se pide también a los administradores y a quienes solo tienen una empresa disponible. Para cambiar de empresa, usa el selector de la barra de navegación. Al cerrar sesión se borra la selección.
+
+Para comprobar la configuración, entra con un usuario que tenga acceso a dos empresas. Abre el listado de facturas, cambia de empresa y comprueba que ves las facturas correspondientes. Verifica también que las empresas sin asignar no aparecen en el selector.
+
+## Qué datos se comparten
+
+Las facturas, los asientos y los almacenes se filtran por empresa. Los clientes, proveedores, productos, impuestos y series se comparten. Un cambio en un dato maestro afecta a todas las empresas.
+
+La biblioteca de adjuntos es global. El acceso está restringido para usuarios sin permisos de administrador, pero una URL conocida de un archivo puede seguir funcionando. Las tareas programadas y los procesos de consola operan sobre toda la instalación.
+
+Al desactivar MultiCompany dejan de aplicarse sus filtros y permisos. Revisa los permisos de FacturaScripts antes de desactivarlo.
+
+## Compatibilidad y privacidad
+
+Se prueba con MariaDB y MySQL. SQLite requiere un núcleo compatible como el del
+Playground. El logotipo de aplicación se convierte a PNG y se publica en la web.
+Usa un archivo de hasta 2 MiB y 2048 píxeles por lado que puedas compartir.
+El logotipo legal de las facturas se mantiene por separado.
+
+## Facturación y contabilidad
+
+El rol de contabilidad necesita permisos nativos para listar y editar facturas,
+recibos y asientos, además de consultar cuentas y exportar el mayor desde la
+subcuenta. Las asignaciones de empresa limitan esos permisos.
+
+1. Comprueba el ejercicio abierto, el plan contable, el almacén activo y la forma de pago.
+2. En **Ventas → Facturas**, elige el cliente, añade una línea y guarda el borrador.
+   El núcleo puede generar el asiento y el recibo al guardar. Cambia el estado a
+   **Emitida** y registra el cobro desde el botón de pago.
+3. En **Compras → Facturas**, registra la factura del proveedor y su pago.
+4. Consulta **Contabilidad → Asientos**. Para revisar el mayor, abre una subcuenta
+   con movimientos, pulsa **Imprimir** y selecciona **Archivo CSV**.
+
+Al crear documentos, el plugin usa los valores configurados para la empresa.
+Acepta la preferencia global solo si pertenece a esa empresa. Si solo existe
+una opción válida, la selecciona. Cuando haya varias, configura los códigos en
+`config.php`. Por ejemplo, para la empresa con identificador 2, sustituye los
+códigos de ejemplo por los reales y conserva las comillas.
+
+```php
+define('FS_MULTICOMPANY_CODALMACEN_2', 'AL2');
+define('FS_MULTICOMPANY_CODPAGO_2', 'TR2');
+```
+
+El almacén del usuario y la forma de pago del cliente o proveedor solo se
+aplican si son compatibles. El agente es un dato compartido. Si falta una
+opción válida o la selección resulta ambigua, el alta se detiene antes de
+guardar. Los cambios de empresa no escriben en los ajustes globales.
+
+### Límites de esta versión
+
+El diario y el mayor de una subcuenta se han probado con facturas y cobros.
+El balance de comprobación, el balance de situación, pérdidas y ganancias,
+los informes de IVA, la conciliación y las operaciones de cierre y apertura
+quedan fuera del flujo validado. Los núcleos probados no proporcionan todos
+estos informes como controladores independientes. Las acciones globales de
+cierre, renumeración y exportación contable masiva no se habilitan para el
+perfil contable. Los informes añadidos por otros plugins requieren una
+revisión de sus consultas.
+
+Las fichas de cliente y producto y el listado de productos quedan bloqueados
+por los totales globales de riesgo y existencias. Los datos maestros siguen
+compartidos. El selector nativo de almacén puede mostrar otras empresas en un
+documento nuevo, pero el servidor rechaza guardar un almacén ajeno. Para
+trabajar en otra empresa, cambia primero desde la barra y abre un documento
+nuevo. Las pestañas comparten la selección. Recarga los formularios anteriores
+aunque hayas vuelto a la empresa inicial.
+
+## Clave del servidor
+
+En producción, configura `FS_MULTICOMPANY_SECRET` con 64 caracteres hexadecimales
+en minúsculas generados con `bin2hex(random_bytes(32))`. Guarda el valor fuera del
+directorio web e inyéctalo desde la configuración privada del servidor. Usa la
+misma clave en todas las réplicas. Al rotarla, reinicia los procesos PHP y pide
+a los usuarios que vuelvan a seleccionar empresa.
+
+Sin configuración, el plugin genera una clave en una carpeta privada del
+directorio temporal del sistema, fuera de la raíz web. Si el sistema limpia
+ese directorio, las selecciones caducan. La clave dañada provoca un error.
+Sustitúyela por una nueva sin copiar la clave antigua de MyFiles.
+
+En Nginx, Apache y otros servidores, comprueba que ningún alias, volumen o
+ruta de descarga publica el directorio temporal, la configuración privada o
+las copias de seguridad. La actualización retira `MyFiles/multicompany.secret`
+y deja de utilizarlo. Si existía, considera expuesta esa clave, purga la caché
+del proxy y verifica que la URL antigua ya no devuelve el archivo.

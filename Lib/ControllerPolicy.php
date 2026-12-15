@@ -99,7 +99,10 @@ final class ControllerPolicy
             return $declared[$controller];
         }
 
-        if (1 === preg_match('/^(Edit|List)(.+)$/', $controller, $matches)) {
+        if (
+            preg_match('/^(Edit|List)([A-Za-z0-9_]+)$/D', $controller, $matches)
+            && is_file(FS_FOLDER . '/Core/Controller/' . $controller . '.php')
+        ) {
             switch (OwnershipRegistry::forModel($matches[2])) {
                 case OwnershipRegistry::DIRECT:
                 case OwnershipRegistry::INDIRECT:

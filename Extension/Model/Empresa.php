@@ -12,12 +12,26 @@ use Closure;
 use FacturaScripts\Core\Tools;
 use FacturaScripts\Dinamic\Model\AttachedFile;
 use FacturaScripts\Plugins\MultiCompany\Lib\ColorHelper;
+use FacturaScripts\Plugins\MultiCompany\Lib\CompanyLogoStorage;
 
 /**
  * Validation of the branding fields stored on Empresa.
  */
 class Empresa
 {
+    public function delete(): Closure
+    {
+        return $this->save();
+    }
+
+    public function save(): Closure
+    {
+        return function () {
+            CompanyLogoStorage::prune();
+            return true;
+        };
+    }
+
     public function test(): Closure
     {
         return function () {
@@ -40,8 +54,7 @@ class Empresa
                 return false;
             }
 
-            $extension = strtolower($file->getExtension());
-            if (false === $file->isImage() || in_array($extension, ['svg', 'svgz'], true)) {
+            if (null === CompanyLogoStorage::decode($file)) {
                 Tools::log()->warning('multicompany-invalid-logo');
                 return false;
             }

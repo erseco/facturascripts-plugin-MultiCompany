@@ -25,6 +25,7 @@ use FacturaScripts\Plugins\MultiCompany\Extension\Controller\ListController as L
 use FacturaScripts\Plugins\MultiCompany\Extension\Model\Empresa as EmpresaExtension;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyBranding;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyCatalog;
+use FacturaScripts\Plugins\MultiCompany\Lib\CompanyContext;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyGate;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyWriteGuard;
 use FacturaScripts\Plugins\MultiCompany\Lib\DocumentConversionGuard;
@@ -46,6 +47,11 @@ class Init extends InitClass
     public function init(): void
     {
         if (false === self::$initialized) {
+            // Old installations stored the signing key under the document root.
+            $legacy = Tools::folder('MyFiles', 'multicompany.secret');
+            if (is_file($legacy) && !@unlink($legacy) && is_file($legacy)) {
+                throw new \RuntimeException('multicompany-remove-legacy-secret');
+            }
             self::$initialized = true;
             $this->loadExtensions();
             $this->loadModelGuards();
@@ -142,6 +148,7 @@ class Init extends InitClass
 
     private function registerTwigFunctions(): void
     {
+        Html::addFunction(new TwigFunction('multicompany_context', [CompanyContext::class, 'formContext']));
         Html::addFunction(new TwigFunction('multicompany_branding', static function () {
             return CompanyBranding::current()->toArray();
         }));

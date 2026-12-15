@@ -20,14 +20,16 @@ use FacturaScripts\Core\Tools;
  */
 final class CompanyWritePolicy
 {
-    /** Referenced model candidates for a foreign key column. */
     private const REFERENCES = [
-        'idalbaran' => ['AlbaranCliente', 'AlbaranProveedor'],
-        'idasiento' => ['Asiento'],
-        'idfactura' => ['FacturaCliente', 'FacturaProveedor'],
-        'idpedido' => ['PedidoCliente', 'PedidoProveedor'],
-        'idpresupuesto' => ['PresupuestoCliente', 'PresupuestoProveedor'],
-        'idrecibo' => ['ReciboCliente', 'ReciboProveedor'],
+        'Cuenta' => ['parent_idcuenta' => 'Cuenta'],
+        'Subcuenta' => ['idcuenta' => 'Cuenta'],
+        'FormaPago' => ['codcuentabanco' => 'CuentaBanco'],
+        'FacturaCliente' => ['idfacturarect' => 'FacturaCliente'],
+        'FacturaProveedor' => ['idfacturarect' => 'FacturaProveedor'],
+        'ReciboCliente' => ['idfactura' => 'FacturaCliente', 'codpago' => 'FormaPago'],
+        'ReciboProveedor' => ['idfactura' => 'FacturaProveedor', 'codpago' => 'FormaPago'],
+        'PagoCliente' => ['codpago' => 'FormaPago'],
+        'PagoProveedor' => ['codpago' => 'FormaPago'],
     ];
 
     /** @param mixed $model */
@@ -54,7 +56,9 @@ final class CompanyWritePolicy
             self::deny();
         }
 
-        self::checkFormContext($companyId);
+        if (self::requiresFormContext() && !self::hasValidFormContext()) {
+            throw new KernelException('AccessDenied', Tools::trans('multicompany-stale-form'));
+        }
 
         if ($ownership === OwnershipRegistry::SHARED) {
             return true;
@@ -132,10 +136,9 @@ final class CompanyWritePolicy
             }
         }
 
-        foreach (['codejercicio', 'idasiento'] as $field) {
-            if ($model->hasColumn($field) && (string)$model->getOriginal($field) !== (string)$model->{$field}) {
-                self::deny();
-            }
+        // A fiscal year can itself be the only ownership link.
+        if ($model->hasColumn('codejercicio') && $model->getOriginal('codejercicio')) {
+            CompanyScope::assertExercise((string)$model->getOriginal('codejercicio'), $companyId);
         }
     }
 
@@ -183,16 +186,22 @@ final class CompanyWritePolicy
             self::assertRecordCompany($record, $companyId, $depth + 1);
         }
 
-        if ($model->hasColumn('idasiento') && !empty($model->idasiento)) {
+        if (
+            in_array($modelName, ['FacturaCliente', 'FacturaProveedor', 'PagoCliente', 'PagoProveedor',
+            'RegularizacionImpuesto'], true) && !empty($model->idasiento)
+        ) {
             $checked = true;
             $entry = new \FacturaScripts\Dinamic\Model\Asiento();
             if (false === $entry->load((string)$model->idasiento)) {
                 self::deny();
             }
             self::assertRecordCompany($entry, $companyId, $depth + 1);
+            if (!empty($model->codejercicio) && $model->codejercicio !== $entry->codejercicio) {
+                self::deny();
+            }
         }
 
-        if (false === $checked && false === CompanyContext::isAdmin()) {
+        if (false === $checked) {
             self::deny();
         }
     }
@@ -200,44 +209,74 @@ final class CompanyWritePolicy
     /** @param mixed $model */
     private static function assertReferences($model, int $companyId): void
     {
-        foreach (self::REFERENCES as $field => $candidates) {
-            if (false === $model->hasColumn($field) || empty($model->{$field})) {
+        $name = CompanyScope::modelName($model);
+        $references = self::REFERENCES[$name] ?? [];
+        if ($model instanceof \FacturaScripts\Core\Model\Base\BusinessDocument) {
+            $references += ['codalmacen' => 'Almacen', 'codpago' => 'FormaPago'];
+        }
+
+        foreach ($references as $field => $target) {
+            $key = $model->{$field} ?? null;
+            if (null === $key || '' === $key) {
+                if (in_array($field, ['codalmacen', 'codpago', 'idfactura', 'idcuenta'], true)) {
+                    self::deny();
+                }
                 continue;
             }
 
-            $ordered = str_contains(CompanyScope::modelName($model), 'Proveedor')
-                ? array_reverse($candidates) : $candidates;
-            $found = false;
-            foreach ($ordered as $candidate) {
-                $class = '\\FacturaScripts\\Dinamic\\Model\\' . $candidate;
-                if (false === class_exists($class)) {
-                    continue;
-                }
-
-                $record = new $class();
-                if ($record->load((string)$model->{$field})) {
-                    $found = true;
-                    self::assertRecordCompany($record, $companyId, 1);
-                    break;
-                }
-            }
-
-            if (false === $found) {
+            $class = '\\FacturaScripts\\Dinamic\\Model\\' . $target;
+            $record = new $class();
+            if (false === $record->load($key)) {
                 self::deny();
+            }
+            self::assertRecordCompany($record, $companyId, 1);
+            if ('Almacen' === $target && !$record->activo && !$model->exists()) {
+                self::deny();
+            }
+            if ('Cuenta' === $target && $record->codejercicio !== $model->codejercicio) {
+                self::deny();
+            }
+        }
+
+        if ('Partida' === $name) {
+            $entry = new \FacturaScripts\Dinamic\Model\Asiento();
+            if (!$entry->load($model->idasiento)) {
+                self::deny();
+            }
+            self::assertAccount($entry->codejercicio, $model->idsubcuenta, $model->codsubcuenta);
+            if ($model->idcontrapartida || $model->codcontrapartida) {
+                self::assertAccount($entry->codejercicio, $model->idcontrapartida, $model->codcontrapartida);
+            }
+        } elseif ('RegularizacionImpuesto' === $name) {
+            foreach (['acr', 'deu'] as $suffix) {
+                $id = $model->{'idsubcuenta' . $suffix};
+                $code = $model->{'codsubcuenta' . $suffix};
+                if ($id || $code) {
+                    self::assertAccount($model->codejercicio, $id, $code);
+                }
             }
         }
     }
 
-    private static function checkFormContext(int $companyId): void
+    private static function assertAccount(string $year, ?int $id, ?string $code): void
     {
-        if (false === self::requiresFormContext()) {
-            return;
+        if (null === $code || '' === $code) {
+            self::deny();
         }
+        $account = \FacturaScripts\Dinamic\Model\Subcuenta::findWhere([
+            \FacturaScripts\Core\Where::eq('codejercicio', $year),
+            \FacturaScripts\Core\Where::eq('codsubcuenta', $code),
+        ]);
+        if (null === $account || ($id && (int)$account->idsubcuenta !== $id)) {
+            self::deny();
+        }
+    }
 
-        $value = (string)($_POST['multicompany_context'] ?? '');
-        if ('' === $value || false === CompanyContext::validateFormContext($value)) {
-            throw new KernelException('AccessDenied', Tools::trans('multicompany-stale-form'));
-        }
+    public static function hasValidFormContext(): bool
+    {
+        $value = $_POST['multicompany_context'] ?? $_SERVER['HTTP_X_MULTICOMPANY_CONTEXT'] ?? '';
+
+        return is_string($value) && CompanyContext::validateFormContext($value);
     }
 
     private static function deny(): void
@@ -292,7 +331,7 @@ final class CompanyWritePolicy
             return false;
         }
 
-        return strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST'
-            && isset($_POST['multireqtoken']);
+        return !in_array(strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET'), ['GET', 'HEAD', 'OPTIONS'], true)
+            || isset($_GET['action']);
     }
 }

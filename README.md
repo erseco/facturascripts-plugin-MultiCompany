@@ -44,9 +44,8 @@ Login → Seleccionar empresa → Aplicación FacturaScripts
 - Al cerrar sesión (o al caducar la sesión) se pierde: el token de selección se
   firma con un secreto de instalación exclusivo del servidor y se vincula a la
   `logkey` del usuario, que FacturaScripts renueva en cada login y logout.
-- El secreto se genera aleatoriamente la primera vez y se guarda en
-  `MyFiles/multicompany.secret` (extensión no servible, permisos 0600). Nunca
-  se usa una credencial que el navegador también conozca.
+- La firma usa una clave privada fuera de la raíz web. Consulta la
+  [configuración y rotación de la clave](SECURITY.md#secretos).
 - La validez por defecto es de 30 días y se puede ajustar con
   `FS_MULTICOMPANY_SELECTION_TTL` en `config.php`.
 - Un acceso directo por URL antes de seleccionar se redirige a la pantalla de
@@ -125,6 +124,10 @@ en un archivo `multicompany.json` en la raíz de su plugin:
 }
 ```
 
+Una declaración de compatibilidad expresa lo que afirma el autor del plugin.
+Revisa sus consultas y permisos antes de confiar en ella. Las escrituras SQL
+directas y los procesos sin sesión no pasan por los controles de los formularios.
+
 ## Datos de demostración
 
 La demo (tres empresas ficticias, usuarios, ejercicios, almacenes, asientos y
@@ -150,7 +153,8 @@ En **Administración → Empresas → (empresa)** se añade la sección
 
 - Nombre de aplicación y etiqueta corta opcionales.
 - Color primario (selector de color nativo, validado en el servidor).
-- Logotipo de aplicación opcional, con vista previa en vivo.
+- Logotipo de aplicación público. Usa PNG, JPEG, GIF o WebP de hasta 2 MiB
+  y 2048 píxeles por lado. Se publica una copia PNG y se conserva el original.
 - Botón para restablecer la identidad.
 
 El color se aplica con variables CSS de Bootstrap (`--bs-primary`,
@@ -182,10 +186,58 @@ Cada empresa mantiene su propio contexto:
 - Almacenes, series documentales (globales en el esquema del núcleo) y
   numeración por ejercicio/empresa.
 
-El contexto activo de la empresa se aplica en memoria sobre el usuario
-autenticado; **nunca** se escribe en `User::idempresa` como prueba de la
-selección. Así dos pestañas o sesiones del mismo usuario no se pisan entre sí y
-una preferencia guardada no se confunde con una selección explícita.
+## Facturación y contabilidad
+
+El rol de contabilidad necesita permisos nativos para listar y editar facturas,
+recibos y asientos, además de consultar cuentas y exportar el mayor desde la
+subcuenta. Las asignaciones de empresa limitan esos permisos.
+
+1. Comprueba el ejercicio abierto, el plan contable, el almacén activo y la forma de pago.
+2. En **Ventas → Facturas**, elige el cliente, añade una línea y guarda el borrador.
+   El núcleo puede generar el asiento y el recibo al guardar. Cambia el estado a
+   **Emitida** y registra el cobro desde el botón de pago.
+3. En **Compras → Facturas**, registra la factura del proveedor y su pago.
+4. Consulta **Contabilidad → Asientos**. Para revisar el mayor, abre una subcuenta
+   con movimientos, pulsa **Imprimir** y selecciona **Archivo CSV**.
+
+Al crear documentos, el plugin usa los valores configurados para la empresa.
+Acepta la preferencia global solo si pertenece a esa empresa. Si solo existe
+una opción válida, la selecciona. Cuando haya varias, configura los códigos en
+`config.php`. Por ejemplo, para la empresa con identificador 2, sustituye los
+códigos de ejemplo por los reales y conserva las comillas.
+
+```php
+define('FS_MULTICOMPANY_CODALMACEN_2', 'AL2');
+define('FS_MULTICOMPANY_CODPAGO_2', 'TR2');
+```
+
+El almacén del usuario y la forma de pago del cliente o proveedor solo se
+aplican si son compatibles. El agente es un dato compartido. Si falta una
+opción válida o la selección resulta ambigua, el alta se detiene antes de
+guardar. Los cambios de empresa no escriben en los ajustes globales.
+
+### Límites de esta versión
+
+El diario y el mayor de una subcuenta se han probado con facturas y cobros.
+El balance de comprobación, el balance de situación, pérdidas y ganancias,
+los informes de IVA, la conciliación y las operaciones de cierre y apertura
+quedan fuera del flujo validado. Los núcleos probados no proporcionan todos
+estos informes como controladores independientes. Las acciones globales de
+cierre, renumeración y exportación contable masiva no se habilitan para el
+perfil contable. Los informes añadidos por otros plugins requieren una
+revisión de sus consultas.
+
+Las fichas de cliente y producto y el listado de productos quedan bloqueados
+por los totales globales de riesgo y existencias. Los datos maestros siguen
+compartidos. El selector nativo de almacén puede mostrar otras empresas en un
+documento nuevo, pero el servidor rechaza guardar un almacén ajeno. Para
+trabajar en otra empresa, cambia primero desde la barra y abre un documento
+nuevo. Las pestañas comparten la selección. Recarga los formularios anteriores
+aunque hayas vuelto a la empresa inicial.
+
+![Ventas de la empresa activa](.github/screenshot-sales.png)
+
+![Diario con facturas y cobros](.github/screenshot-journal.png)
 
 ## Datos compartidos y aislamiento
 
@@ -226,8 +278,7 @@ El detalle completo está en [`docs/data-isolation.md`](docs/data-isolation.md).
 
 ## Requisitos
 
-- FacturaScripts 2026 o superior (probado con la versión del entorno de
-  desarrollo, 2026.x).
+- FacturaScripts desde 2026.65. Se comprueban versiones concretas en Docker y CI.
 - PHP 8.1 o superior (matriz de CI: 8.1, 8.2, 8.3, 8.4 y 8.5).
 - MySQL o MariaDB (verificado) y SQLite (verificado en CI contra la rama de
   soporte SQLite del núcleo, que es la que usa el Playground).
@@ -267,12 +318,9 @@ El detalle completo está en [`docs/data-isolation.md`](docs/data-isolation.md).
   de seleccionar empresa. Si la tabla de autorización no se puede consultar, el
   plugin responde 503 en lugar de desactivar las restricciones; revisa el log,
   ejecuta `make deploy` (o el despliegue desde el panel) y vuelve a intentarlo.
-- **Secreto perdido**: si se borra `MyFiles/multicompany.secret`, las
-  selecciones activas dejan de validar y se pide de nuevo la empresa. No se
-  pierde ningún dato.
-- **Copias de seguridad**: copia la base de datos y todo `MyFiles` (incluye
-  adjuntos y el secreto de selección). Sin el secreto, las selecciones activas
-  caducan; los datos de negocio no se ven afectados.
+- **Copias de seguridad**. Guarda la base de datos, los adjuntos de `MyFiles`
+  y, por separado, la configuración privada. Si cambia la clave, los usuarios
+  tendrán que volver a seleccionar empresa.
 - **Desactivar el plugin**: deja de aplicar sus restricciones y vuelve el
   comportamiento nativo. No borres los datos si quieres recuperarlas al
   reactivarlo.
@@ -316,7 +364,8 @@ principal upstream.
   API, contexto de formulario).
 - Suite de navegador con Playwright (`make test-e2e`): autenticación, selección
   obligatoria, tarjetas, branding, selector global, configuraciones de
-  administrador, formularios obsoletos entre pestañas, logout y móvil.
+  administrador, formularios obsoletos entre pestañas, ventas, compras,
+  cobros, pagos, diario, mayor CSV, cierre de sesión y móvil.
 - Cobertura mínima aplicada en CI sobre la lógica de seguridad (`Lib`, `Model`
   e `Init`), con un umbral del 90 %.
 
@@ -328,9 +377,9 @@ para FacturaScripts son enteras o con un decimal (`1`, `1.2`): el workflow de
 release valida la etiqueta, actualiza `facturascripts.ini` dentro del artefacto,
 crea la release de GitHub y adjunta `MultiCompany-VERSION.zip`.
 
-La publicación en la forja de FacturaScripts es opcional: solo se ejecuta si
-existen los secretos `FS_FORJA_USER`/`FS_FORJA_PASSWORD` y la variable
-`FS_FORJA_PUBLISH=true`. Si faltan, la release de GitHub se crea igualmente.
+Al subir una etiqueta válida, el workflow publica el ZIP de producción en la
+forja si existen `FS_FORJA_USER` y `FS_FORJA_PASSWORD`. Los fallos de subida
+hacen fallar el workflow. Un push a `main` solo ejecuta las comprobaciones.
 
 ## Playground
 

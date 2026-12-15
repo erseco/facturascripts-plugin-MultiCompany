@@ -20,42 +20,56 @@ use FacturaScripts\Core\Plugins;
  */
 final class ActionPolicy
 {
-    private const NATIVE_ACTIONS = [
-        'add-customer', 'add-file', 'add-image', 'add-product', 'approve-document',
-        'approve-document-same-date', 'autocomplete', 'bottom', 'cancel',
-        'change-password', 'check-cifnif', 'check-vies', 'ciudades', 'claim-install', 'clear-filters',
-        'close-exercise', 'convert-into-customer', 'convert-into-supplier', 'crearAlbaranCliente',
-        'crearAlbaranProveedor', 'crearFacturaCliente', 'crearFacturaProveedor', 'crearPedidoCliente',
-        'crearPedidoProveedor', 'crearPresupuestoCliente', 'crearPresupuestoProveedor', 'datalist',
-        'delete', 'delete-crash-files', 'delete-doc', 'delete-document', 'delete-file', 'delete-filter',
-        'delete-image', 'delete-logs', 'delete-multi', 'delete-ok', 'disable', 'disable-beta',
-        'disable-cronjob', 'disable-notification', 'disable-obsolete', 'disable-plugins', 'docfiles',
-        'dot-accounting-off', 'dot-accounting-on', 'download', 'edit', 'edit-file', 'editarAlbaranCliente',
-        'editarAlbaranProveedor', 'editarFacturaCliente', 'editarFacturaProveedor', 'editarPedidoCliente',
-        'editarPedidoProveedor', 'editarPresupuestoCliente', 'editarPresupuestoProveedor', 'enable',
-        'enable-cronjob', 'enable-notification', 'export', 'export-accounting', 'exportarAlbaranCliente',
-        'exportarAlbaranProveedor', 'exportarFacturaCliente', 'exportarFacturaProveedor',
-        'exportarPedidoCliente', 'exportarPedidoProveedor', 'exportarPresupuestoCliente',
-        'exportarPresupuestoProveedor', 'find-subaccount', 'find-zip-code', 'generate-accounting',
-        'generate-accounting-entries', 'generate-receipts', 'generate-subaccount', 'getHtml', 'group-document',
-        'import', 'import-accounting', 'insert', 'js', 'ledger', 'left-bottom', 'load', 'lock-doc',
-        'lock-entries', 'lock-invoice', 'look-for-gaps', 'login', 'logout', 'megasearch', 'new-line',
-        'new-refund', 'open-exercise', 'paid', 'pay-invoice', 'pay-receipt', 'post-update', 'preload',
-        'recalculate', 'refunds', 'register', 'remove', 'remove-customer', 'remove-product', 'renumber',
-        'restore-special', 'restore-zip-codes', 'rm-line', 'save',
-        'save-doc', 'save-filter', 'save-ok', 'select', 'send', 'send-crash-files', 'setcustomerrate',
-        'setgrouprate', 'sort-files', 'sort-images', 'step1', 'step2', 'step3', 'testmail', 'top',
-        'two-factor-disable', 'two-factor-enable', 'two-factor-validation', 'two-factor-verify', 'unlink',
-        'unlink-file', 'unlock-doc', 'unsetcustomerrate', 'unsetgrouprate', 'update', 'upload',
-        'widget-library-search', 'widget-library-upload', 'widget-subcuenta-search', 'widget-variante-search',
+    private const DOCUMENT_ACTIONS = [
+        'autocomplete-product', 'add-product', 'fast-line', 'fast-product', 'new-line', 'recalculate',
+        'rm-line', 'find-product', 'find-city', 'find-zip-code', 'recalculate-line', 'save-doc', 'save-status',
+    ];
+
+    private const OPERATIONS = [
+        'EditAsiento' => ['find-subaccount', 'new-line', 'recalculate', 'rm-line', 'save-doc'],
+        'EditSubcuenta' => ['ledger'],
+        'EditFacturaCliente' => ['generate-accounting', 'generate-receipts', 'save-paid'],
+        'EditFacturaProveedor' => ['generate-accounting', 'generate-receipts', 'save-paid'],
     ];
 
     /** @var array<string, string[]> */
     private static $declared;
 
-    public static function isAllowed(string $controller, string $action): bool
+    public static function isAllowed(string $controller, string $action, string $method = 'POST'): bool
     {
-        if ('' === $action || in_array($action, self::NATIVE_ACTIONS, true)) {
+        if (!in_array($method, ['GET', 'POST'], true)) {
+            return false;
+        }
+        if ('' === $action) {
+            return true;
+        }
+        if ('GET' === $method) {
+            return in_array($action, ['save-ok', 'delete-ok'], true);
+        }
+        if (in_array($action, self::OPERATIONS[$controller] ?? [], true)) {
+            return true;
+        }
+        if (preg_match('/^Edit(Factura|Albaran|Pedido|Presupuesto)(Cliente|Proveedor)$/D', $controller, $match)) {
+            $party = 'Cliente' === $match[2] ? 'customer' : 'supplier';
+            if (
+                in_array($action, self::DOCUMENT_ACTIONS, true)
+                || in_array($action, ['find-' . $party, 'find-' . $party . '-list', 'set-' . $party], true)
+            ) {
+                return true;
+            }
+        }
+        if (
+            in_array($controller, ['ListFacturaCliente', 'ListFacturaProveedor', 'ListAsiento'], true)
+            && in_array($action, ['export', 'clear-filters'], true)
+        ) {
+            return true;
+        }
+        if (
+            in_array($action, ['edit', 'insert', 'save'], true)
+            && in_array($controller, ['EditUser', 'EditAlmacen', 'EditAsiento', 'EditCuenta', 'EditSubcuenta',
+                'EditEjercicio', 'EditFormaPago', 'EditCuentaBanco', 'EditFacturaCliente', 'EditFacturaProveedor',
+                'EditReciboCliente', 'EditReciboProveedor', 'EditProveedor'], true)
+        ) {
             return true;
         }
 

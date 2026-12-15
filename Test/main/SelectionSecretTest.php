@@ -25,24 +25,19 @@ final class SelectionSecretTest extends TestCase
 
     public function testSecretFileIsCreatedAtomically(): void
     {
-        $path = FS_FOLDER . '/MyFiles/' . SelectionSecret::FILE_NAME;
-        $backup = $path . '.test-backup';
-        $hadSecret = is_file($path);
-        if ($hadSecret) {
-            rename($path, $backup);
-        }
-
+        $dir = sys_get_temp_dir() . '/mc-test-' . bin2hex(random_bytes(8));
+        mkdir($dir, 0700);
         try {
-            SelectionSecret::reset();
-            $secret = SelectionSecret::get();
-            self::assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $secret);
-            self::assertFileExists($path);
+            $secret = SelectionSecret::loadPrivateKey($dir);
+            self::assertSame($secret, SelectionSecret::loadPrivateKey($dir));
+            self::assertSame(0600, fileperms($dir . '/selection.key') & 0777);
+            file_put_contents($dir . '/selection.key', 'partial');
+            $this->expectException(\RuntimeException::class);
+            SelectionSecret::loadPrivateKey($dir);
         } finally {
-            @unlink($path);
-            if ($hadSecret) {
-                rename($backup, $path);
-            }
-            SelectionSecret::reset();
+            unlink($dir . '/selection.key');
+            unlink($dir . '/selection.lock');
+            rmdir($dir);
         }
     }
 

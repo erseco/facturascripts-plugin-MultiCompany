@@ -27,7 +27,7 @@ jobs:
         id: version
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          if ! echo "$VERSION" | grep -Eq '^[0-9]+(\.[0-9])?$'; then
+          if ! echo "$VERSION" | grep -E '^[0-9]+(\.[0-9])?$'; then
             echo "Invalid version: $VERSION. FacturaScripts accepts 1 or 1.2"
             exit 1
           fi
@@ -36,27 +36,21 @@ jobs:
       - name: Update version in facturascripts.ini
         run: sed -i "s/^version.*/version = ${{ steps.version.outputs.VERSION }}/" facturascripts.ini
 
-      - name: Create ZIP using git archive
-        run: |
-          git config user.name "GitHub Actions"
-          git config user.email "actions@github.com"
-          git add facturascripts.ini
-          git commit -m "Update version to ${{ steps.version.outputs.VERSION }}" || true
-          git archive --format=zip --prefix=MultiCompany/ HEAD -o MultiCompany-${{ steps.version.outputs.VERSION }}.zip
+      - name: Build production ZIP
+        run: make package VERSION="${{ steps.version.outputs.VERSION }}"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
-          files: MultiCompany-${{ steps.version.outputs.VERSION }}.zip
+          files: dist/MultiCompany-${{ steps.version.outputs.VERSION }}.zip
           generate_release_notes: true
 
       - name: Publish to FacturaScripts forja
-        if: ${{ vars.FS_FORJA_PUBLISH == 'true' && env.FS_FORJA_USER != '' && env.FS_FORJA_PASSWORD != '' }}
-        continue-on-error: true
+        if: ${{ env.FS_FORJA_USER != '' && env.FS_FORJA_PASSWORD != '' }}
         uses: erseco/action-facturascripts-publicar-forja@v1
         with:
           plugin-slug: multicompany
-          zip-path: MultiCompany-${{ steps.version.outputs.VERSION }}.zip
+          zip-path: dist/MultiCompany-${{ steps.version.outputs.VERSION }}.zip
           version: ${{ steps.version.outputs.VERSION }}
           status: stable
           forja-user: ${{ env.FS_FORJA_USER }}
