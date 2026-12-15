@@ -17,6 +17,7 @@ use FacturaScripts\Dinamic\Model\Empresa;
 use FacturaScripts\Dinamic\Model\FacturaCliente;
 use FacturaScripts\Dinamic\Model\Settings;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyScope;
+use FacturaScripts\Plugins\MultiCompany\Lib\OwnershipRegistry;
 use PHPUnit\Framework\TestCase;
 
 final class CompanyScopeTest extends TestCase
@@ -85,11 +86,8 @@ final class CompanyScopeTest extends TestCase
         $company = $this->createCompany('MIF');
         $this->useCompanyContext((int)$company->idempresa, 'tester', true);
 
-        $warehouse = new Almacen();
-        self::assertNotEmpty(CompanyScope::whereFor($warehouse));
-
-        $user = new \FacturaScripts\Dinamic\Model\User();
-        self::assertSame([], CompanyScope::whereFor($user));
+        self::assertNotEmpty(OwnershipRegistry::companyWhere('Almacen', (int)$company->idempresa));
+        self::assertSame([], OwnershipRegistry::companyWhere('User', (int)$company->idempresa));
     }
 
     public function testEditListViewKeepsParentFilterAndAddsCompany(): void
@@ -175,7 +173,6 @@ final class CompanyScopeTest extends TestCase
     public function testScopeIsDisabledWithoutContext(): void
     {
         self::assertFalse(CompanyScope::isEnabled());
-        self::assertSame([], CompanyScope::whereFor(new Almacen()));
     }
 
     public function testApplyToViewWithoutContextDoesNothing(): void
@@ -227,7 +224,7 @@ final class CompanyScopeTest extends TestCase
         self::assertTrue(true);
     }
 
-    public function testUnsupportedModelIsDeniedToRestrictedUser(): void
+    public function testUnsupportedModelIsHiddenFromRestrictedUser(): void
     {
         $company = $this->createCompany('MJB');
         $this->useCompanyContext((int)$company->idempresa, 'tester', false);
@@ -240,16 +237,16 @@ final class CompanyScopeTest extends TestCase
             }
         };
 
+        self::assertFalse(CompanyScope::prepareView($stub));
+
+        // a request for the hidden tab is rejected before any query
+        $stub->settings = ['active' => true];
         $this->expectException(KernelException::class);
-        CompanyScope::prepareView($stub);
+        CompanyScope::prepareViews(['MadeUpTab' => $stub], 'MadeUpTab');
     }
 
-    public function testIsExemptAndModelName(): void
+    public function testModelName(): void
     {
-        self::assertTrue(CompanyScope::isExempt(null));
-        self::assertTrue(CompanyScope::isExempt(new Empresa()));
-        self::assertTrue(CompanyScope::isExempt(new \FacturaScripts\Dinamic\Model\Cliente()));
-        self::assertFalse(CompanyScope::isExempt(new \FacturaScripts\Dinamic\Model\FacturaCliente()));
         self::assertSame('stdClass', CompanyScope::modelName(new \stdClass()));
     }
 
