@@ -95,6 +95,13 @@ final class DemoData
         $messages = [];
         $createdFiles = [];
 
+        // make sure the empresas branding columns are visible in this process:
+        // the schema may have been cached before the plugin was enabled
+        \FacturaScripts\Core\Cache::delete('model-fields-Empresa');
+        \FacturaScripts\Core\Cache::delete('model-Empresa-list');
+        \FacturaScripts\Core\DbUpdater::rebuild();
+        new Empresa();
+
         // create the demo registry table before opening the transaction
         new MultiCompanyDemoRecord();
 
