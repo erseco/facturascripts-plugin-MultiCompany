@@ -1,5 +1,27 @@
 # Manual de MultiCompany
 
+Versión 0.2 (beta de seguridad y compatibilidad). La 1.0 está en desarrollo.
+
+## Actualización desde 0.1
+
+0.1 guardaba la clave de firma de la selección de empresa en
+`MyFiles/multicompany.secret`, dentro de la raíz web, y el despliegue Docker la
+servía por HTTP. Considera esa clave comprometida.
+
+1. Haz copia de seguridad de la base de datos y de `MyFiles`; no restaures
+   después el archivo antiguo.
+2. Instala el ZIP de 0.2 y deja que FacturaScripts actualice el plugin.
+3. Comprueba que `MyFiles/multicompany.secret` ya no existe. La migración lo
+   elimina; si sigue ahí, bórralo.
+4. Si usas `FS_MULTICOMPANY_SECRET`, define un valor nuevo de 64 caracteres
+   hexadecimales. Nunca copies el valor antiguo.
+5. Purga la caché del proxy o CDN para `/MyFiles/multicompany.secret` y
+   reinicia los procesos PHP.
+6. Tras entrar, selecciona de nuevo la empresa. Las asignaciones, el branding
+   y la contabilidad no cambian.
+
+El aviso completo está en `docs/security-advisory-0.2.es.md`.
+
 ## Antes de activar el plugin
 
 Necesitas FacturaScripts 2026.65 o superior y PHP 8.1 o superior. Revisa las integraciones que usan la API. Mientras MultiCompany esté activo, FacturaScripts rechazará las claves de usuarios sin permisos de administrador.

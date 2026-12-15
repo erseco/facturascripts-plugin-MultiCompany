@@ -7,6 +7,12 @@ instalación: selección obligatoria de empresa al iniciar sesión, permisos de
 acceso por usuario, selector global de empresa, identidad visual propia de cada
 empresa y control de acceso consciente de la empresa activa.
 
+> **Versión 0.2 (beta de seguridad y compatibilidad).** Si vienes de 0.1,
+> actualiza: el secreto de firma de 0.1 podía descargarse por HTTP. 0.2 lo
+> elimina, rota la clave y pide de nuevo la selección de empresa. Consulta
+> [`docs/security-advisory-0.2.es.md`](docs/security-advisory-0.2.es.md) y
+> [`docs/security-advisory-0.2.md`](docs/security-advisory-0.2.md).
+
 <a href="https://erseco.github.io/facturascripts-playground/?blueprint=https%3A%2F%2Fraw.githubusercontent.com%2Ferseco%2Ffacturascripts-plugin-MultiCompany%2Frefs%2Fheads%2Fmain%2Fblueprint.json">
   <img src="https://raw.githubusercontent.com/erseco/facturascripts-playground/main/ogimage.png" alt="Probar MultiCompany en FacturaScripts Playground" width="220">
 </a><br>
@@ -309,9 +315,12 @@ El detalle completo está en [`docs/data-isolation.md`](docs/data-isolation.md).
 
 ## Migración, recuperación y copias de seguridad
 
-- **Actualización desde la primera versión**: las asignaciones y el branding se
-  conservan. Los tokens de selección antiguos (`v1`) se rechazan por seguridad:
-  cada usuario deberá elegir empresa una vez tras actualizar.
+- **Actualización desde 0.1**: las asignaciones, el branding y los registros
+  contables se conservan. La migración elimina `MyFiles/multicompany.secret`,
+  rota la clave de firma y rechaza los tokens emitidos con la clave expuesta:
+  cada usuario deberá elegir empresa una vez. Purga la caché del proxy para esa
+  URL y no copies la clave antigua a `FS_MULTICOMPANY_SECRET`. Ver el aviso de
+  seguridad de 0.2.
 - **Migración de permisos**: en una instalación existente, los no
   administradores empiezan sin asignaciones (denegación por defecto). Un
   administrador debe asignarles empresas. Los administradores conservan el
@@ -342,7 +351,7 @@ make format      # PHP CS Fixer
 make test        # PHPUnit dentro del contenedor
 make test-e2e    # Playwright contra el entorno en marcha
 make deploy      # redespliega plugins y reconstruye Dinamic
-make package VERSION=1.0   # genera dist/MultiCompany-1.0.zip
+make package VERSION=0.2   # genera dist/MultiCompany-0.2.zip
 ```
 
 Credenciales del entorno de desarrollo: `admin/admin`. Los usuarios de
@@ -373,7 +382,7 @@ principal upstream.
 
 ## Empaquetado y release
 
-`make package VERSION=1.0` genera un ZIP con un directorio superior
+`make package VERSION=0.2` genera un ZIP con un directorio superior
 `MultiCompany/` y sin archivos de desarrollo. Las etiquetas de versión válidas
 para FacturaScripts son enteras o con un decimal (`1`, `1.2`): el workflow de
 release valida la etiqueta, actualiza `facturascripts.ini` dentro del artefacto,

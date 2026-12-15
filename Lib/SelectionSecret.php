@@ -26,6 +26,43 @@ final class SelectionSecret
             return self::$secret = self::validate($configured);
         }
 
+        return self::$secret = self::loadPrivateKey(self::privateDirectory());
+    }
+
+    /**
+     * Replaces the generated key. Used when migrating from a version whose
+     * secret was exposed: old selection tokens must stop being valid.
+     */
+    public static function rotateGeneratedKey(): void
+    {
+        if (null !== Tools::config('multicompany_secret')) {
+            self::reset();
+            return;
+        }
+
+        $directory = self::privateDirectory();
+        $lock = @fopen($directory . '/selection.lock', 'c');
+        if (!$lock || !flock($lock, LOCK_EX)) {
+            throw new \RuntimeException('multicompany-secret-lock-failed');
+        }
+
+        try {
+            $path = $directory . '/selection.key';
+            $tmp = $path . '.rotate';
+            $key = bin2hex(random_bytes(32));
+            if (64 !== @file_put_contents($tmp, $key) || !chmod($tmp, 0600) || !rename($tmp, $path)) {
+                @unlink($tmp);
+                throw new \RuntimeException('multicompany-secret-write-failed');
+            }
+            self::reset();
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
+
+    private static function privateDirectory(): string
+    {
         $base = realpath(sys_get_temp_dir());
         $root = realpath(empty($_SERVER['DOCUMENT_ROOT']) ? FS_FOLDER : $_SERVER['DOCUMENT_ROOT']);
         if (false === $base || false === $root || str_starts_with($base . '/', rtrim($root, '/') . '/')) {
@@ -43,7 +80,7 @@ final class SelectionSecret
             throw new \RuntimeException('multicompany-secret-permissions');
         }
 
-        return self::$secret = self::loadPrivateKey($directory);
+        return $directory;
     }
 
     public static function loadPrivateKey(string $directory): string

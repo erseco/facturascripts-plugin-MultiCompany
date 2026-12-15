@@ -14,6 +14,7 @@ use FacturaScripts\Dinamic\Model\Empresa;
 use FacturaScripts\Dinamic\Model\MultiCompanyDemoRecord;
 use FacturaScripts\Dinamic\Model\User;
 use FacturaScripts\Plugins\MultiCompany\Lib\DemoData;
+use FacturaScripts\Plugins\MultiCompany\Lib\SecurityMigration;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -226,6 +227,24 @@ final class HttpSecurityTest extends TestCase
             self::assertStringContainsString('MultiCompany', $response['body']);
         } finally {
             $apiKey->delete();
+        }
+    }
+
+    public function testLegacySecretIsNoLongerServed(): void
+    {
+        $path = FS_FOLDER . '/MyFiles/' . SecurityMigration::LEGACY_FILE;
+        file_put_contents($path, str_repeat('cd', 32));
+
+        try {
+            $response = $this->request('GET', '/MyFiles/' . SecurityMigration::LEGACY_FILE);
+            self::assertSame(200, $response['status'], 'the 0.1 exposure must still be reproducible');
+
+            SecurityMigration::run();
+
+            $response = $this->request('GET', '/MyFiles/' . SecurityMigration::LEGACY_FILE);
+            self::assertSame(404, $response['status'], 'the legacy secret must not be served after migration');
+        } finally {
+            @unlink($path);
         }
     }
 

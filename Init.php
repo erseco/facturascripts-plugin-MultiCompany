@@ -31,6 +31,7 @@ use FacturaScripts\Plugins\MultiCompany\Lib\CompanyWriteGuard;
 use FacturaScripts\Plugins\MultiCompany\Lib\DocumentConversionGuard;
 use FacturaScripts\Plugins\MultiCompany\Lib\OwnershipRegistry;
 use FacturaScripts\Plugins\MultiCompany\Lib\PluginState;
+use FacturaScripts\Plugins\MultiCompany\Lib\SecurityMigration;
 use Twig\TwigFunction;
 
 /**
@@ -59,6 +60,7 @@ class Init extends InitClass
         }
 
         $this->ensurePluginTables();
+        $this->migrateLegacySecret();
         (new CompanyGate())->handle();
     }
 
@@ -71,6 +73,7 @@ class Init extends InitClass
         Cache::delete('model-Empresa-list');
 
         $this->ensurePluginTables();
+        $this->migrateLegacySecret();
         if (false === PluginState::isInstalled()) {
             return;
         }
@@ -109,6 +112,16 @@ class Init extends InitClass
         }
 
         PluginState::reset();
+    }
+
+    private function migrateLegacySecret(): void
+    {
+        try {
+            SecurityMigration::run();
+        } catch (\Throwable $exception) {
+            Tools::log()->critical('multicompany-legacy-secret-migration-failed');
+            PluginState::markError();
+        }
     }
 
     private function loadExtensions(): void

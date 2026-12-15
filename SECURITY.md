@@ -4,7 +4,12 @@
 
 | Versión | Soportada |
 |---|---|
-| 1.x | Sí |
+| 0.2 | Sí (beta) |
+| 0.1 | No: afectada por el aviso de seguridad; actualizar a 0.2 |
+| 1.x | Todavía no publicada |
+
+Aviso de seguridad de 0.2: `docs/security-advisory-0.2.md` (inglés) y
+`docs/security-advisory-0.2.es.md` (español).
 
 ## Cómo informar de una vulnerabilidad
 

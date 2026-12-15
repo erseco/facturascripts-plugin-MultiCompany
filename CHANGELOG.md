@@ -4,10 +4,18 @@ Todas las novedades relevantes de este proyecto se documentan aquí. El formato
 sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto
 usa versiones compatibles con FacturaScripts (enteras o con un decimal).
 
-## [Unreleased]
+## [0.2] - Unreleased
+
+Beta de seguridad y compatibilidad. Sustituye a 0.1, que debe actualizarse.
 
 ### Seguridad
 
+- **0.1 → 0.2**: en 0.1 el secreto de firma de la selección de empresa se
+  guardaba en `MyFiles/multicompany.secret`, dentro de la raíz web, y el
+  despliegue Docker lo servía por HTTP. 0.2 elimina el archivo, rota la clave y
+  rechaza los tokens emitidos con la clave expuesta. Consulta el aviso de
+  seguridad en `docs/security-advisory-0.2.md` y
+  `docs/security-advisory-0.2.es.md`.
 - El token de selección de empresa usa un secreto de instalación exclusivo del
   servidor fuera de la raíz web en lugar de la `logkey` que también
   conoce el navegador. Los tokens `v1` se rechazan.
@@ -33,8 +41,11 @@ usa versiones compatibles con FacturaScripts (enteras o con un decimal).
 - Suite de navegador Playwright (`make test-e2e`).
 - Compatibilidad SQLite en CI.
 - Documentación de matriz de aislamiento, secretos y política de controladores.
+- Migración desde 0.1: se elimina `MyFiles/multicompany.secret` y se rota la
+  clave de firma; las asignaciones, el branding y la contabilidad no cambian.
+- Compatibilidad verificada con MariaDB/MySQL y SQLite.
 
-## [1.0] - 2026-12-15
+## [0.1] - 2026-12-15
 
 ### Añadido
 

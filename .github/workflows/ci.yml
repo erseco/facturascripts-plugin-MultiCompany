@@ -352,10 +352,10 @@ jobs:
 
       - name: Build and extract the package
         run: |
-          make package VERSION=1.0
+          make package VERSION=0.2
           rm -rf /tmp/mc-package
           mkdir -p /tmp/mc-package
-          unzip -q dist/MultiCompany-1.0.zip -d /tmp/mc-package
+          unzip -q dist/MultiCompany-0.2.zip -d /tmp/mc-package
 
       - name: Write an isolated compose file
         run: |
@@ -475,17 +475,30 @@ jobs:
             | tar -xz actionlint
           ./actionlint -color
 
+      - name: Validate release status calculation
+        run: |
+          bin/release-status.sh 0.2 | grep -qx 'prerelease=true'
+          bin/release-status.sh 0.2 | grep -qx 'forja_status=beta'
+          bin/release-status.sh 0.3 | grep -qx 'forja_status=beta'
+          bin/release-status.sh 1.0 | grep -qx 'prerelease=false'
+          bin/release-status.sh 1.0 | grep -qx 'forja_status=stable'
+          bin/release-status.sh 1.1 | grep -qx 'forja_status=stable'
+          if bin/release-status.sh 0.2-beta > /dev/null 2>&1; then
+            echo "0.2-beta must be rejected"
+            exit 1
+          fi
+
       - name: Build and inspect the package
         run: |
-          make package VERSION=1.0
-          unzip -l dist/MultiCompany-1.0.zip
-          unzip -l dist/MultiCompany-1.0.zip | grep 'MultiCompany/facturascripts.ini'
-          unzip -l dist/MultiCompany-1.0.zip | grep 'MultiCompany/Init.php'
-          if unzip -l dist/MultiCompany-1.0.zip | grep -E 'MultiCompany/(Test|docs|\.github|docker)/'; then
+          make package VERSION=0.2
+          unzip -l dist/MultiCompany-0.2.zip
+          unzip -l dist/MultiCompany-0.2.zip | grep 'MultiCompany/facturascripts.ini'
+          unzip -l dist/MultiCompany-0.2.zip | grep 'MultiCompany/Init.php'
+          if unzip -l dist/MultiCompany-0.2.zip | grep -E 'MultiCompany/(Test|docs|\.github|docker)/'; then
             echo "Development files must not be packaged"
             exit 1
           fi
-          if unzip -l dist/MultiCompany-1.0.zip | grep -E 'MultiCompany/(Controller/MultiCompanyDemo|Lib/DemoData|Model/MultiCompanyDemoRecord)'; then
+          if unzip -l dist/MultiCompany-0.2.zip | grep -E 'MultiCompany/(Controller/MultiCompanyDemo|Lib/DemoData|Model/MultiCompanyDemoRecord)'; then
             echo "Demo files must not be packaged"
             exit 1
           fi

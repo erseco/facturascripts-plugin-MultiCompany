@@ -83,7 +83,7 @@ package:
 		--exclude='./Test' --exclude='./docs' --exclude='./docker' --exclude='./phpcs.xml' \
 		--exclude='./phpunit-coverage.xml' --exclude='./codecov.yml' --exclude='./.php-cs-fixer.php' \
 		--exclude='./.php-cs-fixer.cache' --exclude='./Makefile' --exclude='./docker-compose.yml' \
-		--exclude='./blueprint.json' -cf - . | tar -xf - -C dist/stage/$(PLUGIN_NAME)
+		--exclude='./blueprint.json' --exclude='./bin' -cf - . | tar -xf - -C dist/stage/$(PLUGIN_NAME)
 	@# Demo-only code never ships in production packages
 	@rm -f dist/stage/$(PLUGIN_NAME)/Controller/MultiCompanyDemo.php \
 		dist/stage/$(PLUGIN_NAME)/View/MultiCompanyDemo.html.twig \

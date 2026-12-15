@@ -6,6 +6,10 @@ Desde la ficha de cada usuario, en la pestaña Empresas, decides a cuáles tiene
 
 El plugin filtra los listados y comprueba la empresa al abrir y guardar registros como facturas, asientos y almacenes. Los clientes, proveedores y productos siguen siendo comunes a todas las empresas. Si necesitas mantener también esos datos separados, utiliza instalaciones independientes.
 
+La versión 0.2 es una beta de seguridad y compatibilidad: si vienes de 0.1, actualiza y vuelve a seleccionar empresa. La 1.0 está en desarrollo.
+
 El perfil contable puede emitir facturas, registrar compras, cobrar y pagar recibos, consultar los asientos y exportar el mayor de una subcuenta en CSV. Los informes globales, el cierre y la apertura de ejercicios quedan fuera de este flujo. Las fichas con totales globales de riesgo o existencias tienen restricciones. Los logotipos de aplicación son públicos.
+
+No es una solución completa de aislamiento multi-tenant: los datos maestros se comparten y los adjuntos de negocio no están separados por empresa. Para inquilinos que no confían entre sí, usa instalaciones independientes.
 
 Requiere FacturaScripts 2026.65 o superior y PHP 8.1 o superior. Licencia LGPL 3 o posterior.

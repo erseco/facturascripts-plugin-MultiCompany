@@ -39,11 +39,27 @@ jobs:
       - name: Build production ZIP
         run: make package VERSION="${{ steps.version.outputs.VERSION }}"
 
+      - name: Validate production ZIP
+        run: |
+          ZIP="dist/MultiCompany-${{ steps.version.outputs.VERSION }}.zip"
+          unzip -l "$ZIP" | grep -q 'MultiCompany/facturascripts.ini'
+          unzip -l "$ZIP" | grep -q 'MultiCompany/Init.php'
+          if unzip -l "$ZIP" | grep -Eq 'MultiCompany/(Test|docs|\.github|docker)/'; then
+            echo "Development files must not be packaged"
+            exit 1
+          fi
+          if unzip -l "$ZIP" | grep -Eq 'MultiCompany/(Controller/MultiCompanyDemo|Lib/DemoData|Model/MultiCompanyDemoRecord)'; then
+            echo "Demo files must not be packaged"
+            exit 1
+          fi
+          unzip -p "$ZIP" MultiCompany/facturascripts.ini | grep -q "version = ${{ steps.version.outputs.VERSION }}"
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
           files: dist/MultiCompany-${{ steps.version.outputs.VERSION }}.zip
           generate_release_notes: true
+          prerelease: ${{ steps.version.outputs.prerelease == 'true' }}
 
       - name: Publish to FacturaScripts forja
         if: ${{ env.FS_FORJA_USER != '' && env.FS_FORJA_PASSWORD != '' }}
@@ -52,6 +68,6 @@ jobs:
           plugin-slug: multicompany
           zip-path: dist/MultiCompany-${{ steps.version.outputs.VERSION }}.zip
           version: ${{ steps.version.outputs.VERSION }}
-          status: stable
+          status: ${{ steps.version.outputs.forja_status }}
           forja-user: ${{ env.FS_FORJA_USER }}
           forja-password: ${{ env.FS_FORJA_PASSWORD }}
