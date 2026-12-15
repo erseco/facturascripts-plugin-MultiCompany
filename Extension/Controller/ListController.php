@@ -29,10 +29,19 @@ class ListController
         };
     }
 
+    public function createViews(): Closure
+    {
+        return function () {
+            foreach ($this->views as $view) {
+                CompanyScope::prepareView($view);
+            }
+        };
+    }
+
     public function loadData(): Closure
     {
         return function ($viewName, $view) {
-            CompanyScope::applyToView($this, $viewName, $view);
+            CompanyScope::applyToView($view);
         };
     }
 }

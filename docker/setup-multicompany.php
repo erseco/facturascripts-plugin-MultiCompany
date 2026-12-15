@@ -47,9 +47,21 @@ FacturaScripts\Core\Cache::delete('model-Empresa-list');
 
 new FacturaScripts\Dinamic\Model\Empresa();
 
-foreach (DemoData::install() as $message) {
-    echo '[setup-multicompany] ' . $message . "\n";
+// explicit demo mode: the demo controller is only reachable when this is enabled
+$settings = new FacturaScripts\Dinamic\Model\Settings();
+$settings->load('MultiCompany');
+$settings->name = 'MultiCompany';
+$settings->demo_enabled = '1';
+$settings->save();
+
+try {
+    foreach (DemoData::install() as $message) {
+        echo '[setup-multicompany] ' . $message . "\n";
+    }
+} catch (Throwable $exception) {
+    echo '[setup-multicompany] ERROR: demo provisioning failed: ' . $exception->getMessage() . "\n";
+    exit(1);
 }
 
 echo "[setup-multicompany] Demo ready. Login at http://localhost:8080 with admin/admin\n";
-echo "[setup-multicompany] Demo users (password Demo1234!): contable, restringido, sinempresa\n";
+echo "[setup-multicompany] Demo users (password Demo1234!): mc_demo_contable, mc_demo_restringido, mc_demo_sinempresa\n";

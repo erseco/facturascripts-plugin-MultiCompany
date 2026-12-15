@@ -33,8 +33,8 @@ services:
       FS_LANG: es_ES
       FS_TIMEZONE: Europe/Madrid
       FS_DEBUG: "true"
-      FS_COMPANY_NAME: "Atlántico Demo, S.L."
-      FS_COMPANY_CIF: B38000001
+      FS_COMPANY_NAME: "Empresa Base MultiCompany"
+      FS_COMPANY_CIF: B38000000
       FS_COMPANY_REGIMENIVA: General
       # Keep cron disabled in development
       RUN_CRON_TASKS: "false"

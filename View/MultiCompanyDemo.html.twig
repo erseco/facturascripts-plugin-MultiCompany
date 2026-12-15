@@ -11,6 +11,11 @@
                 <i class="fa-solid fa-flask me-2" aria-hidden="true"></i>{{ trans('multicompany-demo') }}
             </div>
             <div class="card-body">
+                {% if fsc.error %}
+                    <div class="alert alert-danger" role="alert">
+                        <i class="fa-solid fa-triangle-exclamation me-2" aria-hidden="true"></i>{{ trans('multicompany-demo-error') }}
+                    </div>
+                {% endif %}
                 <p>{{ trans('multicompany-demo-help') }}</p>
                 <ul class="small text-muted">
                     <li>{{ trans('multicompany-demo-companies') }}</li>

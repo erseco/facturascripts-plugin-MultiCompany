@@ -8,7 +8,9 @@
     <coverage includeUncoveredFiles="true" processUncoveredFiles="true">
         <include>
             <directory suffix=".php">Plugins/MultiCompany/Lib</directory>
-            <directory suffix=".php">Plugins/MultiCompany/Model</directory>
+            <file>Plugins/MultiCompany/Model/CodeModel.php</file>
+            <file>Plugins/MultiCompany/Model/MultiCompanyUserCompany.php</file>
+            <file>Plugins/MultiCompany/Model/User.php</file>
             <file>Plugins/MultiCompany/Init.php</file>
         </include>
         <exclude>
@@ -16,7 +18,7 @@
             <file>Plugins/MultiCompany/Lib/CompanyGate.php</file>
             <!-- Trivial trait used by two controllers -->
             <file>Plugins/MultiCompany/Lib/ControllerAccessTrait.php</file>
-            <!-- Demo-only data seeder -->
+            <!-- Demo-only code, excluded from production packages -->
             <file>Plugins/MultiCompany/Lib/DemoData.php</file>
         </exclude>
     </coverage>

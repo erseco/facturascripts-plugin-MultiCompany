@@ -8,49 +8,115 @@
 
 namespace FacturaScripts\Plugins\MultiCompany\Lib;
 
+use FacturaScripts\Core\Tools;
+
 /**
  * Signed token that records the company explicitly selected in a browser session.
  *
- * The token is stored in a session cookie and signed with the user's logkey,
- * which FacturaScripts rotates on every login and logout. That makes the token
- * useless after a new authentication session, so a permanently stored user
- * preference can never be mistaken for an explicit selection.
+ * The signature uses a server-only installation secret, never a credential
+ * that the browser also knows. The payload binds the token to the
+ * user nick and to a hash of the current logkey, so a new login/logout (which
+ * rotates the logkey) invalidates previous selections.
  */
 final class SelectionToken
 {
-    public const MAX_AGE = 43200;
-    public const VERSION = 'v1';
+    public const DEFAULT_TTL = 2592000;
+    public const FORM_PURPOSE = 'multicompany-form';
+    public const PURPOSE = 'multicompany-selection';
+    public const VERSION = 'v2';
 
-    public static function create(int $companyId, string $nick, string $logKey, ?int $now = null): string
-    {
-        $expires = ($now ?? time()) + self::MAX_AGE;
-        $payload = self::VERSION . '|' . $companyId . '|' . $expires;
-
-        return $payload . '|' . self::sign($payload, $nick, $logKey);
-    }
-
-    public static function validate(string $token, string $nick, string $logKey, ?int $now = null): ?int
+    /** @return array{company: int, generation: string}|null */
+    public static function validate(string $token, string $nick, string $logKey, ?int $now = null): ?array
     {
         $parts = explode('|', $token);
-        if (count($parts) !== 4 || $parts[0] !== self::VERSION) {
+        if (count($parts) !== 7 || $parts[0] !== self::VERSION) {
             return null;
         }
 
-        [$version, $companyId, $expires, $signature] = $parts;
+        [$version, $companyId, $expires, $nonce, $nickHash, $logKeyHash, $signature] = $parts;
         if ('' === $nick || '' === $logKey || (int)$expires < ($now ?? time())) {
             return null;
         }
 
-        $payload = $version . '|' . $companyId . '|' . $expires;
-        if (false === hash_equals(self::sign($payload, $nick, $logKey), $signature)) {
+        $payload = implode('|', [$version, $companyId, $expires, $nonce, $nickHash, $logKeyHash]);
+        if (false === SelectionSecret::verify(self::PURPOSE, $payload, $signature)) {
             return null;
         }
 
-        return (int)$companyId > 0 ? (int)$companyId : null;
+        if (
+            false === hash_equals(self::nickHash($nick), $nickHash)
+            || false === hash_equals(self::logKeyHash($logKey), $logKeyHash)
+        ) {
+            return null;
+        }
+
+        if ((int)$companyId <= 0 || '' === $nonce) {
+            return null;
+        }
+
+        return ['company' => (int)$companyId, 'generation' => $nonce];
     }
 
-    private static function sign(string $payload, string $nick, string $logKey): string
+    public static function create(int $companyId, string $nick, string $logKey, ?int $now = null): string
     {
-        return hash_hmac('sha256', $payload . '|' . $nick, $logKey);
+        $expires = ($now ?? time()) + self::ttl();
+        $nonce = bin2hex(random_bytes(8));
+        $payload = implode('|', [
+            self::VERSION,
+            $companyId,
+            $expires,
+            $nonce,
+            self::nickHash($nick),
+            self::logKeyHash($logKey),
+        ]);
+
+        return $payload . '|' . SelectionSecret::sign(self::PURPOSE, $payload);
+    }
+
+    /** Returns the selection generation (nonce) of an already validated token. */
+    public static function generation(string $token): string
+    {
+        $parts = explode('|', $token);
+
+        return $parts[3] ?? '';
+    }
+
+    public static function ttl(): int
+    {
+        $ttl = (int)Tools::config('multicompany_selection_ttl', self::DEFAULT_TTL);
+
+        return $ttl > 0 ? $ttl : self::DEFAULT_TTL;
+    }
+
+    public static function formContext(int $companyId, string $generation): string
+    {
+        $payload = implode('|', ['f1', $companyId, $generation]);
+
+        return $payload . '|' . SelectionSecret::sign(self::FORM_PURPOSE, $payload);
+    }
+
+    public static function validateFormContext(string $value, int $companyId, string $generation): bool
+    {
+        $parts = explode('|', $value);
+        if (count($parts) !== 4 || $parts[0] !== 'f1') {
+            return false;
+        }
+
+        [$version, $tokenCompany, $tokenGeneration, $signature] = $parts;
+        $payload = implode('|', [$version, $tokenCompany, $tokenGeneration]);
+
+        return SelectionSecret::verify(self::FORM_PURPOSE, $payload, $signature)
+            && (int)$tokenCompany === $companyId
+            && hash_equals($generation, $tokenGeneration);
+    }
+
+    private static function logKeyHash(string $logKey): string
+    {
+        return hash('sha256', 'logkey|' . $logKey);
+    }
+
+    private static function nickHash(string $nick): string
+    {
+        return hash('sha256', 'nick|' . $nick);
     }
 }

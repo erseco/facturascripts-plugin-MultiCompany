@@ -40,6 +40,13 @@ use FacturaScripts\Core\Plugins;
 
 Kernel::init();
 
+// Table creation order is not guaranteed while provisioning; disable FK checks
+// so SQLite and MySQL can create every core table, then restore them.
+$toolsDb = new FacturaScripts\Core\Base\DataBase();
+$toolsDb->connect();
+$isSqlite = 'sqlite' === FacturaScripts\Core\Tools::config('db_type');
+$toolsDb->exec($isSqlite ? 'PRAGMA foreign_keys = OFF' : 'SET FOREIGN_KEY_CHECKS = 0');
+
 $plugins = array_filter(array_map('trim', (array)file($listFile)));
 echo 'Plugins to install: ' . implode(', ', $plugins) . "\n";
 
@@ -142,4 +149,6 @@ foreach (FacturaScripts\Dinamic\Model\Almacen::all() as $warehouse) {
 
 FacturaScripts\Core\Tools::settingsSave();
 echo "Default settings ready.\n";
+
+$toolsDb->exec($isSqlite ? 'PRAGMA foreign_keys = ON' : 'SET FOREIGN_KEY_CHECKS = 1');
 echo "Done.\n";

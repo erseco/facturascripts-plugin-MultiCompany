@@ -1,0 +1,159 @@
+<?php
+
+/**
+ * This file is part of MultiCompany plugin for FacturaScripts.
+ * Copyright (C) 2026 Ernesto Serrano <info@ernesto.es>
+ * Licensed under the GNU Lesser General Public License, version 3 or later.
+ */
+
+namespace FacturaScripts\Plugins\MultiCompany\Lib;
+
+use FacturaScripts\Core\Plugins;
+
+/**
+ * Explicit authorization policy for controllers.
+ *
+ * A controller name is never trusted because it starts with Edit or List:
+ * the controller must be classified here, through its model ownership, or by
+ * a third-party plugin declaration.
+ */
+final class ControllerPolicy
+{
+    public const ADMIN = 'admin';
+    public const COMPANY = 'company';
+    public const PUBLIC = 'public';
+    public const SHARED = 'shared';
+    public const UNSUPPORTED = 'unsupported';
+
+    /** Controllers that never expose company business data. */
+    private const PUBLIC_CONTROLLERS = [
+        'About', 'Deploy', 'Files', 'Login', 'MultiCompanyHome', 'Myfiles', 'Root',
+        'SelectCompany', 'Updater',
+    ];
+
+    /** Administrative controllers: least privilege denies them to non-admins... */
+    private const ADMIN_CONTROLLERS = [
+        'AdminPlugins', 'CopyAsiento', 'CopyModel', 'CopyProducto', 'Cron', 'Dashboard',
+        'DocumentStitcher', 'EditApiKey', 'EditAttachedFile', 'EditCronJob', 'EditEmailNotification',
+        'EditEmpresa', 'EditLogMessage', 'EditPageOption', 'EditRole', 'EditSettings',
+        'ListApiKey', 'ListAttachedFile', 'ListCronJob', 'ListEmailNotification', 'ListEmpresa',
+        'ListLogMessage', 'ListPageOption', 'ListRole', 'ListSettings', 'ListUser', 'MegaSearch',
+        'MultiCompanyDemo', 'SendMail',
+    ];
+
+    /** ...except these ones, which rely on the native ownership rules (own user only). */
+    private const SELF_SERVICE_CONTROLLERS = ['EditUser', 'EditUserTwoFactor'];
+
+    /** @var array<string, string> */
+    private static $declared;
+
+    /** @var array<string, string> */
+    private static $registered = [];
+
+    public static function isAdministrativeUi(string $controller): bool
+    {
+        $controller = self::normalize($controller);
+
+        return in_array($controller, self::ADMIN_CONTROLLERS, true)
+            || in_array($controller, self::SELF_SERVICE_CONTROLLERS, true);
+    }
+
+    public static function isAllowedForRestricted(string $controller): bool
+    {
+        return in_array(self::policyFor($controller), [self::COMPANY, self::PUBLIC, self::SHARED], true);
+    }
+
+    public static function normalize(string $controller): string
+    {
+        $controller = (string)(parse_url($controller, PHP_URL_PATH) ?? $controller);
+        $controller = trim($controller, '/');
+        if ('' === $controller) {
+            return 'Root';
+        }
+
+        return explode('/', $controller)[0];
+    }
+
+    public static function policyFor(string $controller): string
+    {
+        $controller = self::normalize($controller);
+
+        if (isset(self::$registered[$controller])) {
+            return self::$registered[$controller];
+        }
+
+        if (in_array($controller, self::PUBLIC_CONTROLLERS, true)) {
+            return self::PUBLIC;
+        }
+
+        if (in_array($controller, self::SELF_SERVICE_CONTROLLERS, true)) {
+            return self::SHARED;
+        }
+
+        if (in_array($controller, self::ADMIN_CONTROLLERS, true)) {
+            return self::ADMIN;
+        }
+
+        $declared = self::declarations();
+        if (isset($declared[$controller])) {
+            return $declared[$controller];
+        }
+
+        if (1 === preg_match('/^(Edit|List)(.+)$/', $controller, $matches)) {
+            switch (OwnershipRegistry::forModel($matches[2])) {
+                case OwnershipRegistry::DIRECT:
+                case OwnershipRegistry::INDIRECT:
+                    return self::COMPANY;
+
+                case OwnershipRegistry::SHARED:
+                    return self::SHARED;
+
+                case OwnershipRegistry::ADMIN:
+                    return self::ADMIN;
+            }
+        }
+
+        return self::UNSUPPORTED;
+    }
+
+    public static function register(string $controller, string $policy): void
+    {
+        if (false === self::isValidPolicy($policy)) {
+            return;
+        }
+
+        self::$registered[self::normalize($controller)] = $policy;
+    }
+
+    /** @return array<string, string> */
+    private static function declarations(): array
+    {
+        if (null !== self::$declared) {
+            return self::$declared;
+        }
+
+        self::$declared = [];
+        foreach (Plugins::enabled() as $pluginName) {
+            $file = FS_FOLDER . '/Plugins/' . $pluginName . '/multicompany.json';
+            if (false === is_file($file)) {
+                continue;
+            }
+
+            $data = json_decode((string)file_get_contents($file), true);
+            foreach ((array)($data['controllers'] ?? []) as $controller => $policy) {
+                if (is_string($controller) && is_string($policy) && self::isValidPolicy($policy)) {
+                    self::$declared[self::normalize($controller)] = $policy;
+                }
+            }
+        }
+
+        return self::$declared;
+    }
+
+    private static function isValidPolicy(string $policy): bool
+    {
+        return in_array($policy, [
+            self::ADMIN, self::COMPANY, self::PUBLIC, self::SHARED, self::UNSUPPORTED,
+        ], true);
+    }
+}

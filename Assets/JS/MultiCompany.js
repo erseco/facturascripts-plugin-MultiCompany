@@ -7,31 +7,6 @@
 
     var dirty = false;
 
-    function tagForm(form) {
-        if (!(form instanceof HTMLFormElement) || form.method.toLowerCase() !== 'post') {
-            return;
-        }
-        if (typeof window.mcContextCompany !== 'number' || form.querySelector('input[name="multicompany_context"]')) {
-            return;
-        }
-
-        var input = document.createElement('input');
-        input.type = 'hidden';
-        input.name = 'multicompany_context';
-        input.value = String(window.mcContextCompany);
-        form.appendChild(input);
-    }
-
-    function tagForms() {
-        Array.prototype.forEach.call(document.forms, tagForm);
-    }
-
-    document.addEventListener('DOMContentLoaded', tagForms);
-
-    document.addEventListener('submit', function (event) {
-        tagForm(event.target);
-    }, true);
-
     function markDirty() {
         dirty = true;
     }

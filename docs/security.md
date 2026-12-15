@@ -5,52 +5,68 @@
 | Amenaza | Control |
 |---|---|
 | Acceso a la aplicación sin seleccionar empresa | `CompanyGate` redirige toda petición web autenticada sin selección válida |
-| Manipulación de la cookie de empresa | HMAC-SHA256 con la `logkey` del usuario, caducidad y revalidación en servidor |
-| Reutilización de una selección antigua | La `logkey` rota en login/logout; el token deja de validar |
-| Salto de la pantalla de selección por URL directa | La puerta actúa antes del despacho del controlador |
-| Acceso a otra empresa por ID (IDOR) | Filtro en fichas, listados y guardas de escritura |
-| Escritura cruzada de registros | `CompanyWritePolicy` valida empresa, ejercicio, asiento y documento padre |
-| Formulario obsoleto tras cambiar de empresa | Campo de contexto oculto añadido al renderizar y validado al guardar |
-| API sin contexto de empresa | Claves de API de no administradores rechazadas |
+| Falsificación de la cookie de empresa | HMAC-SHA256 con un secreto de instalación exclusivo del servidor, caducidad y revalidación |
+| Reutilización de una selección antigua | La selección se vincula al hash de la `logkey`; login y logout la rotan |
+| Robo de la `logkey` | No es el secreto de firma: conocerla no permite firmar una selección nueva |
+| Salto de la pantalla por URL directa | La puerta actúa antes del despacho del controlador |
+| Controlador de terceros con prefijo `Edit`/`List` | Registro explícito; lo desconocido se deniega a no administradores |
+| Acción no verificada | Lista explícita de acciones nativas + declaraciones de plugins |
+| IDOR en fichas y listados | Filtro antes de la consulta, comprobación de la ficha cargada y guardas de escritura |
+| Cambio de empresa de un registro existente | Se comparan los valores persistidos originales con los actuales |
+| Escritura cruzada | Se validan empresa, ejercicio, asiento y documento padre |
+| Formulario obsoleto tras cambiar de empresa | Contexto firmado por el servidor en cada formulario POST y generación de selección |
+| API sin contexto de empresa | Se rechazan claves de API de no administradores |
 | Asignación de empresas por el propio usuario | El modelo de asignaciones exige sesión de administrador |
-| Duplicados de asignación | Índice único y validación del modelo |
 | Revocación de permisos con sesión abierta | Se consulta la asignación en cada petición |
 | Open redirect tras el login | `SafeRedirect` solo acepta rutas internas y controladores autorizados |
-| CSRF en la selección/cambio | Tokens `multireqtoken` nativos y verificación en el servidor |
-| Color/logo maliciosos | Validación de formato, tipo MIME real y rechazo de SVG en uploads |
-| XSS | Todo el branding sale por Twig escapado; el color se valida como `#rrggbb` |
+| CSRF en la selección/cambio | Tokens `multireqtoken` nativos verificados en el servidor |
+| Color/logo maliciosos | Validación de formato y MIME, rechazo de SVG y copia pública controlada |
+| Aprovisionamiento de demo sobre datos reales | Registro `multicompany_demo`; nunca se reutilizan registros no registrados |
+| XSS | Twig escapa; el color se valida como `#rrggbb`; el contexto de formulario es un valor firmado |
 
-## Decisiones de seguridad
+## Secretos y criptografía
 
-1. **La selección no se persiste en el usuario.** Se guarda en una cookie de
-   sesión firmada. `User::idempresa` se modifica solo en memoria.
-2. **Denegación por defecto.** Un no administrador sin asignación no puede
-   acceder a ninguna empresa, aunque tenga rol para la página.
-3. **Fail closed donde no se puede acotar.** API de no administradores,
-   biblioteca global de archivos y controladores globales se bloquean para
-   usuarios restringidos.
-4. **Validación en servidor.** Ocultar un menú o un botón no es un control de
-   seguridad; todas las comprobaciones se repiten al procesar la petición.
-5. **Sin modificar el núcleo.** Se usan los puntos de extensión oficiales. Las
-   limitaciones se documentan en lugar de asumir garantías que el núcleo no
-   ofrece.
+- Secreto de selección: `MyFiles/multicompany.secret`, 32 bytes aleatorios,
+  `0600`, extensión no servible, creación con `flock`.
+- Firma: `hash_hmac('sha256', propósito . '|' . payload, secreto)`.
+- Comparación: `hash_equals`.
+- La `logkey` solo se usa como hash dentro del payload, no como clave.
+
+## Fallo seguro
+
+`PluginState` distingue `ready`, `missing` y `error`:
+
+- `missing` (tabla aún no creada): se intenta crear; si no es posible, solo se
+  permiten recursos públicos y la recuperación mínima del administrador.
+- `error` (base de datos no consultable): 503 para todo salvo login, recursos
+  estáticos, deploy, updater y cron.
+- Si el contexto de empresa no se puede resolver, se registra un error crítico
+  y se responde 503 sin exponer datos de negocio.
+
+## Decisiones
+
+1. La selección no se persiste en el usuario: cookie de sesión firmada y
+   sustitución de `User::idempresa` solo en memoria.
+2. Denegación por defecto para no administradores.
+3. Fail closed donde no se puede acotar con seguridad.
+4. Validación en el servidor: ocultar un menú no es un control.
+5. Sin modificar el núcleo; las limitaciones se documentan.
 
 ## Limitaciones conocidas
 
-- Los archivos adjuntos son globales. La biblioteca se restringe a no
-  administradores, pero no se puede atribuir un archivo a una empresa.
-- Los datos maestros compartidos no se separan.
-- Los procesos CLI/cron no tienen contexto de empresa.
-- Los informes contables globales se bloquean a no administradores en lugar
-  de acotarse.
-- La API del núcleo no admite contexto de empresa; solo se permite a
-  administradores.
+- Archivos adjuntos de negocio globales. El branding se copia a una carpeta
+  pública controlada.
+- Datos maestros compartidos: los saldos e historiales globales de clientes y
+  proveedores siguen siendo una limitación del núcleo.
+- Procesos CLI/cron sin contexto.
+- Informes contables globales bloqueados a no administradores.
+- API solo para administradores.
+- Plugins de terceros deben declarar sus controladores y acciones.
 
 ## Recomendaciones de despliegue
 
 - HTTPS obligatorio.
 - Mantener el plugin activo si se usan sus restricciones.
 - Revisar periódicamente las asignaciones usuario-empresa.
-- Desactivar el acceso a la API a usuarios no administradores si no se
-  necesita.
+- Copias de seguridad de la base de datos y de `MyFiles` (incluido el secreto).
 - Para inquilinos no confiables, una instalación por inquilino.

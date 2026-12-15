@@ -26,25 +26,19 @@ jobs:
           sed -i '/POST_CONFIGURE_COMMANDS:/d' docker-compose.yml
           sed -i '/setup-multicompany.php/d' docker-compose.yml
 
-      - name: Wait for services to be ready
+      - name: Start services and wait until FacturaScripts responds
         run: |
           make upd
 
-          echo "Waiting for containers to be healthy..."
-          timeout=120
-          elapsed=0
-          while [ $elapsed -lt $timeout ]; do
-            if docker compose ps | grep -q "healthy"; then
-              echo "Services are healthy"
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8080/login > /dev/null 2>&1; then
+              echo "FacturaScripts is ready"
               break
             fi
-            echo "Waiting for services... ($elapsed/$timeout seconds)"
-            sleep 5
-            elapsed=$((elapsed + 5))
+            echo "Waiting for FacturaScripts... ($i/60)"
+            sleep 3
           done
-
-          echo "Waiting for FacturaScripts to initialize..."
-          sleep 15
+          curl -fsS http://localhost:8080/login > /dev/null
 
       - name: Copy plugin files to container
         run: |
@@ -186,8 +180,258 @@ jobs:
         if: ${{ matrix.php-version == '8.3' }}
         run: php plugin/Test/check-coverage.php facturascripts/coverage.xml
 
+  sqlite-test:
+    name: SQLite compatibility
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout plugin
+        uses: actions/checkout@v7
+        with:
+          path: plugin
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, curl, dom, json, pdo, pdo_sqlite, sqlite3, xml, zip, soap
+          tools: composer
+          coverage: none
+
+      - name: Download SQLite-enabled FacturaScripts
+        run: |
+          # Pinned commit: the upstream default branch does not include the SQLite engine yet.
+          git init facturascripts
+          cd facturascripts
+          git remote add origin https://github.com/erseco/facturascripts.git
+          git fetch --depth=1 origin 45cf43b521488674543dae0af719d1d55c2ec8a6
+          git checkout FETCH_HEAD
+          composer install --no-interaction --prefer-dist --no-dev
+
+      - name: Install plugin
+        run: |
+          mkdir -p facturascripts/Plugins/MultiCompany
+          cp -r plugin/* facturascripts/Plugins/MultiCompany/
+
+      - name: Setup FacturaScripts with SQLite
+        working-directory: facturascripts
+        run: |
+          mkdir -p MyFiles
+          cat > config.php << EOF
+          <?php
+          define('FS_DB_TYPE', 'sqlite');
+          define('FS_DB_HOST', '');
+          define('FS_DB_PORT', 0);
+          define('FS_DB_NAME', 'MyFiles/facturascripts.sqlite');
+          define('FS_DB_USER', '');
+          define('FS_DB_PASS', '');
+          define('FS_LANG', 'es_ES');
+          define('FS_TIMEZONE', 'Europe/Madrid');
+          define('FS_COOKIE_EXPIRE', 31536000);
+          define('FS_ROUTE', '/');
+          define('FS_DEBUG', true);
+          define('FS_DB_FOREIGN_KEYS', true);
+          define('FS_DB_TYPE_CHECK', true);
+          EOF
+
+      - name: Initialize FacturaScripts
+        working-directory: facturascripts
+        run: php index.php
+
+      - name: Copy tests to FacturaScripts Test directory
+        run: |
+          mkdir -p facturascripts/Test/Plugins
+          cp -r plugin/Test/main/* facturascripts/Test/Plugins/
+          cp plugin/Test/bootstrap.php facturascripts/Test/bootstrap.php
+          cp plugin/Test/install-plugins.php facturascripts/Test/install-plugins.php
+
+      - name: Install test dependencies
+        working-directory: facturascripts
+        run: |
+          if [ ! -f "vendor/bin/phpunit" ]; then
+            composer require --dev phpunit/phpunit --no-interaction
+          fi
+
+      - name: Run install-plugins script
+        working-directory: facturascripts
+        run: php Test/install-plugins.php
+
+      - name: Run PHPUnit tests
+        working-directory: facturascripts
+        run: |
+          cp Plugins/MultiCompany/phpunit-coverage.xml phpunit-coverage.xml
+          vendor/bin/phpunit -c phpunit-coverage.xml
+
+  e2e:
+    name: Playwright end-to-end
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout plugin
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+
+      - name: Remove demo setup from docker-compose.yml
+        run: |
+          # The demo is provisioned after copying the plugin into the container.
+          sed -i '/POST_CONFIGURE_COMMANDS:/d' docker-compose.yml
+          sed -i '/setup-multicompany.php/d' docker-compose.yml
+
+      - name: Start services and wait until FacturaScripts responds
+        run: |
+          make upd
+
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8080/login > /dev/null 2>&1; then
+              echo "FacturaScripts is ready"
+              break
+            fi
+            echo "Waiting for FacturaScripts... ($i/60)"
+            sleep 3
+          done
+          curl -fsS http://localhost:8080/login > /dev/null
+
+      - name: Copy plugin and provision the demo dataset
+        run: |
+          docker compose exec -T facturascripts mkdir -p /var/www/html/Plugins/MultiCompany
+          docker compose cp . facturascripts:/var/www/html/Plugins/MultiCompany/
+          docker compose exec -T facturascripts chown -R nobody:nobody /var/www/html/Plugins/MultiCompany || true
+          docker compose exec -T facturascripts sh -c \
+            'cd /var/www/html && php84 Plugins/MultiCompany/docker/setup-multicompany.php'
+
+      - name: Install Playwright
+        run: |
+          cd Test/e2e
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Run Playwright tests
+        env:
+          FS_BASE_URL: http://localhost:8080
+        run: make test-e2e
+
+      - name: Upload Playwright artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-artifacts
+          path: |
+            Test/e2e/playwright-report/
+            Test/e2e/test-results/
+          if-no-files-found: ignore
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop Docker environment
+        if: always()
+        run: make clean
+
+  package-install:
+    name: Install the production package
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout plugin
+        uses: actions/checkout@v7
+
+      - name: Build and extract the package
+        run: |
+          make package VERSION=1.0
+          rm -rf /tmp/mc-package
+          mkdir -p /tmp/mc-package
+          unzip -q dist/MultiCompany-1.0.zip -d /tmp/mc-package
+
+      - name: Write an isolated compose file
+        run: |
+          cat > /tmp/mc-package/docker-compose.yml << 'EOF'
+          services:
+            mariadb:
+              image: mariadb:lts
+              environment:
+                MYSQL_ROOT_PASSWORD: facturascripts
+                MYSQL_DATABASE: facturascripts
+                MYSQL_USER: facturascripts
+                MYSQL_PASSWORD: facturascripts
+              healthcheck:
+                test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+                interval: 10s
+                timeout: 5s
+                retries: 5
+
+            facturascripts:
+              image: erseco/alpine-facturascripts:main
+              ports:
+                - "8082:8080"
+              environment:
+                DB_HOST: mariadb
+                DB_NAME: facturascripts
+                DB_USER: facturascripts
+                DB_PASSWORD: facturascripts
+                FS_INITIAL_USER: admin
+                FS_INITIAL_PASS: admin
+                FS_LANG: es_ES
+                FS_TIMEZONE: Europe/Madrid
+                FS_DEBUG: "true"
+                RUN_CRON_TASKS: "false"
+                FS_COMPANY_NAME: "Package Test Company"
+              volumes:
+                - package_data:/var/www/html/volume
+                - /tmp/mc-package/MultiCompany:/var/www/html/Plugins/MultiCompany
+              depends_on:
+                mariadb:
+                  condition: service_healthy
+
+          volumes:
+            package_data:
+          EOF
+
+      - name: Start the package environment
+        run: |
+          docker compose -f /tmp/mc-package/docker-compose.yml -p mc-package up -d
+
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8082/login > /dev/null 2>&1; then
+              echo "FacturaScripts from the package is ready"
+              break
+            fi
+            echo "Waiting for the package environment... ($i/60)"
+            sleep 3
+          done
+          curl -fsS http://localhost:8082/login > /dev/null
+
+      - name: Enable the packaged plugin and verify it initializes
+        run: |
+          docker compose -f /tmp/mc-package/docker-compose.yml -p mc-package exec -T facturascripts sh -c '
+            cd /var/www/html && php84 -r "
+            define(\"FS_FOLDER\", \"/var/www/html\");
+            require \"vendor/autoload.php\";
+            require \"config.php\";
+            \FacturaScripts\Core\Kernel::init();
+            if (false === in_array(\"MultiCompany\", \FacturaScripts\Core\Plugins::enabled(), true)) {
+                \FacturaScripts\Core\Plugins::enable(\"MultiCompany\");
+            }
+            \FacturaScripts\Core\Plugins::deploy(true, true);
+            echo \"enabled and deployed\n\";
+            "'
+
+          curl -fsS http://localhost:8082/login > /dev/null
+
+          docker compose -f /tmp/mc-package/docker-compose.yml -p mc-package exec -T mariadb \
+            mariadb -u facturascripts -pfacturascripts facturascripts \
+            -e "show tables like 'multicompany_user_company';" | grep -q multicompany_user_company
+
+      - name: Stop the package environment
+        if: always()
+        run: docker compose -f /tmp/mc-package/docker-compose.yml -p mc-package down -v
+
   validate:
-    name: Blueprint and package validation
+    name: Blueprint, workflows and package validation
     runs-on: ubuntu-latest
 
     steps:
@@ -207,16 +451,11 @@ jobs:
           print('blueprint.json is valid')
           EOF
 
-      - name: Validate workflow files
+      - name: Lint GitHub Actions workflows
         run: |
-          pip install pyyaml
-          python3 - <<'EOF'
-          import glob, yaml
-          for path in glob.glob('.github/workflows/*.yml'):
-              with open(path) as handle:
-                  yaml.safe_load(handle)
-              print(path, 'is valid YAML')
-          EOF
+          curl -sSL https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz \
+            | tar -xz actionlint
+          ./actionlint -color
 
       - name: Build and inspect the package
         run: |
@@ -226,5 +465,9 @@ jobs:
           unzip -l dist/MultiCompany-1.0.zip | grep -q 'MultiCompany/Init.php'
           if unzip -l dist/MultiCompany-1.0.zip | grep -Eq 'MultiCompany/(Test|docs|\.github|docker)/'; then
             echo "Development files must not be packaged"
+            exit 1
+          fi
+          if unzip -l dist/MultiCompany-1.0.zip | grep -Eq 'MultiCompany/(Controller/MultiCompanyDemo|Lib/DemoData|Model/MultiCompanyDemoRecord)'; then
+            echo "Demo files must not be packaged"
             exit 1
           fi

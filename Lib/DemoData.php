@@ -8,28 +8,52 @@
 
 namespace FacturaScripts\Plugins\MultiCompany\Lib;
 
+use FacturaScripts\Core\Base\DataBase;
+use FacturaScripts\Core\DataSrc\Paises;
+use FacturaScripts\Core\Lib\Accounting\AccountingPlanImport;
+use FacturaScripts\Core\Lib\Calculator;
 use FacturaScripts\Core\Tools;
 use FacturaScripts\Core\Where;
 use FacturaScripts\Dinamic\Model\Almacen;
+use FacturaScripts\Dinamic\Model\Asiento;
 use FacturaScripts\Dinamic\Model\AttachedFile;
+use FacturaScripts\Dinamic\Model\Cliente;
+use FacturaScripts\Dinamic\Model\Cuenta;
 use FacturaScripts\Dinamic\Model\Ejercicio;
 use FacturaScripts\Dinamic\Model\Empresa;
+use FacturaScripts\Dinamic\Model\FacturaCliente;
+use FacturaScripts\Dinamic\Model\FormaPago;
+use FacturaScripts\Dinamic\Model\MultiCompanyDemoRecord;
 use FacturaScripts\Dinamic\Model\MultiCompanyUserCompany;
+use FacturaScripts\Dinamic\Model\Partida;
+use FacturaScripts\Dinamic\Model\Producto;
 use FacturaScripts\Dinamic\Model\Role;
 use FacturaScripts\Dinamic\Model\RoleAccess;
 use FacturaScripts\Dinamic\Model\RoleUser;
+use FacturaScripts\Dinamic\Model\Serie;
+use FacturaScripts\Dinamic\Model\Subcuenta;
 use FacturaScripts\Dinamic\Model\User;
 
 /**
  * Idempotent demo dataset used by the Docker environment and the Playground.
  *
- * It only creates fictional companies, users, assignments, exercises,
- * warehouses and branding. No real personal or accounting data is used, and
- * no email is ever sent.
+ * Every record it creates is registered in multicompany_demo. Records that
+ * are not registered there are never reused, renamed or modified, so a real
+ * company called "Atlántico Demo" or a real user called "contable" is safe.
  */
 final class DemoData
 {
     public const PASSWORD = 'Demo1234!';
+
+    private const DEMO_EMAIL_DOMAIN = 'multicompany.demo';
+    private const DEMO_PREFIX = 'mc_demo_';
+    private const ROLE_PAGES = [
+        'ListAlmacen',
+        'ListAsiento',
+        'ListEjercicio',
+        'ListFacturaCliente',
+        'ListFacturaProveedor',
+    ];
 
     /** @var array<int, array<string, string>> */
     private const COMPANIES = [
@@ -69,48 +93,265 @@ final class DemoData
     public static function install(): array
     {
         $messages = [];
-        $companies = [];
-        foreach (self::COMPANIES as $index => $data) {
-            $company = self::ensureCompany($data, 0 === $index);
-            if (null === $company) {
-                $messages[] = 'Could not create company: ' . $data['short'];
-                continue;
-            }
+        $createdFiles = [];
 
-            $companies[$data['key']] = $company;
-            self::ensureBranding($company, $data);
-            self::ensureExercise($company, $data['key']);
-            self::ensureWarehouse($company, $data);
-            $messages[] = 'Company ready: ' . $data['short'];
+        // create the demo registry table before opening the transaction
+        new MultiCompanyDemoRecord();
+
+        $dataBase = new DataBase();
+        $dataBase->connect();
+        if (false === $dataBase->beginTransaction()) {
+            throw new \RuntimeException('multicompany-demo-transaction-failed');
         }
 
-        self::ensureUser('contable', false, ['atlantico', 'teide'], $companies);
-        self::ensureUser('restringido', false, ['norte'], $companies);
-        self::ensureUser('sinempresa', false, [], $companies);
-        self::ensureRole();
-        $messages[] = 'Users ready: contable (Atlántico + Teide), restringido (Norte), sinempresa (none)';
+        try {
+            $companies = [];
+            $exercises = [];
+            foreach (self::COMPANIES as $data) {
+                $company = self::ensureCompany($data);
+                $companies[$data['key']] = $company;
+                self::ensureBranding($company, $data, $createdFiles);
+                $exercises[$data['key']] = self::ensureExercise($company, $data['key']);
+                self::ensureWarehouse($company, $data);
+                $messages[] = 'Company ready: ' . $company->nombrecorto;
+            }
+
+            $role = self::ensureRole();
+            self::ensureUser('contable', ['atlantico', 'teide'], $companies, $role);
+            self::ensureUser('restringido', ['norte'], $companies, $role);
+            self::ensureUser('sinempresa', [], $companies, $role);
+            $messages[] = 'Demo users ready: ' . self::DEMO_PREFIX . 'contable, '
+                . self::DEMO_PREFIX . 'restringido, ' . self::DEMO_PREFIX . 'sinempresa';
+
+            $messages = array_merge($messages, self::ensureAccountingEntries($companies, $exercises));
+            $messages = array_merge($messages, self::ensureCommercialDocuments($companies, $exercises));
+
+            $dataBase->commit();
+        } catch (\Throwable $exception) {
+            $dataBase->rollback();
+            foreach ($createdFiles as $file) {
+                if (is_file($file)) {
+                    @unlink($file);
+                }
+            }
+
+            Tools::log()->critical('multicompany-demo-failed');
+            throw $exception;
+        }
 
         return $messages;
     }
 
-    /**
-     * Creates a role with access to the pages used in the demo, so the demo
-     * users can browse company-scoped lists without being administrators.
-     */
-    private static function ensureRole(): void
+    /** Deletes only the records registered as demo data. Used by tests and the demo reset. */
+    public static function remove(): void
     {
-        $role = new Role();
-        if (false === $role->load('Demo')) {
-            $role = new Role();
-            $role->codrole = 'Demo';
-            $role->descripcion = 'MultiCompany demo';
-            $role->save();
+        $records = MultiCompanyDemoRecord::all();
+        $priority = [
+            'invoice' => 1, 'entry' => 2, 'user' => 3, 'role' => 4,
+            'customer' => 5, 'product' => 6, 'attachment' => 7, 'company' => 8,
+        ];
+        usort($records, static function ($first, $second) use ($priority) {
+            return ($priority[$first->entity] ?? 9) <=> ($priority[$second->entity] ?? 9);
+        });
+
+        foreach ($records as $record) {
+            $deleted = true;
+            try {
+                switch ($record->entity) {
+                    case 'attachment':
+                        $file = new AttachedFile();
+                        if ($file->load((int)$record->idrecord)) {
+                            $deleted = $file->delete();
+                        }
+                        break;
+
+                    case 'company':
+                        $company = new Empresa();
+                        if ($company->load((int)$record->idrecord)) {
+                            $deleted = $company->delete();
+                        }
+                        break;
+
+                    case 'customer':
+                        $customer = new Cliente();
+                        if ($customer->load($record->idrecord)) {
+                            $deleted = $customer->delete();
+                        }
+                        break;
+
+                    case 'entry':
+                        $entry = new Asiento();
+                        if ($entry->load((int)$record->idrecord)) {
+                            $deleted = $entry->delete();
+                        }
+                        break;
+
+                    case 'invoice':
+                        $invoice = new FacturaCliente();
+                        if ($invoice->load((int)$record->idrecord)) {
+                            $deleted = $invoice->delete();
+                        }
+                        break;
+
+                    case 'product':
+                        $product = new Producto();
+                        if ($product->load((int)$record->idrecord)) {
+                            $deleted = $product->delete();
+                        }
+                        break;
+
+                    case 'role':
+                        $role = new Role();
+                        if ($role->load($record->idrecord)) {
+                            $deleted = $role->delete();
+                        }
+                        break;
+
+                    case 'user':
+                        $user = new User();
+                        if ($user->load($record->idrecord)) {
+                            $deleted = $user->delete();
+                        }
+                        break;
+                }
+            } catch (\Throwable $exception) {
+                $deleted = false;
+            }
+
+            if ($deleted) {
+                $record->delete();
+            }
+        }
+    }
+
+    private static function ensureBranding(Empresa $company, array $data, array &$createdFiles): void
+    {
+        $company->mc_color = $data['color'];
+        $company->mc_label = $data['label'];
+        $company->mc_display_name = $data['short'];
+        $company->mc_idlogo = self::ensureLogo($data['key'], $data['logo'], $createdFiles);
+        if (false === $company->save()) {
+            throw new \RuntimeException('multicompany-demo-branding-save-failed');
+        }
+    }
+
+    private static function ensureCompany(array $data): Empresa
+    {
+        $registry = MultiCompanyDemoRecord::findRecord('company', $data['key']);
+        if (null !== $registry) {
+            $company = new Empresa();
+            if ($company->load((int)$registry->idrecord)) {
+                return $company;
+            }
         }
 
-        $pages = ['ListAlmacen', 'ListAsiento', 'ListEjercicio', 'ListFacturaCliente', 'ListFacturaProveedor'];
-        foreach ($pages as $page) {
+        $company = new Empresa();
+        $company->nombre = self::uniqueCompanyField('nombre', $data['name'], 100);
+        $company->nombrecorto = self::uniqueCompanyField('nombrecorto', $data['short'], 32);
+        $company->cifnif = self::uniqueCif($data['cif']);
+        $company->tipoidfiscal = 'CIF';
+        $company->regimeniva = 'General';
+        $company->codpais = 'ESP';
+        $company->ciudad = $data['city'];
+        $company->provincia = $data['city'];
+        $company->direccion = 'Calle Demo 1';
+        $company->codpostal = '38001';
+        $company->personafisica = false;
+
+        if (false === $company->save()) {
+            throw new \RuntimeException('multicompany-demo-company-save-failed');
+        }
+
+        MultiCompanyDemoRecord::remember('company', $data['key'], (string)$company->idempresa);
+
+        return $company;
+    }
+
+    private static function ensureExercise(Empresa $company, string $key): Ejercicio
+    {
+        $exercise = Ejercicio::findWhere([Where::eq('idempresa', $company->idempresa)]);
+        if (null !== $exercise) {
+            return $exercise;
+        }
+
+        $exercise = new Ejercicio();
+        $exercise->codejercicio = self::uniqueExerciseCode($key);
+        $exercise->idempresa = $company->idempresa;
+        $exercise->nombre = 'Ejercicio ' . date('Y');
+        $exercise->fechainicio = date('Y') . '-01-01';
+        $exercise->fechafin = date('Y') . '-12-31';
+        $exercise->longsubcuenta = 10;
+        if (false === $exercise->save()) {
+            throw new \RuntimeException('multicompany-demo-exercise-save-failed');
+        }
+
+        return $exercise;
+    }
+
+    private static function ensureLogo(string $key, string $fileName, array &$createdFiles): int
+    {
+        $registry = MultiCompanyDemoRecord::findRecord('attachment', $key);
+        if (null !== $registry) {
+            $file = new AttachedFile();
+            if ($file->load((int)$registry->idrecord) && is_file($file->getFullPath())) {
+                return (int)$file->idfile;
+            }
+        }
+
+        $source = FS_FOLDER . '/Plugins/MultiCompany/Assets/IMG/' . $fileName;
+        if (false === is_file($source)) {
+            return 0;
+        }
+
+        $targetName = 'mc-demo-' . $key . '-' . bin2hex(random_bytes(4)) . '.png';
+        $target = FS_FOLDER . '/MyFiles/' . $targetName;
+        Tools::folderCheckOrCreate(FS_FOLDER . '/MyFiles');
+        if (false === copy($source, $target)) {
+            throw new \RuntimeException('multicompany-demo-logo-copy-failed');
+        }
+
+        $file = new AttachedFile();
+        $file->path = $targetName;
+        $file->date = date('Y-m-d');
+        $file->hour = date('H:i:s');
+        if (false === $file->save()) {
+            @unlink($target);
+            throw new \RuntimeException('multicompany-demo-logo-save-failed');
+        }
+
+        $createdFiles[] = $file->getFullPath();
+        MultiCompanyDemoRecord::remember('attachment', $key, (string)$file->idfile);
+
+        return (int)$file->idfile;
+    }
+
+    private static function ensureRole(): Role
+    {
+        $registry = MultiCompanyDemoRecord::findRecord('role', 'demo');
+        $role = new Role();
+        if (null !== $registry && $role->load($registry->idrecord)) {
+            self::ensureRoleAccess($role);
+            return $role;
+        }
+
+        $role = new Role();
+        $role->codrole = self::uniqueRoleCode();
+        $role->descripcion = 'MultiCompany demo';
+        if (false === $role->save()) {
+            throw new \RuntimeException('multicompany-demo-role-save-failed');
+        }
+
+        MultiCompanyDemoRecord::remember('role', 'demo', $role->codrole);
+        self::ensureRoleAccess($role);
+
+        return $role;
+    }
+
+    private static function ensureRoleAccess(Role $role): void
+    {
+        foreach (self::ROLE_PAGES as $page) {
             $access = RoleAccess::findWhere([
-                Where::eq('codrole', 'Demo'),
+                Where::eq('codrole', $role->codrole),
                 Where::eq('pagename', $page),
             ]);
             if (null !== $access) {
@@ -118,155 +359,79 @@ final class DemoData
             }
 
             $access = new RoleAccess();
-            $access->codrole = 'Demo';
+            $access->codrole = $role->codrole;
             $access->pagename = $page;
             $access->allowexport = true;
             $access->allowupdate = false;
             $access->allowdelete = false;
             $access->allowimport = false;
-            $access->save();
-        }
-
-        foreach (['contable', 'restringido', 'sinempresa'] as $nick) {
-            $roleUser = RoleUser::findWhere([
-                Where::eq('codrole', 'Demo'),
-                Where::eq('nick', $nick),
-            ]);
-            if (null !== $roleUser) {
-                continue;
-            }
-
-            $roleUser = new RoleUser();
-            $roleUser->codrole = 'Demo';
-            $roleUser->nick = $nick;
-            $roleUser->save();
-        }
-    }
-
-    private static function ensureBranding(Empresa $company, array $data): void
-    {
-        $company->mc_color = $data['color'];
-        $company->mc_label = $data['label'];
-        $company->mc_display_name = $data['short'];
-        $company->mc_idlogo = self::ensureLogo($data['logo']);
-        $company->save();
-    }
-
-    private static function ensureCompany(array $data, bool $reuseDefault): ?Empresa
-    {
-        $company = Empresa::findWhere([Where::eq('nombre', $data['name'])]);
-        if (null !== $company) {
-            return $company;
-        }
-
-        $company = new Empresa();
-        if ($reuseDefault) {
-            // the wizard creates the first company; the demo renames it
-            $default = new Empresa();
-            if ($default->load((int)Tools::settings('default', 'idempresa', 1))) {
-                $company = $default;
+            if (false === $access->save()) {
+                throw new \RuntimeException('multicompany-demo-role-access-save-failed');
             }
         }
-
-        $company->nombre = $data['name'];
-        $company->nombrecorto = $data['short'];
-        $company->cifnif = $data['cif'];
-        $company->tipoidfiscal = 'CIF';
-        $company->regimeniva = $company->regimeniva ?: 'General';
-        $company->codpais = $company->codpais ?: 'ESP';
-        $company->ciudad = $data['city'];
-        $company->provincia = $company->provincia ?: $data['city'];
-        $company->direccion = $company->direccion ?: 'Calle Demo 1';
-        $company->codpostal = $company->codpostal ?: '38001';
-        $company->personafisica = false;
-
-        return $company->save() ? $company : null;
-    }
-
-    private static function ensureExercise(Empresa $company, string $key): void
-    {
-        $exercise = Ejercicio::findWhere([Where::eq('idempresa', $company->idempresa)]);
-        if (null !== $exercise) {
-            return;
-        }
-
-        $codes = ['atlantico' => 'AT26', 'teide' => 'TE26', 'norte' => 'NO26'];
-        $code = $codes[$key] ?? strtoupper(substr($key, 0, 2)) . '26';
-        if (null !== Ejercicio::find($code)) {
-            $code = strtoupper(substr($key, 0, 1)) . (string)random_int(10, 99);
-        }
-
-        $exercise = new Ejercicio();
-        $exercise->codejercicio = $code;
-        $exercise->idempresa = $company->idempresa;
-        $exercise->nombre = 'Ejercicio ' . date('Y');
-        $exercise->fechainicio = date('Y') . '-01-01';
-        $exercise->fechafin = date('Y') . '-12-31';
-        $exercise->longsubcuenta = 10;
-        $exercise->save();
-    }
-
-    private static function ensureLogo(string $fileName): int
-    {
-        $attached = AttachedFile::findWhere([Where::eq('filename', $fileName)]);
-        if (null !== $attached) {
-            return (int)$attached->idfile;
-        }
-
-        $source = FS_FOLDER . '/Plugins/MultiCompany/Assets/IMG/' . $fileName;
-        $target = FS_FOLDER . '/MyFiles/' . $fileName;
-        if (false === is_file($source) || false === Tools::folderCheckOrCreate(FS_FOLDER . '/MyFiles')) {
-            return 0;
-        }
-
-        if (false === copy($source, $target)) {
-            return 0;
-        }
-
-        $attached = new AttachedFile();
-        $attached->path = $fileName;
-        $attached->date = date('Y-m-d');
-        $attached->hour = date('H:i:s');
-
-        return $attached->save() ? (int)$attached->idfile : 0;
     }
 
     /** @param array<string, Empresa> $companies */
-    private static function ensureUser(string $nick, bool $admin, array $companyKeys, array $companies): void
+    private static function ensureUser(string $key, array $companyKeys, array $companies, Role $role): User
     {
+        $registry = MultiCompanyDemoRecord::findRecord('user', $key);
         $user = new User();
-        if (false === $user->load($nick)) {
-            $user = new User();
-            $user->nick = $nick;
-            $user->email = $nick . '@example.com';
-            $user->setPassword(self::PASSWORD);
-        }
-
-        $user->admin = $admin;
-        $user->enabled = true;
-        if (false === $admin) {
+        if (null !== $registry && $user->load($registry->idrecord) && self::isDemoUser($user)) {
+            $user->enabled = true;
+            $user->admin = false;
             $user->homepage = 'MultiCompanyHome';
-        }
-        $user->save();
+            if (false === $user->save()) {
+                throw new \RuntimeException('multicompany-demo-user-update-failed');
+            }
+        } else {
+            $user = new User();
+            $user->nick = self::uniqueUserNick(self::DEMO_PREFIX . $key);
+            $user->email = $user->nick . '@' . self::DEMO_EMAIL_DOMAIN;
+            $user->admin = false;
+            $user->enabled = true;
+            $user->homepage = 'MultiCompanyHome';
+            if (false === $user->setPassword(self::PASSWORD) || false === $user->save()) {
+                throw new \RuntimeException('multicompany-demo-user-save-failed');
+            }
 
-        foreach ($companyKeys as $key) {
-            if (false === isset($companies[$key])) {
+            MultiCompanyDemoRecord::remember('user', $key, $user->nick);
+        }
+
+        foreach ($companyKeys as $companyKey) {
+            if (false === isset($companies[$companyKey])) {
                 continue;
             }
 
             $assignment = MultiCompanyUserCompany::findWhere([
-                Where::eq('nick', $nick),
-                Where::eq('idempresa', $companies[$key]->idempresa),
+                Where::eq('nick', $user->nick),
+                Where::eq('idempresa', $companies[$companyKey]->idempresa),
             ]);
             if (null !== $assignment) {
                 continue;
             }
 
             $assignment = new MultiCompanyUserCompany();
-            $assignment->nick = $nick;
-            $assignment->idempresa = $companies[$key]->idempresa;
-            $assignment->save();
+            $assignment->nick = $user->nick;
+            $assignment->idempresa = $companies[$companyKey]->idempresa;
+            if (false === $assignment->save()) {
+                throw new \RuntimeException('multicompany-demo-assignment-save-failed');
+            }
         }
+
+        $roleUser = RoleUser::findWhere([
+            Where::eq('codrole', $role->codrole),
+            Where::eq('nick', $user->nick),
+        ]);
+        if (null === $roleUser) {
+            $roleUser = new RoleUser();
+            $roleUser->codrole = $role->codrole;
+            $roleUser->nick = $user->nick;
+            if (false === $roleUser->save()) {
+                throw new \RuntimeException('multicompany-demo-role-user-save-failed');
+            }
+        }
+
+        return $user;
     }
 
     private static function ensureWarehouse(Empresa $company, array $data): void
@@ -276,17 +441,322 @@ final class DemoData
             return;
         }
 
-        $codes = ['atlantico' => 'ALAT', 'teide' => 'ALTE', 'norte' => 'ALNO'];
-        $code = $codes[$data['key']] ?? strtoupper(substr($data['key'], 0, 2)) . 'AL';
-        if (null !== Almacen::find($code)) {
-            $code = strtoupper(substr($data['key'], 0, 1)) . (string)random_int(10, 99);
-        }
-
         $warehouse = new Almacen();
-        $warehouse->codalmacen = $code;
+        $warehouse->codalmacen = self::uniqueWarehouseCode($data['key']);
         $warehouse->idempresa = $company->idempresa;
         $warehouse->nombre = 'Almacén ' . $data['label'];
         $warehouse->ciudad = $data['city'];
-        $warehouse->save();
+        if (false === $warehouse->save()) {
+            throw new \RuntimeException('multicompany-demo-warehouse-save-failed');
+        }
+    }
+
+    /** @return string[] */
+    private static function ensureAccountingEntries(array $companies, array $exercises): array
+    {
+        $messages = [];
+        foreach ($companies as $key => $company) {
+            $exercise = $exercises[$key];
+            if (false === self::ensureExercisePlan($exercise)) {
+                $messages[] = 'Accounting plan not available for ' . $company->nombrecorto;
+                continue;
+            }
+
+            $existing = Asiento::findWhere([
+                Where::eq('idempresa', $company->idempresa),
+                Where::eq('concepto', 'MultiCompany demo entry'),
+            ]);
+            if (null !== $existing) {
+                continue;
+            }
+
+            $subaccounts = Subcuenta::all(
+                [Where::eq('codejercicio', $exercise->codejercicio)],
+                ['codsubcuenta' => 'ASC'],
+                0,
+                2
+            );
+            if (count($subaccounts) < 2) {
+                $messages[] = 'Not enough subaccounts for ' . $company->nombrecorto;
+                continue;
+            }
+
+            $entry = new Asiento();
+            $entry->codejercicio = $exercise->codejercicio;
+            $entry->idempresa = $company->idempresa;
+            $entry->fecha = date('Y-m-d');
+            $entry->concepto = 'MultiCompany demo entry';
+            $entry->importe = 100;
+            $entry->numero = '1';
+            if (false === $entry->save()) {
+                throw new \RuntimeException('multicompany-demo-entry-save-failed');
+            }
+
+            $rows = [
+                [$subaccounts[0], 100.0, 0.0],
+                [$subaccounts[1], 0.0, 100.0],
+            ];
+            foreach ($rows as [$subaccount, $debit, $credit]) {
+                $line = new Partida();
+                $line->idasiento = $entry->idasiento;
+                $line->codsubcuenta = $subaccount->codsubcuenta;
+                $line->concepto = 'MultiCompany demo entry';
+                $line->debe = $debit;
+                $line->haber = $credit;
+                if (false === $line->save()) {
+                    throw new \RuntimeException('multicompany-demo-entry-line-save-failed');
+                }
+            }
+
+            MultiCompanyDemoRecord::remember('entry', $key, (string)$entry->idasiento);
+            $messages[] = 'Accounting entry ready: ' . $company->nombrecorto;
+        }
+
+        return $messages;
+    }
+
+    /** @return string[] */
+    private static function ensureCommercialDocuments(array $companies, array $exercises): array
+    {
+        $customer = self::ensureDemoCustomer();
+        $product = self::ensureDemoProduct();
+        $serie = Serie::all([], ['codserie' => 'ASC'], 0, 1)[0] ?? null;
+
+        $messages = [];
+        foreach ($companies as $key => $company) {
+            if (null === $serie) {
+                $messages[] = 'No document series: invoices skipped';
+                break;
+            }
+
+            $payment = FormaPago::findWhere([Where::eq('idempresa', $company->idempresa)]);
+            $warehouse = Almacen::findWhere([Where::eq('idempresa', $company->idempresa)]);
+            if (null === $payment || null === $warehouse) {
+                $messages[] = 'Missing payment method or warehouse for ' . $company->nombrecorto;
+                continue;
+            }
+
+            $existing = FacturaCliente::findWhere([
+                Where::eq('idempresa', $company->idempresa),
+                Where::eq('observaciones', 'MultiCompany demo invoice'),
+            ]);
+            if (null !== $existing) {
+                continue;
+            }
+
+            $invoice = new FacturaCliente();
+            $invoice->setSubject($customer);
+            $invoice->codejercicio = $exercises[$key]->codejercicio;
+            $invoice->idempresa = $company->idempresa;
+            $invoice->codalmacen = $warehouse->codalmacen;
+            $invoice->codserie = $serie->codserie;
+            $invoice->codpago = $payment->codpago;
+            $invoice->fecha = date('Y-m-d');
+            $invoice->hora = date('H:i:s');
+            $invoice->numero = self::nextInvoiceNumber($exercises[$key]->codejercicio, $serie->codserie);
+            $invoice->observaciones = 'MultiCompany demo invoice';
+            if (false === $invoice->save()) {
+                $messages[] = 'Invoice could not be created for ' . $company->nombrecorto;
+                continue;
+            }
+
+            $line = $invoice->getNewLine();
+            $line->referencia = $product->referencia;
+            $line->descripcion = $product->descripcion;
+            $line->cantidad = 1;
+            $line->pvpunitario = 100;
+            if (false === $line->save()) {
+                $invoice->delete();
+                $messages[] = 'Invoice line could not be created for ' . $company->nombrecorto;
+                continue;
+            }
+
+            $lines = $invoice->getLines();
+            if (false === Calculator::calculate($invoice, $lines, true)) {
+                $messages[] = 'Invoice totals could not be calculated for ' . $company->nombrecorto;
+                continue;
+            }
+
+            MultiCompanyDemoRecord::remember('invoice', $key, (string)$invoice->idfactura);
+            $messages[] = 'Invoice ready: ' . $company->nombrecorto;
+        }
+
+        return $messages;
+    }
+
+    private static function ensureDemoCustomer(): Cliente
+    {
+        $registry = MultiCompanyDemoRecord::findRecord('customer', 'demo');
+        if (null !== $registry) {
+            $customer = new Cliente();
+            if ($customer->load($registry->idrecord)) {
+                return $customer;
+            }
+        }
+
+        $customer = new Cliente();
+        $customer->nombre = self::uniqueName('Cliente Demo MultiCompany', static function ($value) {
+            return Cliente::findWhere([Where::eq('nombre', $value)]);
+        });
+        $customer->razonsocial = $customer->nombre . ', S.L.';
+        $customer->cifnif = self::uniqueName('B38009999', static function ($value) {
+            return Cliente::findWhere([Where::eq('cifnif', $value)]);
+        });
+        $customer->tipoidfiscal = 'CIF';
+        $customer->regimeniva = 'General';
+        $customer->codpais = 'ESP';
+        $customer->email = 'demo-customer@example.com';
+        if (false === $customer->save()) {
+            throw new \RuntimeException('multicompany-demo-customer-save-failed');
+        }
+
+        MultiCompanyDemoRecord::remember('customer', 'demo', $customer->codcliente);
+
+        return $customer;
+    }
+
+    private static function ensureDemoProduct(): Producto
+    {
+        $registry = MultiCompanyDemoRecord::findRecord('product', 'demo');
+        if (null !== $registry) {
+            $product = new Producto();
+            if ($product->load($registry->idrecord)) {
+                return $product;
+            }
+        }
+
+        $product = new Producto();
+        $product->referencia = self::uniqueName('MC-DEMO-001', static function ($value) {
+            return Producto::findWhere([Where::eq('referencia', $value)]);
+        });
+        $product->descripcion = 'Producto demo MultiCompany';
+        $product->precio = 100;
+        $product->nostock = true;
+        if (false === $product->save()) {
+            throw new \RuntimeException('multicompany-demo-product-save-failed');
+        }
+
+        MultiCompanyDemoRecord::remember('product', 'demo', $product->idproducto);
+
+        return $product;
+    }
+
+    private static function ensureExercisePlan(Ejercicio $exercise): bool
+    {
+        if (Cuenta::count([Where::eq('codejercicio', $exercise->codejercicio)]) > 0) {
+            return true;
+        }
+
+        $file = FS_FOLDER . '/Core/Data/Codpais/' . Paises::default()->codpais . '/defaultPlan.csv';
+        if (false === is_file($file)) {
+            return false;
+        }
+
+        $import = new AccountingPlanImport();
+
+        return $import->importCSV($file, $exercise->codejercicio);
+    }
+
+    private static function nextInvoiceNumber(string $codejercicio, string $codserie): int
+    {
+        $rows = FacturaCliente::all([
+            Where::eq('codejercicio', $codejercicio),
+            Where::eq('codserie', $codserie),
+        ], ['numero' => 'DESC'], 0, 1);
+
+        return empty($rows) ? 1 : (int)$rows[0]->numero + 1;
+    }
+
+    private static function uniqueName(string $preferred, callable $exists): string
+    {
+        $value = $preferred;
+        $suffix = 0;
+        while (null !== $exists($value)) {
+            $suffix++;
+            $value = substr($preferred, 0, 60) . '-' . $suffix;
+        }
+
+        return $value;
+    }
+
+    private static function isDemoUser(User $user): bool
+    {
+        return str_starts_with((string)$user->nick, self::DEMO_PREFIX)
+            && str_ends_with((string)$user->email, '@' . self::DEMO_EMAIL_DOMAIN);
+    }
+
+    private static function uniqueCif(string $preferred): string
+    {
+        $cif = $preferred;
+        $suffix = 1;
+        while (null !== Empresa::findWhere([Where::eq('cifnif', $cif)])) {
+            $suffix++;
+            $cif = substr($preferred, 0, -strlen((string)$suffix)) . $suffix;
+        }
+
+        return $cif;
+    }
+
+    private static function uniqueCompanyField(string $field, string $preferred, int $maxLength): string
+    {
+        $value = $preferred;
+        $suffix = 1;
+        while (null !== Empresa::findWhere([Where::eq($field, $value)])) {
+            $suffix++;
+            $tail = ' (' . $suffix . ')';
+            $value = substr($preferred, 0, $maxLength - strlen($tail)) . $tail;
+        }
+
+        return $value;
+    }
+
+    private static function uniqueExerciseCode(string $key): string
+    {
+        $base = strtoupper(substr($key, 0, 2)) . substr(date('y'), -2);
+        $code = $base;
+        $suffix = 0;
+        while (null !== Ejercicio::find($code)) {
+            $suffix++;
+            $code = substr($base, 0, 3 - strlen((string)$suffix)) . $suffix;
+        }
+
+        return $code;
+    }
+
+    private static function uniqueRoleCode(): string
+    {
+        $code = 'MCDemo';
+        $suffix = 0;
+        while (null !== Role::find($code)) {
+            $suffix++;
+            $code = 'MCDemo' . $suffix;
+        }
+
+        return $code;
+    }
+
+    private static function uniqueUserNick(string $preferred): string
+    {
+        $nick = $preferred;
+        $suffix = 0;
+        while (null !== User::findWhere([Where::eq('nick', $nick)])) {
+            $suffix++;
+            $nick = $preferred . '_' . $suffix;
+        }
+
+        return $nick;
+    }
+
+    private static function uniqueWarehouseCode(string $key): string
+    {
+        $base = strtoupper(substr($key, 0, 2)) . 'D';
+        $code = $base;
+        $suffix = 0;
+        while (null !== Almacen::find($code)) {
+            $suffix++;
+            $code = substr($base, 0, 3 - strlen((string)$suffix)) . $suffix;
+        }
+
+        return $code;
     }
 }

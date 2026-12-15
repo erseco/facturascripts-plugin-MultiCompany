@@ -80,7 +80,8 @@ final class CompanyBranding
             $branding->label = (string)$company->nombrecorto;
         }
         $branding->logoPath = self::logoPath(
-            (int)(($company->mc_idlogo ?? 0) ?: $company->idlogo)
+            (int)($company->mc_idlogo ?? 0),
+            (int)$company->idlogo
         );
 
         return $branding;
@@ -101,17 +102,23 @@ final class CompanyBranding
         ];
     }
 
-    private static function logoPath(int $idfile): string
+    private static function logoPath(int $overrideId, int $nativeId): string
     {
-        if (empty($idfile)) {
-            return '';
+        if ($overrideId > 0) {
+            $publicPath = CompanyLogoStorage::fromAttachment($overrideId);
+            if ('' !== $publicPath) {
+                return $publicPath;
+            }
         }
 
-        $file = new AttachedFile();
-        if (false === $file->load($idfile) || empty($file->filename)) {
-            return '';
+        if ($nativeId > 0) {
+            $file = new AttachedFile();
+            if ($file->load($nativeId) && !empty($file->filename)) {
+                // short-lived token, never a permanent reusable URL
+                return $file->url('auto');
+            }
         }
 
-        return $file->url('download-permanent');
+        return '';
     }
 }

@@ -1,0 +1,9 @@
+{
+    "controllers": {
+        "MultiCompanyHome": "public"
+    },
+    "actions": {
+        "EditEmpresa": ["reset-multicompany-branding"],
+        "EditUser": ["assign-all-companies"]
+    }
+}

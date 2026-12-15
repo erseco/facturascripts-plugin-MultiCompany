@@ -1,7 +1,7 @@
 # Makefile for MultiCompany, a FacturaScripts plugin.
 # Docker is used for the development environment and the test suite.
 
-.PHONY: help up upd down pull build shell clean package enable-plugin rebuild deploy lint format test logs ps fresh check-docker
+.PHONY: help up upd down pull build shell clean package enable-plugin rebuild deploy lint format test test-e2e logs ps fresh check-docker
 
 # Define SED_INPLACE based on the operating system
 ifeq ($(shell uname), Darwin)
@@ -84,6 +84,13 @@ package:
 		--exclude='./phpunit-coverage.xml' --exclude='./codecov.yml' --exclude='./.php-cs-fixer.php' \
 		--exclude='./.php-cs-fixer.cache' --exclude='./Makefile' --exclude='./docker-compose.yml' \
 		--exclude='./blueprint.json' -cf - . | tar -xf - -C dist/stage/$(PLUGIN_NAME)
+	@# Demo-only code never ships in production packages
+	@rm -f dist/stage/$(PLUGIN_NAME)/Controller/MultiCompanyDemo.php \
+		dist/stage/$(PLUGIN_NAME)/View/MultiCompanyDemo.html.twig \
+		dist/stage/$(PLUGIN_NAME)/Lib/DemoData.php \
+		dist/stage/$(PLUGIN_NAME)/Model/MultiCompanyDemoRecord.php \
+		dist/stage/$(PLUGIN_NAME)/Table/multicompany_demo.xml
+	@rm -rf dist/stage/$(PLUGIN_NAME)/Assets/IMG
 	@$(SED_INPLACE) 's/^\(version[[:space:]]*=[[:space:]]*\).*$$/\1$(VERSION)/' dist/stage/$(PLUGIN_NAME)/facturascripts.ini
 	@rm -f dist/$(PLUGIN_NAME)-$(VERSION).zip
 	@cd dist/stage && zip -qr ../$(PLUGIN_NAME)-$(VERSION).zip $(PLUGIN_NAME)
@@ -139,6 +146,13 @@ test: check-docker upd
 	@echo ""
 	@echo "Tests completed!"
 
+# Run the Playwright browser suite against the running Docker environment
+test-e2e: check-docker upd
+	@echo "Running Playwright end-to-end tests..."
+	@cd Test/e2e && if [ ! -d node_modules ]; then npm install --no-audit --no-fund; fi
+	@cd Test/e2e && npx playwright test
+	@echo "End-to-end tests completed!"
+
 # View logs
 logs:
 	docker compose logs -f --tail=200
@@ -172,7 +186,8 @@ help:
 	@echo "  format            - Run PHP CS Fixer to automatically fix code style"
 	@echo ""
 	@echo "Testing:"
-	@echo "  test              - Run the test suite inside the container"
+	@echo "  test              - Run the PHPUnit suite inside the container"
+	@echo "  test-e2e          - Run the Playwright browser suite"
 	@echo ""
 	@echo "Plugin management:"
 	@echo "  enable-plugin     - Enable the plugin in FacturaScripts"

@@ -6,6 +6,34 @@ usa versiones compatibles con FacturaScripts (enteras o con un decimal).
 
 ## [Unreleased]
 
+### Seguridad
+
+- El token de selección de empresa usa un secreto de instalación exclusivo del
+  servidor (`MyFiles/multicompany.secret`) en lugar de la `logkey` que también
+  conoce el navegador. Los tokens `v1` se rechazan.
+- La selección se vincula al usuario, al hash de su `logkey` y a una generación
+  única; la caducidad por defecto pasa a 30 días configurables.
+- Política explícita de controladores y acciones: un prefijo `Edit`/`List` ya no
+  concede acceso. Los plugins pueden declararse en `multicompany.json`.
+- El estado de autorización distingue `ready`, `missing` y `error`; los fallos
+  producen 503 o denegación, nunca desactivación de las restricciones.
+- Las guardas de escritura validan la propiedad persistida original, rechazan
+  reasignaciones de empresa y cambios de ejercicio, asiento o documento padre.
+- El contexto de formulario lo emite el servidor (firmado y por generación de
+  selección), no JavaScript.
+- Los logotipos de branding se copian a una carpeta pública controlada y ya no
+  se sirven con tokens permanentes de la biblioteca de adjuntos.
+- El aprovisionamiento de demo usa registros propios registrados en
+  `multicompany_demo`, nunca reutiliza empresas, usuarios, roles o adjuntos
+  reales, y se excluye del ZIP de producción.
+
+### Añadido
+
+- Suite HTTP de seguridad con cookies y peticiones reales.
+- Suite de navegador Playwright (`make test-e2e`).
+- Compatibilidad SQLite en CI.
+- Documentación de matriz de aislamiento, secretos y política de controladores.
+
 ## [1.0] - 2026-12-15
 
 ### Añadido

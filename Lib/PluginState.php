@@ -11,36 +11,54 @@ namespace FacturaScripts\Plugins\MultiCompany\Lib;
 use FacturaScripts\Core\Base\DataBase;
 
 /**
- * Runtime checks shared by the gate and the company context.
+ * Runtime state of the plugin authorization storage.
+ *
+ * MISSING means the plugin table has not been created yet (installation or
+ * upgrade). ERROR means the database could not be queried, which must never
+ * be treated as "no restrictions".
  */
 final class PluginState
 {
-    private static $installed;
+    public const ERROR = 'error';
+    public const MISSING = 'missing';
+    public const READY = 'ready';
 
-    /**
-     * True when the plugin table exists. Until the plugin has been deployed
-     * there is no company restriction to apply, so the gate stays out of the
-     * way instead of locking everybody out of the application.
-     */
+    /** @var string|null */
+    private static $status;
+
     public static function isInstalled(): bool
     {
-        if (null !== self::$installed) {
-            return self::$installed;
+        return self::status() === self::READY;
+    }
+
+    public static function markError(string $message = ''): void
+    {
+        self::$status = self::ERROR;
+        if ('' !== $message) {
+            \FacturaScripts\Core\Tools::log()->critical('multicompany-state-error: ' . $message);
+        }
+    }
+
+    public static function reset(): void
+    {
+        self::$status = null;
+    }
+
+    public static function status(): string
+    {
+        if (null !== self::$status) {
+            return self::$status;
         }
 
         try {
             $dataBase = new DataBase();
             $dataBase->connect();
-            self::$installed = $dataBase->tableExists('multicompany_user_company');
+            self::$status = $dataBase->tableExists('multicompany_user_company') ? self::READY : self::MISSING;
         } catch (\Throwable $exception) {
-            self::$installed = false;
+            self::$status = self::ERROR;
+            \FacturaScripts\Core\Tools::log()->critical('multicompany-state-database-error');
         }
 
-        return self::$installed;
-    }
-
-    public static function reset(): void
-    {
-        self::$installed = null;
+        return self::$status;
     }
 }

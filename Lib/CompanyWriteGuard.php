@@ -31,4 +31,11 @@ final class CompanyWriteGuard
             return CompanyWritePolicy::check($this);
         };
     }
+
+    public function updateBefore(): Closure
+    {
+        return function () {
+            return CompanyWritePolicy::check($this);
+        };
+    }
 }

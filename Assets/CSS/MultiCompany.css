@@ -23,6 +23,10 @@
     line-height: 1;
 }
 
+.mc-company-switcher .mc-switcher-label {
+    max-width: 9rem;
+}
+
 .mc-company-switcher .mc-switcher-dot,
 .mc-option-dot {
     display: inline-block;
@@ -56,5 +60,24 @@
 @media (max-width: 575.98px) {
     .mc-company-switcher .dropdown-menu {
         min-width: 12rem;
+    }
+}
+
+@media (max-width: 991.98px) {
+    .mc-company-switcher .mc-switcher-label {
+        max-width: 5rem;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .mc-company-switcher .mc-switcher-label,
+    .mc-company-switcher .mc-switcher-dot {
+        display: none;
+    }
+
+    .mc-company-switcher .mc-switcher-logo,
+    .mc-company-switcher .mc-switcher-avatar {
+        width: 24px;
+        height: 24px;
     }
 }

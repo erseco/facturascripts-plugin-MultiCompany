@@ -38,6 +38,9 @@ class SelectCompany extends Controller
     public $isAdmin = false;
 
     /** @var string */
+    public $demoUrl = '';
+
+    /** @var string */
     public $logoutUrl = '';
 
     /** @var string */
@@ -84,6 +87,14 @@ class SelectCompany extends Controller
         );
         $this->logoutUrl = CompanyGate::url('login') . '?action=logout&multireqtoken='
             . $this->multiRequestProtection->newToken();
+
+        if (
+            $user->admin
+            && class_exists('\\FacturaScripts\\Plugins\\MultiCompany\\Controller\\MultiCompanyDemo')
+            && (bool)Tools::settings('MultiCompany', 'demo_enabled', false)
+        ) {
+            $this->demoUrl = CompanyGate::url('MultiCompanyDemo');
+        }
     }
 
     public function publicCore(&$response)
@@ -106,14 +117,14 @@ class SelectCompany extends Controller
         }
 
         $token = SelectionToken::create($companyId, (string)$this->user->nick, (string)$this->user->logkey);
-        setcookie(CompanyContext::COOKIE_NAME, $token, [
-            'expires' => 0,
-            'path' => CompanyContext::cookiePath(),
-            'httponly' => true,
-            'samesite' => 'Lax',
-            'secure' => $this->request->isSecure(),
-        ]);
-        CompanyContext::select($companyId, (string)$this->user->nick, (bool)$this->user->admin);
+        CompanyContext::storeToken($token, $this->request->isSecure());
+        $selection = SelectionToken::validate($token, (string)$this->user->nick, (string)$this->user->logkey);
+        CompanyContext::select(
+            $companyId,
+            (string)$this->user->nick,
+            (bool)$this->user->admin,
+            $selection['generation'] ?? ''
+        );
 
         if ($this->request->input('switch', '') === '1') {
             header('Location: ' . CompanyGate::url('MultiCompanyHome'));

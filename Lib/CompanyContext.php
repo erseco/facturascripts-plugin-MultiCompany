@@ -23,20 +23,38 @@ final class CompanyContext
 {
     public const COOKIE_NAME = 'fsMultiCompany';
 
-    /** @var array{company: int, nick: string, admin: bool}|null */
-    private static $current;
-
     /** @var array{nick: string, admin: bool}|null */
     private static $authenticated;
+
+    /** @var int */
+    private static $bypassDepth = 0;
+
+    /** @var array{company: int, nick: string, admin: bool, generation: string}|null */
+    private static $current;
+
+    /** @var string|null */
+    private static $failure;
 
     /** @var bool */
     private static $resolved = false;
 
-    /** @var array{company: int, nick: string, admin: bool}|null */
+    /** @var array{company: int, nick: string, admin: bool, generation?: string}|null */
     private static $testing;
 
-    /** @var bool */
-    private static $bypass = false;
+    public static function clearCookie(?bool $secure = null): void
+    {
+        if (headers_sent()) {
+            return;
+        }
+
+        setcookie(self::COOKIE_NAME, '', [
+            'expires' => time() - 3600,
+            'path' => self::cookiePath(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+            'secure' => $secure ?? self::isSecureRequest(),
+        ]);
+    }
 
     public static function companyId(): ?int
     {
@@ -49,14 +67,40 @@ final class CompanyContext
         return '' === $route ? '/' : $route;
     }
 
+    public static function failure(): ?string
+    {
+        self::resolve();
+        return self::$failure;
+    }
+
+    public static function formContext(): string
+    {
+        $current = self::get();
+        if (null === $current) {
+            return '';
+        }
+
+        return SelectionToken::formContext($current['company'], $current['generation']);
+    }
+
+    public static function generation(): ?string
+    {
+        return self::get()['generation'] ?? null;
+    }
+
     public static function get(): ?array
     {
-        if (self::$bypass) {
+        if (self::$bypassDepth > 0) {
             return null;
         }
 
         self::resolve();
         return self::$current;
+    }
+
+    public static function hasSelection(): bool
+    {
+        return null !== self::companyId();
     }
 
     public static function isAdmin(): bool
@@ -71,6 +115,11 @@ final class CompanyContext
         return self::$authenticated !== null;
     }
 
+    public static function isSecureRequest(): bool
+    {
+        return isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+    }
+
     public static function nick(): ?string
     {
         self::resolve();
@@ -79,8 +128,10 @@ final class CompanyContext
 
     public static function reset(): void
     {
-        self::$current = null;
         self::$authenticated = null;
+        self::$bypassDepth = 0;
+        self::$current = null;
+        self::$failure = null;
         self::$resolved = false;
         self::$testing = null;
     }
@@ -104,33 +155,70 @@ final class CompanyContext
     }
 
     /** Explicitly marks the company as selected, as the selection controller does after validation. */
-    public static function select(int $companyId, string $nick, bool $admin): void
+    public static function select(int $companyId, string $nick, bool $admin, string $generation = ''): void
     {
         self::$resolved = true;
+        self::$failure = null;
         self::$authenticated = ['nick' => $nick, 'admin' => $admin];
-        self::$current = ['company' => $companyId, 'nick' => $nick, 'admin' => $admin];
+        self::$current = [
+            'company' => $companyId,
+            'nick' => $nick,
+            'admin' => $admin,
+            'generation' => '' === $generation ? 'test' : $generation,
+        ];
     }
 
-    /** @param array{company: int, nick: string, admin: bool}|null $context */
+    /** @param array{company: int, nick: string, admin: bool, generation?: string}|null $context */
     public static function setForTesting(?array $context): void
     {
+        if (null !== $context) {
+            $context['generation'] = $context['generation'] ?? 'test';
+        }
+
         self::$testing = $context;
         self::$resolved = false;
+        self::$failure = null;
+    }
+
+    public static function storeToken(string $token, ?bool $secure = null): void
+    {
+        if (headers_sent()) {
+            return;
+        }
+
+        setcookie(self::COOKIE_NAME, $token, [
+            'expires' => 0,
+            'path' => self::cookiePath(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+            'secure' => $secure ?? self::isSecureRequest(),
+        ]);
+    }
+
+    public static function validateFormContext(string $value): bool
+    {
+        $current = self::get();
+        if (null === $current || '' === $value) {
+            return false;
+        }
+
+        return SelectionToken::validateFormContext($value, $current['company'], $current['generation']);
     }
 
     /**
      * Runs maintenance code without a company context (demo provisioning,
      * for example, which creates records for several companies at once).
+     * Nested calls restore the previous bypass state.
      *
      * @return mixed
      */
     public static function withoutContext(callable $callback)
     {
-        self::$bypass = true;
+        self::$bypassDepth++;
         try {
             return $callback();
         } finally {
-            self::$bypass = false;
+            self::$bypassDepth--;
         }
     }
 
@@ -143,7 +231,7 @@ final class CompanyContext
 
         if (null !== self::$testing) {
             self::$current = self::$testing;
-            self::$authenticated = null === self::$testing ? null : [
+            self::$authenticated = [
                 'nick' => self::$testing['nick'],
                 'admin' => self::$testing['admin'],
             ];
@@ -152,40 +240,60 @@ final class CompanyContext
 
         $nick = (string)($_COOKIE['fsNick'] ?? '');
         $logKey = (string)($_COOKIE['fsLogkey'] ?? '');
-        if ('' === $nick || '' === $logKey || false === PluginState::isInstalled()) {
+        if ('' === $nick || '' === $logKey) {
             return;
         }
 
-        $user = DbQuery::table('users')
-            ->select('nick,admin,enabled,logkey')
-            ->whereEq('nick', $nick)
-            ->first();
-        if (empty($user) || empty($user['enabled']) || false === hash_equals((string)$user['logkey'], $logKey)) {
-            return;
+        try {
+            $user = DbQuery::table('users')
+                ->select('nick,admin,enabled,logkey')
+                ->whereEq('nick', $nick)
+                ->first();
+            if (empty($user) || empty($user['enabled']) || false === hash_equals((string)$user['logkey'], $logKey)) {
+                return;
+            }
+
+            self::$authenticated = ['nick' => $nick, 'admin' => (bool)$user['admin']];
+
+            // without the assignment table no company selection can be trusted
+            if (false === PluginState::isInstalled()) {
+                return;
+            }
+
+            $token = (string)($_COOKIE[self::COOKIE_NAME] ?? '');
+            if ('' === $token) {
+                return;
+            }
+
+            $selection = SelectionToken::validate($token, $nick, (string)$user['logkey']);
+            if (null === $selection) {
+                return;
+            }
+
+            $company = DbQuery::table('empresas')
+                ->whereEq('idempresa', $selection['company'])
+                ->first();
+            if (empty($company)) {
+                return;
+            }
+
+            if (empty($user['admin']) && false === self::hasAssignment($nick, $selection['company'])) {
+                return;
+            }
+
+            self::$current = [
+                'company' => $selection['company'],
+                'nick' => $nick,
+                'admin' => (bool)$user['admin'],
+                'generation' => $selection['generation'],
+            ];
+        } catch (\Throwable $exception) {
+            // Never continue as if the user had no company restrictions.
+            self::$failure = 'multicompany-context-unavailable';
+            self::$current = null;
+            self::$authenticated = null;
+            Tools::log()->critical('multicompany-context-unavailable');
         }
-
-        self::$authenticated = ['nick' => $nick, 'admin' => (bool)$user['admin']];
-
-        $token = (string)($_COOKIE[self::COOKIE_NAME] ?? '');
-        if ('' === $token) {
-            return;
-        }
-
-        $companyId = SelectionToken::validate($token, $nick, (string)$user['logkey']);
-        if (null === $companyId) {
-            return;
-        }
-
-        $company = DbQuery::table('empresas')->whereEq('idempresa', $companyId)->first();
-        if (empty($company)) {
-            return;
-        }
-
-        if (empty($user['admin']) && false === self::hasAssignment($nick, $companyId)) {
-            return;
-        }
-
-        self::$current = ['company' => $companyId, 'nick' => $nick, 'admin' => (bool)$user['admin']];
     }
 
     private static function hasAssignment(string $nick, int $companyId): bool

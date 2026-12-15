@@ -25,6 +25,9 @@ class MultiCompanyDemo extends Controller
 {
     use ControllerAccessTrait;
 
+    /** @var bool */
+    public $error = false;
+
     /** @var string[] */
     public $messages = [];
 
@@ -45,7 +48,7 @@ class MultiCompanyDemo extends Controller
     {
         $this->prepareCore($response, $user, $permissions);
 
-        if (false === $user->admin) {
+        if (false === $user->admin || false === (bool)Tools::settings('MultiCompany', 'demo_enabled', false)) {
             $this->setTemplate(false);
             header('Location: ' . CompanyGate::url('MultiCompanyHome'));
             return;
@@ -53,22 +56,21 @@ class MultiCompanyDemo extends Controller
 
         if ('install' === $this->request->inputOrQuery('action', '')) {
             if ($this->validateFormToken()) {
-                $this->messages = CompanyContext::withoutContext(static function () {
-                    return DemoData::install();
-                });
-                Tools::log()->notice('multicompany-demo-ready');
+                try {
+                    $this->messages = CompanyContext::withoutContext(static function () {
+                        return DemoData::install();
+                    });
+                    Tools::log()->notice('multicompany-demo-ready');
 
-                // the demo changes companies: require a fresh selection afterwards
-                setcookie(CompanyContext::COOKIE_NAME, '', [
-                    'expires' => time() - 3600,
-                    'path' => CompanyContext::cookiePath(),
-                    'httponly' => true,
-                    'samesite' => 'Lax',
-                    'secure' => $this->request->isSecure(),
-                ]);
+                    // the demo changes companies: require a fresh selection afterwards
+                    CompanyContext::clearCookie($this->request->isSecure());
 
-                header('Location: ' . CompanyGate::url('SelectCompany'));
-                exit;
+                    header('Location: ' . CompanyGate::url('SelectCompany'));
+                    exit;
+                } catch (\Throwable $exception) {
+                    $this->error = true;
+                    Tools::log()->error('multicompany-demo-failed');
+                }
             }
         }
     }

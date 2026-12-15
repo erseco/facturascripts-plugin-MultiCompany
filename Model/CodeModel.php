@@ -12,6 +12,7 @@ use FacturaScripts\Core\Model\CodeModel as CoreCodeModel;
 use FacturaScripts\Core\Session;
 use FacturaScripts\Core\Where;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyContext;
+use FacturaScripts\Plugins\MultiCompany\Lib\ControllerPolicy;
 
 /**
  * Scopes select and autocomplete sources to the active company.
@@ -80,12 +81,19 @@ class CodeModel extends CoreCodeModel
 
     private static function activeCompanyForScoping(): ?int
     {
-        // administrators keep the native global selectors
-        if (Session::user()->admin) {
+        $companyId = CompanyContext::companyId();
+        if (null === $companyId) {
             return null;
         }
 
-        return CompanyContext::companyId();
+        // Administrative screens (companies, users, roles...) stay global.
+        // Business screens are always scoped, administrators included.
+        $controller = (string)Session::get('controllerName', '');
+        if ('' !== $controller && ControllerPolicy::isAdministrativeUi($controller)) {
+            return null;
+        }
+
+        return $companyId;
     }
 
     private static function scopeWhere(string $tableName, array $where): array

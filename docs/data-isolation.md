@@ -1,11 +1,32 @@
 # Inventario de aislamiento de datos
 
-Este documento clasifica los recursos de FacturaScripts que MultiCompany
-conoce y el tratamiento que aplica. «Protegido» significa que se aplica el
-contexto de empresa en el servidor; «compartido» que el esquema del núcleo no
-tiene empresa y no se puede separar sin modificar el núcleo.
+La fuente de verdad es `Lib/OwnershipRegistry.php`. Clasifica cada modelo como
+propiedad directa, indirecta, dato maestro compartido, administración global o
+no soportado. Ningún recurso se considera seguro por el mero hecho de no tener
+columna `idempresa`.
 
-## Propiedad directa de empresa (`idempresa` en la tabla)
+## Matriz de compatibilidad y aislamiento
+
+| Recurso | Propiedad | Protección lectura | Protección escritura | Limitaciones |
+|---|---|---|---|---|
+| Facturas, albaranes, pedidos y presupuestos de cliente/proveedor | Directa (`idempresa`) | Filtro antes de la consulta + ficha | Guarda de empresa y referencias | Totales por empresa; PDFs se generan del documento acotado |
+| Líneas de documentos | Indirecta (documento padre) | Filtro por padre | Guarda del padre y de la empresa | El padre debe existir y ser de la empresa |
+| Ejercicios | Directa | Filtro + ficha | Guarda de empresa | Series son globales en el núcleo |
+| Asientos | Directa | Filtro + ficha | Guarda de empresa + ejercicio | Datos contables heredados del ejercicio |
+| Partidas y pagos | Indirecta (`idasiento`) | Filtro por subconsulta al asiento | Guarda del asiento y su ejercicio | Sin `idempresa` propio |
+| Cuentas y subcuentas | Indirecta (`codejercicio`) | Filtro por ejercicios de la empresa | Guarda del ejercicio | Plan contable por ejercicio |
+| Recibos | Directa | Filtro + ficha | Guarda + referencias | `idfactura` se valida |
+| Cuentas bancarias, formas de pago, formatos y secuencias | Directa | Filtro + ficha | Guarda de empresa | Configuración por empresa |
+| Almacenes | Directa | Filtro + ficha | Guarda de empresa | - |
+| Stock (`Join\StockProducto`) | Indirecta (almacén) | Limitado a almacenes de la empresa | Sin escritura desde la vista | El join no tiene `idempresa` |
+| Clientes, proveedores, contactos | Compartido | Sin filtro (núcleo) | Permisos nativos | Saldos e historiales globales |
+| Productos, variantes, familias, fabricantes, tarifas | Compartido | Sin filtro (núcleo) | Permisos nativos | Stock acotado en las vistas de empresa |
+| Impuestos, divisas, países, provincias, ciudades, series, diarios, estados | Compartido | Sin filtro (núcleo) | Permisos nativos | Configuración global |
+| Usuarios, empresas, roles, páginas, ajustes, API keys | Administración | Permisos nativos | Permisos nativos + mínimo privilegio | `EditUser` de otro usuario se deniega a restringidos |
+| Archivos adjuntos (`attached_files`) | Administración/global | Biblioteca restringida | Permisos nativos | Sin empresa asociada |
+| Logotipos de branding | Copia pública controlada | Públicos por diseño | Solo administradores | Separados de los adjuntos de negocio |
+
+## Propiedad directa de empresa
 
 | Tabla | Protección |
 |---|---|
@@ -23,18 +44,17 @@ tiene empresa y no se puede separar sin modificar el núcleo.
 | `recibospagoscli`, `recibospagosprov` | Filtro de listado/ficha + guarda de escritura |
 | `regularizacionimpuestos` | Filtro de listado/ficha + guarda de escritura |
 | `secuencias_documentos` | Filtro de listado/ficha + guarda de escritura |
-| `users` | Administrativo: `idempresa` es la empresa predeterminada nativa, no propiedad |
+| `users` | Administrativo: `idempresa` es la empresa predeterminada nativa |
 
 ## Propiedad indirecta
 
 | Recurso | Relación | Protección |
 |---|---|---|
-| Líneas de documentos de venta/compra | `idfactura`, `idalbaran`, `idpedido`, `idpresupuesto` | Guarda valida el documento padre |
+| Líneas de documentos | `idfactura`, `idalbaran`, `idpedido`, `idpresupuesto` | Guarda valida el documento padre |
 | Partidas y pagos | `idasiento` | Guarda valida el asiento y su ejercicio |
 | Cuentas y subcuentas | `codejercicio` | Guarda valida el ejercicio |
 | Facturas y asientos | `codejercicio` | Guarda valida el ejercicio |
-| Recibos | Documento relacionado / empresa directa | Filtro/guarda |
-| Stock (`Join\StockProducto`) | `codalmacen` → almacén | Limitado a los almacenes de la empresa activa |
+| Stock | `codalmacen` | Vistas limitadas a almacenes de la empresa |
 
 ## Datos maestros compartidos
 
@@ -45,18 +65,26 @@ tiene empresa y no se puede separar sin modificar el núcleo.
 | `impuestos`, `divisas`, `paises`, `provincias`, `ciudades` | Catálogo global |
 | `series`, `diarios` | Configuración global del núcleo |
 | `estados_documentos` | Catálogo global |
-| `roles`, `roles_access`, `roles_users` | Autorización nativa de FacturaScripts |
+| `roles`, `roles_access`, `roles_users` | Autorización nativa |
 
 Se muestran a todas las empresas. No se duplican registros ni se añade
 `idempresa` a tablas del núcleo.
 
-## Archivos adjuntos y PDFs
+## Archivos y branding
 
 | Recurso | Comportamiento |
 |---|---|
-| `attached_files` | Biblioteca global; se bloquea su controlador y la búsqueda/subida desde widgets para no administradores |
-| `/MyFiles/*` | Servido por el núcleo con token de aplicación; no se puede atribuir a una empresa |
+| `attached_files` | Biblioteca global; controlador y búsqueda/subida de widgets restringidos a no administradores |
+| `/MyFiles/*` | Servido por el núcleo con token de instalación; no atribuible a empresa |
+| Logos de aplicación | Copiados a `MyFiles/Public/multicompany-branding/` con extensión de imagen validada |
 | PDFs generados | Se generan desde el documento acotado; el archivo resultante no lleva empresa |
+
+## Controladores
+
+`ControllerPolicy` clasifica controladores como públicos, compartidos, de
+empresa, administrativos o no soportados. `ActionPolicy` mantiene la lista de
+acciones nativas permitidas y admite declaraciones de terceros en
+`multicompany.json`. Lo desconocido se deniega a usuarios no administradores.
 
 ## Bloqueado o no soportado para usuarios restringidos
 

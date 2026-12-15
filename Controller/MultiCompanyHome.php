@@ -9,7 +9,6 @@
 namespace FacturaScripts\Plugins\MultiCompany\Controller;
 
 use FacturaScripts\Core\Base\Controller;
-use FacturaScripts\Core\Tools;
 use FacturaScripts\Core\Where;
 use FacturaScripts\Dinamic\Model\Asiento;
 use FacturaScripts\Dinamic\Model\Ejercicio;
@@ -34,6 +33,9 @@ class MultiCompanyHome extends Controller
 
     /** @var array */
     public $companies = [];
+
+    /** @var string */
+    public $deniedAction = '';
 
     /** @var string */
     public $deniedController = '';
@@ -76,6 +78,8 @@ class MultiCompanyHome extends Controller
         $this->companies = CompanyCatalog::forUser($user);
         $this->deniedController = preg_match('/^[a-zA-Z0-9_]+$/', (string)$this->request->query('denied', ''))
             ? (string)$this->request->query('denied', '') : '';
+        $this->deniedAction = preg_match('/^[a-zA-Z0-9_-]+$/', (string)$this->request->query('deniedAction', ''))
+            ? (string)$this->request->query('deniedAction', '') : '';
         $this->exercises = Ejercicio::all([Where::eq('idempresa', $companyId)]);
 
         if ($this->user->can('ListFacturaCliente')) {

@@ -39,7 +39,7 @@ final class SafeRedirectTest extends TestCase
             'javascript:alert(1)',
             'data:text/html,<script>alert(1)</script>',
             '/\\evil',
-            " /ListFacturaCliente",
+            ' /ListFacturaCliente',
             '/ListFacturaCliente%0d%0aLocation:%20https://evil.example',
             ] as $index => $target
         ) {

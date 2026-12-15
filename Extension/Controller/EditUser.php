@@ -14,6 +14,7 @@ use FacturaScripts\Core\Where;
 use FacturaScripts\Dinamic\Model\Empresa;
 use FacturaScripts\Dinamic\Model\MultiCompanyUserCompany;
 use FacturaScripts\Dinamic\Model\User;
+use FacturaScripts\Plugins\MultiCompany\Lib\PluginState;
 
 /**
  * Company assignment tab on the native user edit page.
@@ -23,7 +24,7 @@ class EditUser
     public function createViews(): Closure
     {
         return function () {
-            if (false === $this->user->admin) {
+            if (false === $this->user->admin || false === PluginState::isInstalled()) {
                 return;
             }
 

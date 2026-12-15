@@ -74,11 +74,29 @@ final class CompanyWriteGuardTest extends TestCase
         $warehouse = $this->createWarehouse($company);
         $this->useCompanyContext((int)$company->idempresa, 'tester', true);
 
+        $cookies = $_COOKIE;
+        $requestMethod = $_SERVER['REQUEST_METHOD'] ?? null;
+        $_COOKIE['fsNick'] = 'tester';
+        $_COOKIE['fsLogkey'] = 'test-logkey';
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_POST['multireqtoken'] = 'test-token';
         $_POST['multicompany_context'] = (string)((int)$company->idempresa + 100);
         $warehouse->nombre = 'Stale form';
 
-        $this->expectException(KernelException::class);
-        $warehouse->save();
+        try {
+            $warehouse->save();
+            self::fail('A stale form must be rejected');
+        } catch (KernelException $exception) {
+            self::assertSame(\FacturaScripts\Core\Tools::trans('multicompany-stale-form'), $exception->getMessage());
+        } finally {
+            $_COOKIE = $cookies;
+            $_POST = [];
+            if (null === $requestMethod) {
+                unset($_SERVER['REQUEST_METHOD']);
+            } else {
+                $_SERVER['REQUEST_METHOD'] = $requestMethod;
+            }
+        }
     }
 
     public function testEntryWithExerciseOfAnotherCompanyIsRejected(): void
@@ -122,6 +140,43 @@ final class CompanyWriteGuardTest extends TestCase
         $this->useCompanyContext((int)$second->idempresa, 'tester', true);
         $this->expectException(KernelException::class);
         $line->save();
+    }
+
+
+    public function testOwnershipCannotBeChangedInMemory(): void
+    {
+        $first = $this->createCompany('MGM');
+        $second = $this->createCompany('MGN');
+        $warehouse = $this->createWarehouse($first);
+
+        $this->useCompanyContext((int)$first->idempresa, 'tester', true);
+        $warehouse->idempresa = (int)$second->idempresa;
+
+        $this->expectException(KernelException::class);
+        $warehouse->save();
+    }
+
+    public function testParentReferenceCannotBeChanged(): void
+    {
+        $first = $this->createCompany('MGO');
+        $second = $this->createCompany('MGP');
+        $exerciseFirst = $this->createExercise($first);
+        $exerciseSecond = $this->createExercise($second);
+
+        $entry = new Asiento();
+        $entry->codejercicio = $exerciseFirst->codejercicio;
+        $entry->idempresa = $first->idempresa;
+        $entry->concepto = 'Original entry';
+        $entry->fecha = date('Y-m-d');
+        $entry->numero = '1';
+        self::assertTrue($entry->save());
+        $this->cleanup[] = $entry;
+
+        $this->useCompanyContext((int)$first->idempresa, 'tester', true);
+        $entry->codejercicio = $exerciseSecond->codejercicio;
+
+        $this->expectException(KernelException::class);
+        $entry->save();
     }
 
     private function createExercise(Empresa $company): Ejercicio

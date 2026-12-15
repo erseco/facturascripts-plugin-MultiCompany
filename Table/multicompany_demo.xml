@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Registry of records created by the MultiCompany demo. Demo-only: this
+    table and the code that uses it are excluded from production packages.
+-->
+<table>
+    <column>
+        <name>id</name>
+        <type>serial</type>
+        <null>NO</null>
+    </column>
+    <column>
+        <name>entity</name>
+        <type>character varying(20)</type>
+        <null>NO</null>
+    </column>
+    <column>
+        <name>reference</name>
+        <type>character varying(100)</type>
+        <null>NO</null>
+    </column>
+    <column>
+        <name>idrecord</name>
+        <type>character varying(50)</type>
+        <null>NO</null>
+    </column>
+    <column>
+        <name>created_at</name>
+        <type>timestamp</type>
+    </column>
+    <constraint>
+        <name>multicompany_demo_pkey</name>
+        <type>PRIMARY KEY (id)</type>
+    </constraint>
+    <constraint>
+        <name>multicompany_demo_unique</name>
+        <type>UNIQUE (entity, reference)</type>
+    </constraint>
+</table>

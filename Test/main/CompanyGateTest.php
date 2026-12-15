@@ -24,6 +24,8 @@ final class CompanyGateTest extends TestCase
     {
         self::assertTrue(CompanyGate::isControllerAllowedForRestricted('EditFacturaCliente'));
         self::assertTrue(CompanyGate::isControllerAllowedForRestricted('ListFacturaCliente'));
+        self::assertTrue(CompanyGate::isControllerAllowedForRestricted('ListCliente'));
+        self::assertTrue(CompanyGate::isControllerAllowedForRestricted('EditUser'));
         self::assertTrue(CompanyGate::isControllerAllowedForRestricted('MultiCompanyHome'));
         self::assertTrue(CompanyGate::isControllerAllowedForRestricted('SelectCompany'));
         self::assertFalse(CompanyGate::isControllerAllowedForRestricted('Dashboard'));
@@ -31,6 +33,7 @@ final class CompanyGateTest extends TestCase
         self::assertFalse(CompanyGate::isControllerAllowedForRestricted('ListAttachedFile'));
         self::assertFalse(CompanyGate::isControllerAllowedForRestricted('MegaSearch'));
         self::assertFalse(CompanyGate::isControllerAllowedForRestricted('AdminPlugins'));
+        self::assertFalse(CompanyGate::isControllerAllowedForRestricted('PluginMadeUpController'));
     }
 
     public function testUrlUsesRoute(): void

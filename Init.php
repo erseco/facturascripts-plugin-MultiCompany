@@ -12,12 +12,15 @@
 
 namespace FacturaScripts\Plugins\MultiCompany;
 
+use FacturaScripts\Core\Base\DataBase;
+use FacturaScripts\Core\Cache;
 use FacturaScripts\Core\Html;
+use FacturaScripts\Core\Session;
 use FacturaScripts\Core\Template\InitClass;
 use FacturaScripts\Core\Tools;
+use FacturaScripts\Plugins\MultiCompany\Extension\Controller\EditController as EditControllerExtension;
 use FacturaScripts\Plugins\MultiCompany\Extension\Controller\EditEmpresa as EditEmpresaExtension;
 use FacturaScripts\Plugins\MultiCompany\Extension\Controller\EditUser as EditUserExtension;
-use FacturaScripts\Plugins\MultiCompany\Extension\Controller\EditController as EditControllerExtension;
 use FacturaScripts\Plugins\MultiCompany\Extension\Controller\ListController as ListControllerExtension;
 use FacturaScripts\Plugins\MultiCompany\Extension\Model\Empresa as EmpresaExtension;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyBranding;
@@ -25,10 +28,8 @@ use FacturaScripts\Plugins\MultiCompany\Lib\CompanyCatalog;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyGate;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyWriteGuard;
 use FacturaScripts\Plugins\MultiCompany\Lib\DocumentConversionGuard;
+use FacturaScripts\Plugins\MultiCompany\Lib\OwnershipRegistry;
 use FacturaScripts\Plugins\MultiCompany\Lib\PluginState;
-use FacturaScripts\Core\Base\DataBase;
-use FacturaScripts\Core\Cache;
-use FacturaScripts\Core\Session;
 use Twig\TwigFunction;
 
 /**
@@ -97,7 +98,8 @@ class Init extends InitClass
                 new $class();
             }
         } catch (\Throwable $exception) {
-            // database not ready yet: the gate stays disabled until it is
+            // do not hide the failure: the gate will fail closed below
+            Tools::log()->critical('multicompany-table-init-failed');
         }
 
         PluginState::reset();
@@ -118,19 +120,10 @@ class Init extends InitClass
             return;
         }
 
-        $folder = Tools::folder('Dinamic', 'Model');
-        if (false === is_dir($folder)) {
-            return;
-        }
-
         self::$guardsLoaded = true;
         $guard = new CompanyWriteGuard();
-        foreach (Tools::folderScan($folder, false) as $file) {
-            if ('.php' !== substr($file, -4)) {
-                continue;
-            }
-
-            $class = '\\FacturaScripts\\Dinamic\\Model\\' . substr($file, 0, -4);
+        foreach (OwnershipRegistry::guardedModels() as $modelName) {
+            $class = '\\FacturaScripts\\Dinamic\\Model\\' . $modelName;
             if (
                 false === class_exists($class)
                 || false === is_subclass_of($class, \FacturaScripts\Core\Template\ModelClass::class)

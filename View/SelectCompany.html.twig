@@ -85,9 +85,11 @@
                        href="{{ asset('ListMultiCompanyUserCompany') }}">
                         <i class="fa-solid fa-users-gear me-1" aria-hidden="true"></i>{{ trans('user-company-assignments') }}
                     </a>
-                    <a class="btn btn-outline-secondary btn-sm me-2" href="{{ asset('MultiCompanyDemo') }}">
-                        <i class="fa-solid fa-flask me-1" aria-hidden="true"></i>{{ trans('multicompany-demo') }}
-                    </a>
+                    {% if fsc.demoUrl %}
+                        <a class="btn btn-outline-secondary btn-sm me-2" href="{{ fsc.demoUrl }}">
+                            <i class="fa-solid fa-flask me-1" aria-hidden="true"></i>{{ trans('multicompany-demo') }}
+                        </a>
+                    {% endif %}
                 {% endif %}
                 <a class="btn btn-link btn-sm" href="{{ fsc.logoutUrl }}">
                     <i class="fa-solid fa-right-from-bracket me-1" aria-hidden="true"></i>{{ trans('logout') }}

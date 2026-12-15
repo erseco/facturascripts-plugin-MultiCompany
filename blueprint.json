@@ -23,8 +23,8 @@
     ],
     "install": {
         "codpais": "ESP",
-        "empresa": "Atlántico Demo, S.L.",
-        "cifnif": "B38000001",
+        "empresa": "Empresa Base MultiCompany",
+        "cifnif": "B38000000",
         "tipoidfiscal": "CIF",
         "regimeniva": "General",
         "direccion": "Calle Demo 1",
@@ -98,5 +98,10 @@
                 "nostock": true
             }
         ]
+    },
+    "settings": {
+        "MultiCompany": {
+            "demo_enabled": "1"
+        }
     }
 }

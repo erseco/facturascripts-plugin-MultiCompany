@@ -12,6 +12,12 @@
                 {{ trans('multicompany-controller-not-available', {'%controller%': fsc.deniedController}) }}
             </div>
         {% endif %}
+        {% if fsc.deniedAction %}
+            <div class="alert alert-warning" role="alert">
+                <i class="fa-solid fa-ban me-2" aria-hidden="true"></i>
+                {{ trans('multicompany-action-denied', {'%action%': fsc.deniedAction}) }}
+            </div>
+        {% endif %}
 
         <div class="card shadow-sm mb-4 mc-company-hero"
              style="border-left: 6px solid {{ fsc.branding.color }};">

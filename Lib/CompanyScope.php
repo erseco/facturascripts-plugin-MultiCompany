@@ -9,6 +9,7 @@
 namespace FacturaScripts\Plugins\MultiCompany\Lib;
 
 use FacturaScripts\Core\KernelException;
+use FacturaScripts\Core\Lib\ExtendedController\EditView;
 use FacturaScripts\Core\Tools;
 use FacturaScripts\Core\Where;
 use FacturaScripts\Dinamic\Model\Ejercicio;
@@ -16,85 +17,146 @@ use FacturaScripts\Dinamic\Model\Ejercicio;
 /**
  * Server-side company scoping for the native list and edit controllers.
  *
- * List views of company-owned models are re-loaded with an extra idempresa
- * condition. Edit views are reloaded with the same condition, so a record of
- * another company cannot be opened by manipulating its code in the URL.
+ * Restrictions are prepared from createViews(), before the controller runs
+ * its data queries, and verified again after loading as defence in depth.
  */
 final class CompanyScope
 {
-    /** Models that are administrative configuration or plugin state, not company business data. */
-    private const EXEMPT_MODELS = [
-        'ApiKey',
-        'AttachedFile',
-        'CodeModel',
-        'Empresa',
-        'MultiCompanyUserCompany',
-        'Page',
-        'PageOption',
-        'Role',
-        'RoleUser',
-        'Settings',
-        'User',
-    ];
+    /** @var array<int, bool> */
+    private static $prepared = [];
 
     public static function isEnabled(): bool
     {
         return null !== CompanyContext::companyId();
     }
 
-    public static function isExempt($model): bool
+    /**
+     * Adds the company condition to a view before the controller loads data.
+     *
+     * @param mixed $view
+     */
+    public static function prepareView($view): void
     {
-        if (null === $model || false === method_exists($model, 'modelClassName')) {
-            return true;
+        $companyId = CompanyContext::companyId();
+        if (null === $companyId || null === $view->model || isset(self::$prepared[spl_object_id($view)])) {
+            return;
         }
 
-        return in_array($model->modelClassName(), self::EXEMPT_MODELS, true);
+        if (
+            $view instanceof EditView
+            || $view instanceof \FacturaScripts\Core\Lib\ExtendedController\EditListView
+        ) {
+            return;
+        }
+
+        self::$prepared[spl_object_id($view)] = true;
+
+        $model = $view->model;
+        if ($model instanceof \FacturaScripts\Dinamic\Model\Join\StockProducto) {
+            self::addWhere($view, [Where::in('codalmacen', self::warehouseSubquery($companyId))]);
+            return;
+        }
+
+        $modelName = self::modelName($model);
+        if (in_array($modelName, ['TarifaProducto', 'VarianteProducto'], true)) {
+            return;
+        }
+        if ('PartidaAsiento' === $modelName) {
+            return;
+        }
+
+        $ownership = OwnershipRegistry::forModel($modelName);
+        if (in_array($ownership, [OwnershipRegistry::ADMIN, OwnershipRegistry::SHARED], true)) {
+            return;
+        }
+
+        if ($ownership === OwnershipRegistry::UNSUPPORTED) {
+            if (false === CompanyContext::isAdmin()) {
+                throw new KernelException('AccessDenied', Tools::trans('multicompany-access-denied'));
+            }
+            return;
+        }
+
+        self::addWhere($view, OwnershipRegistry::companyWhere($modelName, $companyId));
     }
 
     /**
-     * Applies the active company to a view after the controller has loaded it.
+     * Verifies an already loaded view. Edit views cannot be filtered before
+     * loading, so their record is validated here before rendering or export.
      *
-     * @param mixed $controller
      * @param mixed $view
      */
-    public static function applyToView($controller, string $viewName, $view): void
+    public static function applyToView($view): void
     {
         $companyId = CompanyContext::companyId();
         if (null === $companyId || null === $view->model) {
             return;
         }
 
-        if ($view->model instanceof \FacturaScripts\Dinamic\Model\Join\StockProducto) {
-            self::scopeStockView($view, $companyId);
+        if ($view instanceof EditView) {
+            if ($view->model->exists()) {
+                CompanyWritePolicy::assertModelBelongsTo($view->model, $companyId);
+            }
             return;
         }
 
-        if (self::isExempt($view->model)) {
+        if ($view instanceof \FacturaScripts\Core\Lib\ExtendedController\EditListView) {
+            self::scopeEditListView($view, $companyId);
             return;
         }
 
-        if ($view->model->hasColumn('idempresa')) {
-            self::scopeViewByCompany($controller, $view, $companyId);
-            return;
-        }
-
-        if ($view->model->hasColumn('codejercicio') && !empty($view->model->codejercicio)) {
-            self::assertExercise($view->model->codejercicio, $companyId);
+        if (false === isset(self::$prepared[spl_object_id($view)])) {
+            self::prepareView($view);
+            if ($view instanceof \FacturaScripts\Core\Lib\ExtendedController\ListView) {
+                $view->loadData();
+            }
         }
     }
 
+    public static function isExempt($model): bool
+    {
+        if (null === $model) {
+            return true;
+        }
+
+        $ownership = OwnershipRegistry::forModel(self::modelName($model));
+
+        return in_array($ownership, [OwnershipRegistry::ADMIN, OwnershipRegistry::SHARED], true);
+    }
+
+    public static function modelName($model): string
+    {
+        if (method_exists($model, 'modelClassName')) {
+            return $model->modelClassName();
+        }
+
+        $parts = explode('\\', get_class($model));
+
+        return end($parts);
+    }
+
     /**
-     * Company condition for a model, or an empty array when the model is not
-     * directly company-owned.
+     * Company condition for a model, or an empty array when it is not
+     * directly or indirectly company-owned.
+     *
+     * @param mixed $model
+     *
+     * @return Where[]
      */
     public static function whereFor($model): array
     {
         $companyId = CompanyContext::companyId();
-        if (null === $companyId || self::isExempt($model) || false === $model->hasColumn('idempresa')) {
+        if (null === $companyId) {
             return [];
         }
 
-        return [Where::eq('idempresa', $companyId)];
+        $modelName = self::modelName($model);
+        $ownership = OwnershipRegistry::forModel($modelName);
+        if (in_array($ownership, [OwnershipRegistry::DIRECT, OwnershipRegistry::INDIRECT], true)) {
+            return OwnershipRegistry::companyWhere($modelName, $companyId);
+        }
+
+        return [];
     }
 
     public static function assertExercise(string $code, int $companyId): void
@@ -105,44 +167,41 @@ final class CompanyScope
         }
     }
 
-    /**
-     * Stock is company-owned through the warehouse, but the join view has no
-     * idempotent column. It is limited to the warehouses of the active company.
-     *
-     * @param mixed $view
-     */
-    private static function scopeStockView($view, int $companyId): void
+    /** @param Where[] $where */
+    private static function addWhere($view, array $where): void
     {
-        $codes = [];
-        foreach (\FacturaScripts\Dinamic\Model\Almacen::all([Where::eq('idempresa', $companyId)]) as $warehouse) {
-            $codes[] = $warehouse->codalmacen;
+        if (empty($where)) {
+            return;
         }
 
-        $view->loadData('', empty($codes) ? [Where::isNull('idstock')] : [Where::in('codalmacen', $codes)]);
+        foreach ($where as $condition) {
+            $view->where[] = $condition;
+        }
     }
 
-    /**
-     * @param mixed $controller
-     * @param mixed $view
-     */
-    private static function scopeViewByCompany($controller, $view, int $companyId): void
+    private static function scopeEditListView($view, int $companyId): void
     {
-        $where = Where::eq('idempresa', $companyId);
+        $modelName = self::modelName($view->model);
+        $ownership = OwnershipRegistry::forModel($modelName);
+        if (in_array($ownership, [OwnershipRegistry::ADMIN, OwnershipRegistry::SHARED], true)) {
+            return;
+        }
 
-        if ($view instanceof \FacturaScripts\Core\Lib\ExtendedController\EditView) {
-            if ($view->model->exists()) {
-                CompanyWritePolicy::assertModelBelongsTo($view->model, $companyId);
+        if ($ownership === OwnershipRegistry::UNSUPPORTED) {
+            if (false === CompanyContext::isAdmin()) {
+                throw new KernelException('AccessDenied', Tools::trans('multicompany-access-denied'));
             }
             return;
         }
 
-        if ($view instanceof \FacturaScripts\Core\Lib\ExtendedController\EditListView) {
-            // EditListView replaces the where array, so the parent filter is preserved explicitly
-            $view->where[] = $where;
-            $view->loadData();
-            return;
+        foreach (OwnershipRegistry::companyWhere($modelName, $companyId) as $condition) {
+            $view->where[] = $condition;
         }
+        $view->loadData();
+    }
 
-        $view->loadData('', [$where]);
+    private static function warehouseSubquery(int $companyId): string
+    {
+        return 'SELECT codalmacen FROM almacenes WHERE idempresa = ' . $companyId;
     }
 }

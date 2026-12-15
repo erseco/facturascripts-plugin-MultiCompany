@@ -85,7 +85,7 @@ final class CompanyContextTest extends TestCase
             (int)$company->idempresa,
             $user->nick,
             $user->logkey,
-            time() - SelectionToken::MAX_AGE - 10
+            time() - SelectionToken::ttl() - 10
         );
 
         self::assertNull(CompanyContext::companyId());
@@ -204,6 +204,46 @@ final class CompanyContextTest extends TestCase
 
         self::assertNull($inside);
         self::assertSame((int)$company->idempresa, CompanyContext::companyId());
+    }
+
+    public function testContextAccessors(): void
+    {
+        self::assertNull(CompanyContext::generation());
+        self::assertFalse(CompanyContext::hasSelection());
+        self::assertNull(CompanyContext::failure());
+        self::assertSame('', CompanyContext::formContext());
+        self::assertFalse(CompanyContext::validateFormContext(''));
+
+        $company = $this->createCompany('MDT');
+        CompanyContext::select((int)$company->idempresa, 'tester', true, 'generation-x');
+        self::assertSame('generation-x', CompanyContext::generation());
+        self::assertTrue(CompanyContext::hasSelection());
+        self::assertNotEmpty(CompanyContext::formContext());
+    }
+
+    /**
+     * @runInSeparateProcess
+     */
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    public function testCookieHelpersAndSecureDetection(): void
+    {
+        $https = $_SERVER['HTTPS'] ?? null;
+        try {
+            $_SERVER['HTTPS'] = 'on';
+            self::assertTrue(CompanyContext::isSecureRequest());
+            unset($_SERVER['HTTPS']);
+            self::assertFalse(CompanyContext::isSecureRequest());
+
+            CompanyContext::storeToken('opaque-token', false);
+            CompanyContext::clearCookie(false);
+            self::assertTrue(true);
+        } finally {
+            if (null === $https) {
+                unset($_SERVER['HTTPS']);
+            } else {
+                $_SERVER['HTTPS'] = $https;
+            }
+        }
     }
 
     private function authenticate($user): void

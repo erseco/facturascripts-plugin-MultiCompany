@@ -15,9 +15,10 @@ use FacturaScripts\Core\Tools;
  * Request gate executed from Init before the kernel dispatches a controller.
  *
  * It forces an explicit company selection for every authenticated browser
- * session, keeps restricted users inside controllers that are company-aware,
- * and refuses API access for non-administrator keys because the core API has
- * no company-context parameter.
+ * session, applies the explicit controller policy to restricted users, and
+ * fails closed when the authorization storage cannot be trusted. API access
+ * for non-administrator keys is refused because the core API has no company
+ * context parameter.
  */
 final class CompanyGate
 {
@@ -36,35 +37,32 @@ final class CompanyGate
         '/Updater',
     ];
 
+    /** Paths that stay available when the authorization storage is unavailable. */
+    private const MAINTENANCE_PREFIXES = [
+        '/Core/Assets/',
+        '/Dinamic/Assets/',
+        '/MyFiles/',
+        '/Plugins/',
+        '/cron',
+        '/deploy',
+        '/login',
+        '/node_modules/',
+        '/Updater',
+    ];
+
     /** Controllers an administrator can use before selecting a company. */
     private const ADMIN_RECOVERY_CONTROLLERS = [
         'AdminPlugins',
         'EditEmpresa',
         'EditUser',
         'ListEmpresa',
-        'ListMultiCompanyUserCompany',
         'ListUser',
         'MultiCompanyDemo',
     ];
 
-    /** Controllers that a non-administrator can use with a company selected. */
-    private const RESTRICTED_CONTROLLERS = [
-        'About',
-        'Login',
-        'MultiCompanyHome',
-        'Root',
-        'SelectCompany',
-    ];
-
-    /** Controllers that expose cross-company data even inside Edit/List pages. */
-    private const RESTRICTED_DENIED_CONTROLLERS = [
-        'EditAttachedFile',
-        'ListAttachedFile',
-    ];
-
     public function handle(): void
     {
-        if (PHP_SAPI === 'cli' || false === PluginState::isInstalled()) {
+        if (PHP_SAPI === 'cli') {
             return;
         }
 
@@ -73,7 +71,12 @@ final class CompanyGate
             return;
         }
 
-        if (str_starts_with($path, '/api')) {
+        if (PluginState::status() !== PluginState::READY) {
+            $this->handleUnavailableStorage($path);
+            return;
+        }
+
+        if ($this->isApiPath($path)) {
             $this->handleApi();
             return;
         }
@@ -84,12 +87,19 @@ final class CompanyGate
         }
 
         CompanyContext::get();
+        if (null !== CompanyContext::failure()) {
+            $this->respondUnavailable('context', $this->relativePath() ?? '');
+            return;
+        }
+
         if (false === CompanyContext::isAuthenticated()) {
             return;
         }
 
-        if (null !== CompanyContext::companyId()) {
+        if (CompanyContext::hasSelection()) {
             $this->checkSelectedCompanyPath($path);
+            CompanyDefaults::apply();
+            FormContextInjector::start();
             return;
         }
 
@@ -97,8 +107,7 @@ final class CompanyGate
             return;
         }
 
-        $target = $this->isGetRequest() ? $path : '';
-        $this->redirectToSelection($target);
+        $this->redirectToSelection($this->isGetRequest() ? $path : '');
     }
 
     public static function controllerFromPath(string $path): string
@@ -108,15 +117,7 @@ final class CompanyGate
 
     public static function isControllerAllowedForRestricted(string $controller): bool
     {
-        if (in_array($controller, self::RESTRICTED_DENIED_CONTROLLERS, true)) {
-            return false;
-        }
-
-        if (str_starts_with($controller, 'Edit') || str_starts_with($controller, 'List')) {
-            return true;
-        }
-
-        return in_array($controller, self::RESTRICTED_CONTROLLERS, true);
+        return ControllerPolicy::isAllowedForRestricted($controller);
     }
 
     public static function url(string $controller): string
@@ -133,12 +134,34 @@ final class CompanyGate
         }
 
         $controller = self::controllerFromPath($path);
-        if (self::isControllerAllowedForRestricted($controller)) {
-            return;
+        if (false === ControllerPolicy::isAllowedForRestricted($controller)) {
+            header('Location: ' . self::url('MultiCompanyHome') . '?denied=' . urlencode($controller));
+            exit;
         }
 
-        header('Location: ' . self::url('MultiCompanyHome') . '?denied=' . urlencode($controller));
-        exit;
+        $action = (string)($_POST['action'] ?? $_GET['action'] ?? '');
+        if (
+            strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'GET'
+            && false === ActionPolicy::isAllowed($controller, $action)
+        ) {
+            header('Location: ' . self::url('MultiCompanyHome') . '?deniedAction=' . urlencode($action));
+            exit;
+        }
+
+        if (in_array($controller, ['EditUser', 'EditUserTwoFactor'], true) && false === $this->isOwnUserEdition()) {
+            header('Location: ' . self::url('MultiCompanyHome') . '?denied=' . urlencode($controller));
+            exit;
+        }
+    }
+
+    private function isOwnUserEdition(): bool
+    {
+        $code = (string)($_POST['code'] ?? $_GET['code'] ?? '');
+        if ('' === $code) {
+            return true;
+        }
+
+        return $code === (string)CompanyContext::nick();
     }
 
     private function clearSelectionOnLogout(string $path): void
@@ -148,13 +171,7 @@ final class CompanyGate
             return;
         }
 
-        setcookie(CompanyContext::COOKIE_NAME, '', [
-            'expires' => time() - 3600,
-            'path' => CompanyContext::cookiePath(),
-            'httponly' => true,
-            'samesite' => 'Lax',
-            'secure' => $this->isSecure(),
-        ]);
+        CompanyContext::clearCookie($this->isSecure());
     }
 
     private function handleApi(): void
@@ -195,14 +212,64 @@ final class CompanyGate
         exit;
     }
 
+    private function handleUnavailableStorage(string $path): void
+    {
+        if ($this->isMaintenancePath($path)) {
+            $this->clearSelectionOnLogout($path);
+            return;
+        }
+
+        CompanyContext::get();
+        if (null !== CompanyContext::failure()) {
+            $this->respondUnavailable('context', $this->relativePath() ?? '');
+            return;
+        }
+
+        if (CompanyContext::isAdmin() && $this->isAdminRecoveryPath($path)) {
+            return;
+        }
+
+        $this->respondUnavailable(PluginState::status(), $path);
+    }
+
     private function isAdminRecoveryPath(string $path): bool
     {
-        return in_array(self::controllerFromPath($path), self::ADMIN_RECOVERY_CONTROLLERS, true);
+        $controller = self::controllerFromPath($path);
+        if ('MultiCompanyDemo' === $controller) {
+            return (bool)Tools::settings('MultiCompany', 'demo_enabled', false);
+        }
+
+        return in_array($controller, self::ADMIN_RECOVERY_CONTROLLERS, true);
+    }
+
+    private function isApiPath(string $path): bool
+    {
+        return $path === '/api' || str_starts_with($path, '/api/');
     }
 
     private function isExempt(string $path): bool
     {
-        foreach (self::EXEMPT_PREFIXES as $prefix) {
+        return $this->matchesPrefixes($path, self::EXEMPT_PREFIXES);
+    }
+
+    private function isGetRequest(): bool
+    {
+        return strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'GET';
+    }
+
+    private function isMaintenancePath(string $path): bool
+    {
+        return $this->matchesPrefixes($path, self::MAINTENANCE_PREFIXES);
+    }
+
+    private function isSecure(): bool
+    {
+        return isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+    }
+
+    private function matchesPrefixes(string $path, array $prefixes): bool
+    {
+        foreach ($prefixes as $prefix) {
             if (str_ends_with($prefix, '/')) {
                 if (str_starts_with($path, $prefix)) {
                     return true;
@@ -216,16 +283,6 @@ final class CompanyGate
         }
 
         return false;
-    }
-
-    private function isGetRequest(): bool
-    {
-        return strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'GET';
-    }
-
-    private function isSecure(): bool
-    {
-        return isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
     }
 
     private function redirectToSelection(string $target): void
@@ -253,5 +310,45 @@ final class CompanyGate
         }
 
         return '/' . ltrim($path, '/');
+    }
+
+    private function respondUnavailable(string $reason, string $path = ''): void
+    {
+        http_response_code(503);
+        header('Retry-After: 60');
+        header('Content-Type: text/html; charset=UTF-8');
+
+        if ($this->isApiPath($path)) {
+            header('Content-Type: application/json');
+            echo json_encode([
+                'status' => 'error',
+                'message' => Tools::trans('multicompany-unavailable'),
+            ]);
+            exit;
+        }
+
+        $title = htmlspecialchars(Tools::trans('multicompany-unavailable'), ENT_QUOTES, 'UTF-8');
+        $help = htmlspecialchars(
+            'context' === $reason
+                ? Tools::trans('multicompany-unavailable-context')
+                : Tools::trans('multicompany-unavailable-help'),
+            ENT_QUOTES,
+            'UTF-8'
+        );
+        $login = htmlspecialchars(self::url('login'), ENT_QUOTES, 'UTF-8');
+        $deploy = htmlspecialchars(self::url('deploy'), ENT_QUOTES, 'UTF-8');
+
+        echo '<!doctype html><html lang="es"><head><meta charset="utf-8">'
+            . '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            . '<meta name="robots" content="noindex"><title>' . $title . '</title>'
+            . '<style>body{font-family:system-ui,sans-serif;background:#f8f9fa;color:#212529;'
+            . 'display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0}'
+            . 'main{background:#fff;border-radius:.75rem;box-shadow:0 1rem 3rem rgba(0,0,0,.15);'
+            . 'max-width:34rem;padding:2rem}h1{font-size:1.35rem;margin-top:0}'
+            . 'a{color:#0d6efd}</style></head><body><main>'
+            . '<h1>' . $title . '</h1><p>' . $help . '</p>'
+            . '<p><a href="' . $login . '">Login</a> &middot; <a href="' . $deploy . '">Deploy</a></p>'
+            . '</main></body></html>';
+        exit;
     }
 }

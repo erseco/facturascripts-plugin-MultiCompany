@@ -35,6 +35,7 @@ final class CodeModelScopeTest extends TestCase
         $warehouseSecond = $this->createWarehouse($second);
 
         $this->useCompanyContext((int)$second->idempresa, 'tester', false);
+        \FacturaScripts\Core\Session::set('controllerName', 'EditFacturaCliente');
         $values = CodeModel::all('almacenes', 'codalmacen', 'nombre', false);
         $codes = array_map(static function ($item) {
             return $item->code;
@@ -60,6 +61,7 @@ final class CodeModelScopeTest extends TestCase
 
         $this->loginAs($admin);
         $this->useCompanyContext((int)$second->idempresa, $admin->nick, true);
+        \FacturaScripts\Core\Session::set('controllerName', 'EditUser');
         $values = CodeModel::all('almacenes', 'codalmacen', 'nombre', false);
         $codes = array_map(static function ($item) {
             return $item->code;
@@ -69,10 +71,32 @@ final class CodeModelScopeTest extends TestCase
         self::assertContains($warehouseSecond->codalmacen, $codes);
     }
 
+    public function testAdminIsScopedInsideBusinessControllers(): void
+    {
+        $admin = $this->createAdminUser();
+        $first = $this->createCompany('MKF');
+        $second = $this->createCompany('MKG');
+        $warehouseFirst = $this->createWarehouse($first);
+        $warehouseSecond = $this->createWarehouse($second);
+
+        $this->loginAs($admin);
+        $this->useCompanyContext((int)$second->idempresa, $admin->nick, true);
+        \FacturaScripts\Core\Session::set('controllerName', 'EditFacturaCliente');
+
+        $values = CodeModel::all('almacenes', 'codalmacen', 'nombre', false);
+        $codes = array_map(static function ($item) {
+            return $item->code;
+        }, $values);
+
+        self::assertContains($warehouseSecond->codalmacen, $codes);
+        self::assertNotContains($warehouseFirst->codalmacen, $codes);
+    }
+
     public function testSharedTablesAreNotFiltered(): void
     {
         $company = $this->createCompany('MKE');
         $this->useCompanyContext((int)$company->idempresa, 'tester', false);
+        \FacturaScripts\Core\Session::set('controllerName', 'EditFacturaCliente');
 
         $values = CodeModel::all('empresas', 'idempresa', 'nombre', false);
         self::assertNotEmpty($values);

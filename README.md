@@ -41,9 +41,14 @@ Login → Seleccionar empresa → Aplicación FacturaScripts
 - Se muestra siempre tras una sesión nueva, también al administrador.
 - No se preselecciona la empresa anterior ni la predeterminada.
 - La selección se conserva durante la navegación normal de esa sesión.
-- Al cerrar sesión (o al caducar la sesión) se pierde: el token de selección
-  está firmado con la `logkey` del usuario, que FacturaScripts renueva en cada
-  login y logout.
+- Al cerrar sesión (o al caducar la sesión) se pierde: el token de selección se
+  firma con un secreto de instalación exclusivo del servidor y se vincula a la
+  `logkey` del usuario, que FacturaScripts renueva en cada login y logout.
+- El secreto se genera aleatoriamente la primera vez y se guarda en
+  `MyFiles/multicompany.secret` (extensión no servible, permisos 0600). Nunca
+  se usa una credencial que el navegador también conozca.
+- La validez por defecto es de 30 días y se puede ajustar con
+  `FS_MULTICOMPANY_SELECTION_TTL` en `config.php`.
 - Un acceso directo por URL antes de seleccionar se redirige a la pantalla de
   selección; el destino seguro se conserva.
 - Los usuarios sin ninguna empresa autorizada ven un mensaje claro y pueden
@@ -94,6 +99,49 @@ permite:
 El cambio se hace mediante una petición POST autenticada y protegida con el
 token CSRF nativo. El identificador de empresa enviado por el navegador se
 valida siempre en el servidor.
+
+## Política de controladores y acciones
+
+No se usa el prefijo del nombre (`Edit*`, `List*`) como frontera de
+autorización. Cada controlador se clasifica explícitamente como público,
+compartido, de empresa, administrativo o no soportado:
+
+- Un controlador de empresa se acota por la empresa activa.
+- Un controlador de datos maestros compartidos conserva el comportamiento
+  nativo del núcleo.
+- Un controlador administrativo queda sujeto a los permisos nativos; para no
+  administradores se aplica mínimo privilegio (salvo las páginas de autoservicio
+  del propio usuario).
+- Un controlador desconocido se deniega a usuarios no administradores.
+
+Las acciones de escritura no listadas también se deniegan a usuarios
+restringidos. Los plugins compatibles pueden declarar controladores y acciones
+en un archivo `multicompany.json` en la raíz de su plugin:
+
+```json
+{
+  "controllers": { "EditFoo": "company", "ListBar": "shared" },
+  "actions": { "EditFoo": ["custom-action"], "*": ["shared-action"] }
+}
+```
+
+## Datos de demostración
+
+La demo (tres empresas ficticias, usuarios, ejercicios, almacenes, asientos y
+facturas) es código de desarrollo. Se separa de la funcionalidad de producción:
+
+- Se excluye del ZIP de producción (controlador, vista, aprovisionador, modelo
+  de registro y tabla de demo).
+- Solo se habilita con la configuración explícita `MultiCompany.demo_enabled`
+  y, en el Playground, desde la pantalla de selección.
+- Nunca reutiliza ni modifica empresas, usuarios, roles o adjuntos reales: cada
+  registro que crea queda registrado en `multicompany_demo` y se identifica por
+  su nombre o prefijo.
+- Es idempotente: ejecutarla de nuevo reutiliza sus propios registros y no
+  duplica datos.
+- Si hay colisiones de nombres crea registros nuevos con sufijo, nunca toca los
+  existentes.
+- Cualquier fallo revierte la transacción y se informa; no se ignoran errores.
 
 ## Identidad visual por empresa
 
@@ -219,26 +267,31 @@ make logs        # logs en directo
 make lint        # PHP CodeSniffer
 make format      # PHP CS Fixer
 make test        # PHPUnit dentro del contenedor
+make test-e2e    # Playwright contra el entorno en marcha
 make deploy      # redespliega plugins y reconstruye Dinamic
 make package VERSION=1.0   # genera dist/MultiCompany-1.0.zip
 ```
 
 Credenciales del entorno de desarrollo: `admin/admin`. Los usuarios de
-demostración (`contable`, `restringido`, `sinempresa`) usan `Demo1234!`.
+demostración (`mc_demo_contable`, `mc_demo_restringido`, `mc_demo_sinempresa`)
+usan `Demo1234!`.
 
 ## Pruebas
 
-- Pruebas unitarias de validación de color, contraste, tokens de selección y
-  redirecciones seguras.
+- Pruebas unitarias de validación de color, contraste, tokens de selección,
+  secreto de instalación, política de controladores y redirecciones seguras.
 - Pruebas de integración contra una instalación real de FacturaScripts:
   permisos, revocación, contexto de sesión, filtrado de listados, IDOR,
-  guardas de escritura de empresa cruzada y formularios obsoletos.
+  guardas de escritura de empresa cruzada, formularios obsoletos y
+  aprovisionamiento seguro de la demo.
+- Pruebas HTTP de seguridad con cookies y peticiones reales contra el servidor
+  en marcha (login, selección, manipulación de cookie, logout, denegaciones,
+  API, contexto de formulario).
+- Suite de navegador con Playwright (`make test-e2e`): autenticación, selección
+  obligatoria, tarjetas, branding, selector global, configuraciones de
+  administrador, formularios obsoletos entre pestañas, logout y móvil.
 - Cobertura mínima aplicada en CI sobre la lógica de seguridad (`Lib`, `Model`
   e `Init`), con un umbral del 90 %.
-- La interfaz se ha verificado con Playwright contra el entorno Docker
-  (selección obligatoria, cambio de empresa, branding, pestañas de
-  administración, listados acotados y vista móvil); la suite automatizada de
-  CI cubre el comportamiento del servidor.
 
 ## Empaquetado y release
 
@@ -259,15 +312,22 @@ Playground no permite crear empresas ni usuarios desde el esquema del
 blueprint, así que tras el login automático el administrador llega a la
 pantalla de selección de empresa y puede crear los datos de demostración
 (Atlántico, Teide y Norte) desde el botón **Datos de demostración**. Es un paso
-explícito: no se crean datos de demostración automáticamente.
+explícito: no se crean datos de demostración automáticamente. El Playground
+carga el archivo del repositorio, que sí incluye el código de demo; el ZIP de
+producción no lo incluye.
 
 ## Limitaciones conocidas
 
 - La API del núcleo no tiene parámetro de contexto de empresa: las claves API
   de usuarios no administradores se rechazan mientras MultiCompany está activo.
 - La biblioteca global de archivos adjuntos no está aislada por empresa; se
-  restringe para no administradores, pero una URL de archivo ya conocida no
-  se puede atribuir a una empresa.
+  restringe para no administradores. Los logotipos de branding se copian a una
+  carpeta pública propia y nunca se sirven con un token permanente de la
+  biblioteca, pero una URL de archivo de negocio ya conocida sigue siendo una
+  limitación del núcleo.
+- Los controladores no incluidos en la política explícita se bloquean a no
+  administradores. Los plugins de terceros pueden declarar sus controladores y
+  acciones en un archivo `multicompany.json`.
 - Los controladores globales (por ejemplo el panel de inicio o los informes
   contables agregados) no están acotados por empresa; para usuarios no
   administradores se redirigen a una página segura.
