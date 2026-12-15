@@ -286,7 +286,7 @@ El detalle completo está en [`docs/data-isolation.md`](docs/data-isolation.md).
 
 ## Requisitos
 
-- FacturaScripts desde 2026.65. Se comprueban versiones concretas en Docker y CI.
+- FacturaScripts 2026 o superior. Se comprueban versiones concretas en Docker y CI.
 - PHP 8.1 o superior (matriz de CI: 8.1, 8.2, 8.3, 8.4 y 8.5).
 - MySQL o MariaDB (verificado) y SQLite (verificado en CI contra la rama de
   soporte SQLite del núcleo, que es la que usa el Playground).

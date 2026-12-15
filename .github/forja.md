@@ -12,4 +12,4 @@ El perfil contable puede emitir facturas, registrar compras, cobrar y pagar reci
 
 No es una solución completa de aislamiento multi-tenant: los datos maestros se comparten y los adjuntos de negocio no están separados por empresa. Para inquilinos que no confían entre sí, usa instalaciones independientes.
 
-Requiere FacturaScripts 2026.65 o superior y PHP 8.1 o superior. Licencia LGPL 3 o posterior.
+Requiere FacturaScripts 2026 o superior y PHP 8.1 o superior. Licencia LGPL 3 o posterior.
