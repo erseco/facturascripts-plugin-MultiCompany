@@ -8,7 +8,6 @@
 
 namespace FacturaScripts\Plugins\MultiCompany\Lib;
 
-use FacturaScripts\Core\Plugins;
 use FacturaScripts\Core\Tools;
 use FacturaScripts\Core\Where;
 use FacturaScripts\Dinamic\Model\Ejercicio;
@@ -65,9 +64,6 @@ final class ActionPolicy
         'exercise' => Ejercicio::class,
         'idformat' => FormatoDocumento::class,
     ];
-
-    /** @var array<string, string[]>|null */
-    private static $declared;
 
     public static function isAllowed(
         string $controller,
@@ -183,30 +179,15 @@ final class ActionPolicy
     /** @return array<string, string[]> */
     private static function declarations(): array
     {
-        if (null !== self::$declared) {
-            return self::$declared;
-        }
-
-        self::$declared = [];
-        foreach (Plugins::enabled() as $pluginName) {
-            $file = FS_FOLDER . '/Plugins/' . $pluginName . '/multicompany.json';
-            if (false === is_file($file)) {
-                continue;
-            }
-
-            $data = json_decode((string)file_get_contents($file), true);
-            foreach ((array)($data['actions'] ?? []) as $controller => $actions) {
-                if (false === is_string($controller) || false === is_array($actions)) {
-                    continue;
-                }
-                foreach ($actions as $action) {
-                    if (is_string($action) && '' !== $action) {
-                        self::$declared[$controller][] = $action;
-                    }
+        $declared = [];
+        foreach (PluginDeclarations::get('actions') as $controller => $actions) {
+            foreach (is_array($actions) ? $actions : [] as $action) {
+                if (is_string($controller) && is_string($action) && '' !== $action) {
+                    $declared[$controller][] = $action;
                 }
             }
         }
 
-        return self::$declared;
+        return $declared;
     }
 }

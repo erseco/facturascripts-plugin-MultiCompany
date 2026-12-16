@@ -124,15 +124,33 @@ los permisos nativos; en los controladores de empresa se comprueba además que
 la empresa, el ejercicio y el registro de la petición sean de la empresa
 activa. Los controladores de otros plugins tienen las acciones genéricas de los
 controladores base y las que declaren. Los plugins compatibles pueden declarar
-controladores y acciones en un archivo `multicompany.json` en la raíz de su
-plugin:
+sus modelos, controladores y acciones en un archivo `multicompany.json` en la
+raíz de su plugin:
 
 ```json
 {
-  "controllers": { "EditFoo": "company", "ListBar": "shared" },
+  "models": {
+    "Foo": "company",
+    "FooLine": { "parent": "Foo", "key": "idfoo" },
+    "Bar": "shared"
+  },
+  "controllers": { "FooDashboard": "company" },
   "actions": { "EditFoo": ["custom-action"], "*": ["shared-action"] }
 }
 ```
+
+- `models`: de quién son los datos. `company` exige una columna `idempresa` o
+  `codejercicio` en la tabla; `{"parent", "key"}` hereda la empresa del registro
+  padre; `shared` son datos comunes a todas las empresas y `admin`, datos de
+  administración. Los listados de esos modelos se filtran por la empresa activa
+  y sus escrituras pasan por las mismas comprobaciones que los del núcleo. Un
+  modelo sin declarar no se muestra a los usuarios restringidos: nunca se
+  adivina su empresa por el nombre de una columna, y un plugin no puede
+  reclasificar un modelo del núcleo.
+- `controllers`: solo hace falta para las páginas que no siguen la convención
+  `EditFoo` / `ListFoo`; esas toman la política de su modelo.
+- `actions`: las acciones propias que no sean las genéricas de los controladores
+  base.
 
 Una declaración de compatibilidad expresa lo que afirma el autor del plugin.
 Revisa sus consultas y permisos antes de confiar en ella. Las escrituras SQL

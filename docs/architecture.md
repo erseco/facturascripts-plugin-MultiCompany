@@ -109,14 +109,17 @@ Los plugins compatibles pueden añadir `multicompany.json` en su raíz:
 
 ```json
 {
-  "controllers": { "EditFoo": "company", "ListBar": "shared" },
+  "models": { "Foo": "company", "FooLine": { "parent": "Foo", "key": "idfoo" }, "Bar": "shared" },
+  "controllers": { "FooDashboard": "company" },
   "actions": { "EditFoo": ["custom-action"], "*": ["shared-action"] }
 }
 ```
 
-`ControllerPolicy` y `ActionPolicy` leen estas declaraciones de los plugins
-activos. Un controlador o una acción no declarados se consideran no
-soportados para usuarios restringidos.
+`PluginDeclarations` las lee de los plugins activos. `OwnershipRegistry`
+clasifica los modelos declarados igual que los del núcleo (filtro antes de
+consultar y guarda de escritura), y `ControllerPolicy` deduce la política de
+`EditFoo` y `ListFoo` a partir de la de `Foo`. Un modelo, un controlador o una
+acción sin declarar se consideran no soportados para usuarios restringidos.
 
 ## Ciclo de vida
 

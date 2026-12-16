@@ -8,8 +8,6 @@
 
 namespace FacturaScripts\Plugins\MultiCompany\Lib;
 
-use FacturaScripts\Core\Plugins;
-
 /**
  * Explicit authorization policy for controllers.
  *
@@ -49,9 +47,6 @@ final class ControllerPolicy
 
     /** ...except these ones, which rely on the native ownership rules (own user only). */
     private const SELF_SERVICE_CONTROLLERS = ['EditUser', 'EditUserTwoFactor'];
-
-    /** @var array<string, string> */
-    private static $declared;
 
     /** @var array<string, string> */
     private static $registered = [];
@@ -109,10 +104,8 @@ final class ControllerPolicy
             return $declared[$controller];
         }
 
-        if (
-            preg_match('/^(Edit|List)([A-Za-z0-9_]+)$/D', $controller, $matches)
-            && is_file(FS_FOLDER . '/Core/Controller/' . $controller . '.php')
-        ) {
+        // EditFoo and ListFoo follow the ownership of Foo: a core model or one a plugin declares
+        if (preg_match('/^(Edit|List)([A-Za-z0-9_]+)$/D', $controller, $matches)) {
             switch (OwnershipRegistry::forModel($matches[2])) {
                 case OwnershipRegistry::DIRECT:
                 case OwnershipRegistry::INDIRECT:
@@ -141,26 +134,14 @@ final class ControllerPolicy
     /** @return array<string, string> */
     private static function declarations(): array
     {
-        if (null !== self::$declared) {
-            return self::$declared;
-        }
-
-        self::$declared = [];
-        foreach (Plugins::enabled() as $pluginName) {
-            $file = FS_FOLDER . '/Plugins/' . $pluginName . '/multicompany.json';
-            if (false === is_file($file)) {
-                continue;
-            }
-
-            $data = json_decode((string)file_get_contents($file), true);
-            foreach ((array)($data['controllers'] ?? []) as $controller => $policy) {
-                if (is_string($controller) && is_string($policy) && self::isValidPolicy($policy)) {
-                    self::$declared[self::normalize($controller)] = $policy;
-                }
+        $declared = [];
+        foreach (PluginDeclarations::get('controllers') as $controller => $policy) {
+            if (is_string($controller) && is_string($policy) && self::isValidPolicy($policy)) {
+                $declared[self::normalize($controller)] = $policy;
             }
         }
 
-        return self::$declared;
+        return $declared;
     }
 
     private static function isValidPolicy(string $policy): bool

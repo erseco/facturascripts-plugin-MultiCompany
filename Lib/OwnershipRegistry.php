@@ -94,16 +94,27 @@ final class OwnershipRegistry
             return self::SHARED;
         }
 
-        if (isset(self::INDIRECT_PARENTS[$modelName]) || in_array($modelName, self::INDIRECT_EXERCISE_MODELS, true)) {
+        if (null !== self::parentOf($modelName) || in_array($modelName, self::INDIRECT_EXERCISE_MODELS, true)) {
             return self::INDIRECT;
         }
 
-        if (!in_array($modelName, self::GUARDED_MODELS, true)) {
-            return self::UNSUPPORTED;
+        $declared = self::declaredModels()[$modelName] ?? null;
+        if (self::ADMIN === $declared || self::SHARED === $declared) {
+            return $declared;
         }
 
         $table = self::tableForModel($modelName);
-        return null === $table ? self::UNSUPPORTED : self::forTable($table);
+        if (null === $table) {
+            return self::UNSUPPORTED;
+        }
+        if ('company' === $declared) {
+            // a plugin model is owned through its company or its fiscal year, nothing else
+            $columns = self::columns($table);
+            return isset($columns['idempresa']) ? self::DIRECT
+                : (isset($columns['codejercicio']) ? self::INDIRECT : self::UNSUPPORTED);
+        }
+
+        return in_array($modelName, self::GUARDED_MODELS, true) ? self::forTable($table) : self::UNSUPPORTED;
     }
 
     public static function forTable(string $tableName): string
@@ -134,10 +145,14 @@ final class OwnershipRegistry
         return self::UNSUPPORTED;
     }
 
-    /** @return string[] */
+    /** @return string[] core models and the company models that plugins declare */
     public static function guardedModels(): array
     {
-        return self::GUARDED_MODELS;
+        $declared = array_keys(array_filter(self::declaredModels(), static function ($ownership): bool {
+            return 'company' === $ownership || is_array($ownership);
+        }));
+
+        return array_values(array_unique(array_merge(self::GUARDED_MODELS, $declared)));
     }
 
     /**
@@ -159,7 +174,7 @@ final class OwnershipRegistry
                 if (in_array($modelName, self::INDIRECT_EXERCISE_MODELS, true)) {
                     return [Where::in('codejercicio', self::exerciseSubquery($companyId))];
                 }
-                if (isset(self::INDIRECT_PARENTS[$modelName])) {
+                if (null !== self::parentOf($modelName)) {
                     return [self::parentWhere($modelName, $companyId)];
                 }
                 break;
@@ -185,6 +200,11 @@ final class OwnershipRegistry
     /** @return array{0: string, 1: string}|null */
     public static function parentOf(string $modelName): ?array
     {
+        $declared = self::declaredModels()[$modelName] ?? null;
+        if (is_array($declared)) {
+            return [$declared['parent'], $declared['key']];
+        }
+
         return self::INDIRECT_PARENTS[$modelName] ?? null;
     }
 
@@ -205,6 +225,34 @@ final class OwnershipRegistry
         }
 
         return self::$columns[$tableName];
+    }
+
+    /**
+     * Ownership that plugins declare for their own models in multicompany.json:
+     * "company", "shared", "admin" or {"parent": "Model", "key": "field"}.
+     * Core models keep the classification above.
+     *
+     * @return array<string, string|array{parent: string, key: string}>
+     */
+    private static function declaredModels(): array
+    {
+        $models = [];
+        foreach (PluginDeclarations::get('models') as $name => $ownership) {
+            $valid = in_array($ownership, [self::ADMIN, self::SHARED, 'company'], true)
+                || (is_array($ownership) && is_string($ownership['parent'] ?? null)
+                    && is_string($ownership['key'] ?? null)
+                    && 1 === preg_match('/^[A-Za-z0-9_]+$/D', $ownership['parent'] . $ownership['key']));
+            if (is_string($name) && $valid && false === self::isCoreModel($name)) {
+                $models[$name] = $ownership;
+            }
+        }
+
+        return $models;
+    }
+
+    private static function isCoreModel(string $modelName): bool
+    {
+        return is_file(FS_FOLDER . '/Core/Model/' . $modelName . '.php');
     }
 
     private static function entrySubquery(int $companyId): string
@@ -230,7 +278,7 @@ final class OwnershipRegistry
 
     private static function parentWhere(string $modelName, int $companyId): Where
     {
-        [$parentModel, $field] = self::INDIRECT_PARENTS[$modelName];
+        [$parentModel, $field] = self::parentOf($modelName);
         $parentClass = '\\FacturaScripts\\Dinamic\\Model\\' . $parentModel;
         if (false === class_exists($parentClass)) {
             return Where::eq($field, -1);
@@ -238,8 +286,11 @@ final class OwnershipRegistry
 
         $table = $parentClass::tableName();
         $column = $parentClass::primaryColumn();
+        $owner = isset(self::columns($table)['idempresa'])
+            ? 'idempresa = ' . $companyId
+            : 'codejercicio IN (' . self::exerciseSubquery($companyId) . ')';
 
-        return Where::in($field, 'SELECT ' . $column . ' FROM ' . $table . ' WHERE idempresa = ' . $companyId);
+        return Where::in($field, 'SELECT ' . $column . ' FROM ' . $table . ' WHERE ' . $owner);
     }
 
     private static function tableForModel(string $modelName): ?string
