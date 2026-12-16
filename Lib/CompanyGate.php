@@ -211,7 +211,11 @@ final class CompanyGate
      */
     private function offerSwitchTo($record): void
     {
-        if (false === $this->isGetRequest() || empty($_GET['code']) || false === empty($_POST)) {
+        // only opening the record: an action (export, print, delete...) is never carried over
+        if (
+            false === $this->isGetRequest() || empty($_GET['code']) || false === empty($_POST)
+            || isset($_GET['action'])
+        ) {
             return;
         }
 

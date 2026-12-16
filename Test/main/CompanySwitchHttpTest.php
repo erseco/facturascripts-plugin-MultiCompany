@@ -138,5 +138,11 @@ final class CompanySwitchHttpTest extends TestCase
         ] + $form['fields']);
         self::assertSame(403, $response['status']);
         self::assertNotNull(FacturaCliente::find($norteInvoice->idfactura));
+
+        // so is an action sent by link, such as printing or exporting it
+        $url = '/EditFacturaCliente?code=' . $norteInvoice->idfactura . '&action=export&option=PDF';
+        $response = $this->request('GET', $url);
+        self::assertSame(403, $response['status']);
+        self::assertStringNotContainsString('switch-to', $response['location']);
     }
 }
