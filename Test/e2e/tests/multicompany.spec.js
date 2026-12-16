@@ -145,6 +145,30 @@ test.describe('MultiCompany', () => {
         await secondPage.close();
     });
 
+    test('a link to another assigned company asks to switch before opening it', async ({ page }) => {
+        await login(page, 'mc_demo_multiuser', DEMO_PASSWORD);
+        await selectCompany(page, 'Norte');
+        await page.goto('/ListFacturaCliente');
+        // the rows carry a hidden "open in a new tab" link with the record URL
+        const link = page.locator('table a[href*="EditFacturaCliente?code="]').first();
+        await expect(link).toBeAttached();
+        const href = await link.getAttribute('href');
+
+        await page.goto('/SelectCompany');
+        await selectCompany(page, 'Atlántico');
+        await page.goto(href);
+        await expect(page).toHaveURL(/SelectCompany\?switch-to=/);
+        const card = page.locator('.mc-switch-card');
+        await expect(card).toContainText('Norte');
+        await expect(card).toContainText('Atlántico');
+
+        await card.locator('button[type="submit"]').click();
+        await page.waitForLoadState('networkidle');
+        await expect(page).toHaveURL(/EditFacturaCliente\?code=/);
+        await expect(page.locator('.mc-company-switcher')).toContainText('Norte');
+        await expect(page.locator('.mc-form-company')).toContainText('Norte');
+    });
+
     test('logout starts a new authentication session', async ({ page }) => {
         await login(page);
         await selectCompany(page, 'Atlántico');
