@@ -209,4 +209,47 @@ trait HttpTestClient
         $response = $this->request('GET', '/SelectCompany');
         $this->selectCompanyFromPage($response['body'], $companyId);
     }
+
+    /**
+     * Values a browser would submit from the first form with that name or
+     * holding a field with that name: inputs, checked boxes, selected options
+     * and text areas.
+     *
+     * @return array<string, string>
+     */
+    private function formFields(string $html, string $field): array
+    {
+        $document = new \DOMDocument();
+        libxml_use_internal_errors(true);
+        $document->loadHTML('<?xml encoding="UTF-8">' . $html);
+        libxml_clear_errors();
+        $xpath = new \DOMXPath($document);
+        foreach ($xpath->query('//form') as $form) {
+            $named = $form->getAttribute('name') === $field;
+            if (false === $named && 0 === $xpath->query('.//*[@name="' . $field . '"]', $form)->length) {
+                continue;
+            }
+
+            $values = [];
+            foreach ($xpath->query('.//input[@name]', $form) as $input) {
+                $type = strtolower($input->getAttribute('type'));
+                if (in_array($type, ['checkbox', 'radio'], true) && !$input->hasAttribute('checked')) {
+                    continue;
+                }
+                $values[$input->getAttribute('name')] = $input->getAttribute('value');
+            }
+            foreach ($xpath->query('.//select[@name]', $form) as $select) {
+                $selected = $xpath->query('.//option[@selected]', $select)->item(0)
+                    ?? $xpath->query('.//option', $select)->item(0);
+                $values[$select->getAttribute('name')] = null === $selected ? '' : $selected->getAttribute('value');
+            }
+            foreach ($xpath->query('.//textarea[@name]', $form) as $area) {
+                $values[$area->getAttribute('name')] = $area->textContent;
+            }
+
+            return $values;
+        }
+
+        return [];
+    }
 }

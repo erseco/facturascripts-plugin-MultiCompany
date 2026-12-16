@@ -10,6 +10,7 @@ namespace FacturaScripts\Test\Plugins;
 
 use FacturaScripts\Core\Base\DataBase;
 use FacturaScripts\Core\Lib\Calculator;
+use FacturaScripts\Core\Mod\CalculatorModSpain;
 use FacturaScripts\Core\Model\Base\BusinessDocument;
 use FacturaScripts\Core\Where;
 use FacturaScripts\Dinamic\Model\Almacen;
@@ -56,11 +57,13 @@ trait DocumentFixtures
         int $companyId,
         array $prices = [100.0],
         string $codserie = '',
-        bool $accounting = true
+        bool $accounting = true,
+        string $reference = ''
     ) {
+        self::useNativeCalculatorMods();
         $class = '\\FacturaScripts\\Dinamic\\Model\\' . $modelName;
         $document = new $class();
-        CompanyContext::withoutContext(function () use ($document, $companyId, $prices, $codserie) {
+        CompanyContext::withoutContext(function () use ($document, $companyId, $prices, $codserie, $reference) {
             $document->setSubject(str_ends_with($document->modelClassName(), 'Proveedor')
                 ? Proveedor::find($this->demoRecordId('supplier', 'demo'))
                 : Cliente::find($this->demoRecordId('customer', 'demo')));
@@ -74,9 +77,10 @@ trait DocumentFixtures
             self::assertTrue($document->save());
             foreach ($prices as $price) {
                 // with data, getNewLine() applies the subject's tax regime as the forms do
-                $line = $document->getNewLine([
-                    'cantidad' => 1, 'descripcion' => self::$marker, 'pvpunitario' => $price,
-                ]);
+                $data = ['cantidad' => 1, 'descripcion' => self::$marker, 'pvpunitario' => $price];
+                // the first line may be a stock product
+                $line = $document->getNewLine('' === $reference ? $data : $data + ['referencia' => $reference]);
+                $reference = '';
                 self::assertTrue($line->save());
             }
             $lines = $document->getLines();
@@ -161,5 +165,21 @@ trait DocumentFixtures
             $dataBase->exec('DELETE FROM secuencias_documentos WHERE codserie = ' . $dataBase->var2str($code));
             $dataBase->exec('DELETE FROM series WHERE codserie = ' . $dataBase->var2str($code));
         }
+    }
+
+    /**
+     * The web kernel registers the Spanish tax mod (it drops the equivalence
+     * surcharge for customers outside that regime); documents built here must
+     * be calculated the same way as the ones the pages create.
+     */
+    private static function useNativeCalculatorMods(): void
+    {
+        $mods = (new \ReflectionProperty(Calculator::class, 'mods'))->getValue();
+        foreach ($mods as $mod) {
+            if ($mod instanceof CalculatorModSpain) {
+                return;
+            }
+        }
+        Calculator::addMod(new CalculatorModSpain());
     }
 }
