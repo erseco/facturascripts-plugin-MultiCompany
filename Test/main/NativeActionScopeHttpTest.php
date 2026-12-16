@@ -10,9 +10,11 @@ namespace FacturaScripts\Test\Plugins;
 
 use FacturaScripts\Core\Base\DataBase;
 use FacturaScripts\Core\Lib\Calculator;
+use FacturaScripts\Core\Tools;
 use FacturaScripts\Core\Where;
 use FacturaScripts\Dinamic\Model\AlbaranCliente;
 use FacturaScripts\Dinamic\Model\Cliente;
+use FacturaScripts\Dinamic\Model\Contacto;
 use FacturaScripts\Dinamic\Model\EstadoDocumento;
 use FacturaScripts\Dinamic\Model\FacturaCliente;
 use FacturaScripts\Dinamic\Model\Serie;
@@ -120,14 +122,26 @@ final class NativeActionScopeHttpTest extends TestCase
         self::assertSame(403, $response['status']);
         self::assertStringNotContainsString('generate-accounting-entries', $form['page']['body']);
 
-        // an administrator in the same context cannot create the other company's entry either
+        // an administrator is told before anything runs that it spans other companies
         $this->login('admin', 'admin');
         $this->selectCompany($own);
         $form = $this->pageToken('/ListFacturaCliente');
-        $this->request('POST', '/ListFacturaCliente', [
+        $response = $this->request('POST', '/ListFacturaCliente', [
             'action' => 'generate-accounting-entries', 'activetab' => 'ListFacturaCliente',
         ] + $form['fields']);
+        self::assertSame(403, $response['status']);
+        self::assertStringContainsString(Tools::trans('multicompany-global-operation'), $response['body']);
         self::assertEmpty(FacturaCliente::find($foreignInvoice->idfactura)->idasiento);
+        self::assertEmpty(FacturaCliente::find($ownInvoice->idfactura)->idasiento, 'partly run');
+
+        // with nothing pending elsewhere it runs as in the core
+        $this->assertTrue(FacturaCliente::find($foreignInvoice->idfactura)->delete());
+        $form = $this->pageToken('/ListFacturaCliente');
+        $response = $this->request('POST', '/ListFacturaCliente', [
+            'action' => 'generate-accounting-entries', 'activetab' => 'ListFacturaCliente',
+        ] + $form['fields']);
+        self::assertSame(200, $response['status']);
+        self::assertNotEmpty(FacturaCliente::find($ownInvoice->idfactura)->idasiento);
     }
 
     /** Customer address: the native action rewrites documents of every company. */
@@ -152,11 +166,33 @@ final class NativeActionScopeHttpTest extends TestCase
         self::assertSame(403, $response['status']);
         self::assertStringNotContainsString('update-docs-address', $form['page']['body']);
 
+        // an administrator: the action would update the own invoice and then stop on the
+        // other company's one, so it is refused before anything runs
+        $contact = new Contacto();
+        $contact->codcliente = $customer->codcliente;
+        $contact->descripcion = 'MultiCompany test';
+        $contact->direccion = 'New street 1';
+        self::assertTrue($contact->save());
+        $this->setInvoiceContact([$ownInvoice, $foreignInvoice], (int)$contact->idcontacto);
+        $data['idcontacto'] = (string)$contact->idcontacto;
         $this->login('admin', 'admin');
         $this->selectCompany($own);
         $form = $this->pageToken($url);
-        $this->request('POST', $url, $data + $form['fields']);
+        $response = $this->request('POST', $url, $data + $form['fields']);
+        self::assertSame(403, $response['status']);
+        self::assertStringContainsString(Tools::trans('multicompany-global-operation'), $response['body']);
         self::assertSame('Old address', FacturaCliente::find($foreignInvoice->idfactura)->direccion);
+        self::assertSame('Old address', FacturaCliente::find($ownInvoice->idfactura)->direccion, 'partly run');
+
+        // with that address only used in the active company it runs as in the core
+        $this->setInvoiceContact([$foreignInvoice], (int)$address->idcontacto);
+        $form = $this->pageToken($url);
+        $response = $this->request('POST', $url, $data + $form['fields']);
+        self::assertSame(200, $response['status']);
+        self::assertSame('New street 1', FacturaCliente::find($ownInvoice->idfactura)->direccion);
+        self::assertSame('Old address', FacturaCliente::find($foreignInvoice->idfactura)->direccion);
+        self::assertTrue(FacturaCliente::find($ownInvoice->idfactura)->delete());
+        self::assertTrue($contact->delete());
     }
 
     /** Selected rows and invoice ids of another company are refused before the action runs. */
@@ -260,6 +296,15 @@ final class NativeActionScopeHttpTest extends TestCase
     }
 
     /** @param FacturaCliente[] $invoices */
+    private function setInvoiceContact(array $invoices, int $contactId): void
+    {
+        $dataBase = new DataBase();
+        foreach ($invoices as $invoice) {
+            $dataBase->exec('UPDATE facturascli SET idcontactofact = ' . $contactId
+                . ' WHERE idfactura = ' . (int)$invoice->idfactura);
+        }
+    }
+
     private function setInvoiceAddress(array $invoices, string $address): void
     {
         $dataBase = new DataBase();

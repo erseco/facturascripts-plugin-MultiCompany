@@ -153,6 +153,10 @@ final class CompanyGate
             if (!ActionPolicy::isAllowed($controller, $action, $method, $admin)) {
                 self::deny('multicompany-action-unsupported');
             }
+            $companyId = (int)CompanyContext::companyId();
+            if ('POST' === $method && ActionPolicy::spansOtherCompanies($action, $_POST, $companyId)) {
+                self::deny('multicompany-global-operation');
+            }
         }
 
         if (ControllerPolicy::COMPANY === ControllerPolicy::policyFor($controller)) {

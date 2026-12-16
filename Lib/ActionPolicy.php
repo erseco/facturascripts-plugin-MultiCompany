@@ -9,6 +9,8 @@
 namespace FacturaScripts\Plugins\MultiCompany\Lib;
 
 use FacturaScripts\Core\Plugins;
+use FacturaScripts\Core\Tools;
+use FacturaScripts\Core\Where;
 use FacturaScripts\Dinamic\Model\Ejercicio;
 use FacturaScripts\Dinamic\Model\FormatoDocumento;
 
@@ -128,6 +130,47 @@ final class ActionPolicy
         }
 
         return true;
+    }
+
+    /**
+     * Two native administrator actions change documents of every company at once.
+     * They are stopped before running when they would reach another company, so
+     * they never stop half-way on the write guard.
+     *
+     * @param array<string, mixed> $input
+     */
+    public static function spansOtherCompanies(string $action, array $input, int $companyId): bool
+    {
+        $elsewhere = Where::notEq('idempresa', $companyId);
+        switch ($action) {
+            case 'generate-accounting-entries':
+                // the native action takes the pending invoices of the active tab's model
+                $tab = (string)($input['activetab'] ?? '');
+                $invoices = ['ListFacturaCliente' => 'FacturaCliente', 'ListFacturaProveedor' => 'FacturaProveedor'];
+                if (false === isset($invoices[$tab])) {
+                    return false;
+                }
+                $class = '\\FacturaScripts\\Dinamic\\Model\\' . $invoices[$tab];
+                return $class::count([
+                    Where::isNull('idasiento'), Where::gt('fecha', Tools::date('-1 year')),
+                    Where::notEq('total', 0), $elsewhere,
+                ]) > 0;
+
+            case 'update-docs-address':
+                foreach (['AlbaranCliente', 'FacturaCliente', 'PedidoCliente', 'PresupuestoCliente'] as $name) {
+                    $class = '\\FacturaScripts\\Dinamic\\Model\\' . $name;
+                    $documents = $class::count([
+                        Where::eq('codcliente', (string)($input['codcliente'] ?? '')),
+                        Where::eq('idcontactofact', (int)($input['idcontacto'] ?? 0)),
+                        Where::eq('editable', true), $elsewhere,
+                    ]);
+                    if ($documents > 0) {
+                        return true;
+                    }
+                }
+        }
+
+        return false;
     }
 
     private static function isNativeController(string $controller): bool

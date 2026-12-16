@@ -53,6 +53,7 @@
     "multicompany-export-invalid-period": "El periodo solicitado no es válido para este ejercicio: corrígelo antes de exportar.",
     "multicompany-file-library-restricted": "La biblioteca global de archivos está restringida mientras MultiCompany está activo porque los archivos no se aíslan por empresa.",
     "multicompany-global-current-risk": "Riesgo actual (todas las empresas)",
+    "multicompany-global-operation": "Esta acción trabaja sobre todas las empresas a la vez y cambiaría documentos de otras empresas, así que no se ha ejecutado. Hazlo documento a documento desde la empresa de cada uno.",
     "multicompany-global-stock": "Stock (todas las empresas)",
     "multicompany-home": "Inicio de empresa",
     "multicompany-include-closing": "Incluir los asientos de regularización y de cierre",

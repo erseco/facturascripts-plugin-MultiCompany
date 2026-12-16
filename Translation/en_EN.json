@@ -53,6 +53,7 @@
     "multicompany-export-invalid-period": "The requested period is not valid for this fiscal year: correct it before exporting.",
     "multicompany-file-library-restricted": "The global file library is restricted while MultiCompany is active because files are not isolated per company.",
     "multicompany-global-current-risk": "Current risk (all companies)",
+    "multicompany-global-operation": "This action works on every company at once and would change documents of other companies, so it has not run. Do it document by document from each document's company.",
     "multicompany-global-stock": "Stock (all companies)",
     "multicompany-home": "Company home",
     "multicompany-include-closing": "Include regularization and closing entries",
