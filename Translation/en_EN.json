@@ -40,7 +40,7 @@
     "multicompany-company-not-allowed": "You do not have access to the selected company.",
     "multicompany-confirm-switch": "You have unsaved changes. Switch company anyway?",
     "multicompany-controller-not-available": "The page \"%controller%\" is not available in a company context. Administrative or cross-company pages are limited while MultiCompany is active.",
-    "multicompany-cross-company-denied": "The record belongs to another company. Switch to that company before changing it.",
+    "multicompany-cross-company-denied": "This record does not belong to the active company or you have no access to it.",
     "multicompany-demo": "MultiCompany demo data",
     "multicompany-demo-companies": "Creates or renames three fictional companies: Atlántico Demo (blue), Teide Demo (green) and Norte Demo (red), each with its own branding, fiscal year and warehouse.",
     "multicompany-demo-create": "Create demo data",
