@@ -50,12 +50,18 @@ final class DemoData
     private const DEMO_EMAIL_DOMAIN = 'multicompany.demo';
     private const DEMO_PREFIX = 'mc_demo_';
     private const ROLE_PAGES = [
+        'EditCliente',
+        'EditProducto',
+        'EditProveedor',
         'ListAlmacen',
         'ListAsiento',
         'ListCliente',
         'ListEjercicio',
         'ListFacturaCliente',
         'ListFacturaProveedor',
+        'ListPais',
+        'ListProducto',
+        'ListProveedor',
         'TrialBalance',
         'TaxSummary',
     ];

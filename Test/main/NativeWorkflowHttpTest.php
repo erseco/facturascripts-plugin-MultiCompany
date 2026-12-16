@@ -207,6 +207,16 @@ final class NativeWorkflowHttpTest extends TestCase
     }
 
     /** Issue #1, finding 8: the selection keeps the requested record. */
+    /** The Playground demo users can open the shared pages of finding 6. */
+    public function testDemoUserCanOpenSharedPages(): void
+    {
+        $this->login($this->demoUserNick('atlantico'), DemoData::PASSWORD);
+        $this->selectCompany($this->demoCompanyId('atlantico'));
+        foreach (['/ListProducto', '/ListProveedor', '/EditProveedor', '/ListPais', '/EditCliente'] as $url) {
+            self::assertSame(200, $this->request('GET', $url)['status'], $url);
+        }
+    }
+
     public function testSelectionReturnsToTheRequestedRecord(): void
     {
         $this->login('admin', 'admin');
