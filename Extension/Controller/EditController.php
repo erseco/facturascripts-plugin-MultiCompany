@@ -44,6 +44,7 @@ class EditController
                 unset($this->views['docfiles'], $this->views['ListLogMessage']);
             }
             CompanyScope::prepareViews($this->views, (string)$this->request->inputOrQuery('activetab', ''));
+            $this->title .= CompanyScope::sharedDataLabel($this->views);
         };
     }
 

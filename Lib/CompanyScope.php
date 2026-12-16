@@ -46,16 +46,21 @@ final class CompanyScope
      *
      * @param array $views
      */
+    /**
+     * Suffix for the page title of master data shared by every company
+     * (the core cuts tab titles at 15 characters, so the heading carries it).
+     */
+    public static function sharedDataLabel(array $views): string
+    {
+        $main = reset($views);
+        $shared = $main && null !== $main->model && self::isEnabled()
+            && OwnershipRegistry::SHARED === OwnershipRegistry::forModel(self::modelName($main->model));
+
+        return $shared ? ' · ' . Tools::trans('multicompany-shared-data') : '';
+    }
+
     public static function prepareViews(array $views, string $activeTab): void
     {
-        // master data shared by every company says so on its main tab
-        $main = reset($views);
-        $shared = $main && null !== $main->model && isset($main->title)
-            && OwnershipRegistry::SHARED === OwnershipRegistry::forModel(self::modelName($main->model));
-        if ($shared && self::isEnabled()) {
-            $main->title .= ' · ' . Tools::trans('multicompany-shared-data');
-        }
-
         foreach ($views as $name => $view) {
             if (false === self::prepareView($view)) {
                 $view->settings['active'] = false;

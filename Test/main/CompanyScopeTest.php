@@ -188,14 +188,11 @@ final class CompanyScopeTest extends TestCase
         $this->useCompanyContext((int)$company->idempresa, 'tester', false);
         $customers = new ListView('ListCliente', 'customers', 'FacturaScripts\\Dinamic\\Model\\Cliente', '');
         $invoices = new ListView('Invoices', 'invoices', 'FacturaScripts\\Dinamic\\Model\\FacturaCliente', '');
-        CompanyScope::prepareViews(['ListCliente' => $customers, 'Invoices' => $invoices], '');
-        self::assertStringEndsWith(' · ' . Tools::trans('multicompany-shared-data'), $customers->title);
-        self::assertSame(Tools::trans('invoices'), $invoices->title);
+        $label = ' · ' . Tools::trans('multicompany-shared-data');
+        self::assertSame($label, CompanyScope::sharedDataLabel(['ListCliente' => $customers, 'Invoices' => $invoices]));
 
         // company-owned data is not labelled as shared
-        $view = new ListView('ListFacturaCliente', 'invoices', 'FacturaScripts\\Dinamic\\Model\\FacturaCliente', '');
-        CompanyScope::prepareViews(['ListFacturaCliente' => $view], '');
-        self::assertSame(Tools::trans('invoices'), $view->title);
+        self::assertSame('', CompanyScope::sharedDataLabel(['Invoices' => $invoices, 'ListCliente' => $customers]));
     }
 
     public function testAdminOnlyButtonsAreRemovedForRestrictedUsers(): void
