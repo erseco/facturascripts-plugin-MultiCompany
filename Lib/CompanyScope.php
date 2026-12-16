@@ -184,7 +184,8 @@ final class CompanyScope
                 $view->disableColumn($name);
             }
         }
-        if ($admin) {
+        // only list views have filters and sort options
+        if ($admin || false === property_exists($view, 'filters')) {
             return;
         }
         foreach ($fields as $field) {

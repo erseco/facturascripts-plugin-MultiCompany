@@ -280,6 +280,17 @@ final class CompanyScopeTest extends TestCase
         self::assertArrayHasKey('riesgoalcanzado', $admin->filters);
     }
 
+    /** Edit views have no filters: hiding the totals must not create dynamic properties (PHP 8.2+). */
+    public function testGlobalAggregatesOfEditViews(): void
+    {
+        $company = $this->createCompany('MJV');
+        $this->useCompanyContext((int)$company->idempresa, 'tester', false);
+        $view = new EditView('EditCliente', 'Customer', 'FacturaScripts\\Dinamic\\Model\\Cliente', '');
+
+        CompanyScope::prepareViews(['EditCliente' => $view], 'EditCliente');
+        self::assertFalse(property_exists($view, 'filters'));
+    }
+
     public function testExerciseOfAnotherCompanyIsRejected(): void
     {
         $company = $this->createCompany('MJE');
