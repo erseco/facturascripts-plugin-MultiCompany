@@ -9,6 +9,7 @@
 namespace FacturaScripts\Test\Plugins;
 
 use FacturaScripts\Core\Base\DataBase;
+use FacturaScripts\Core\DbUpdater;
 use FacturaScripts\Core\KernelException;
 use FacturaScripts\Core\Tools;
 use FacturaScripts\Dinamic\Model\Ejercicio;
@@ -93,17 +94,17 @@ final class PluginDeclarationsTest extends TestCase
             }), self::LINE);
         }
 
-        $thing = self::THING;
-        $line = self::LINE;
-        new $thing();
-        new $line();
+        // declaring the classes above built a model; FacturaScripts creates a plugin
+        // table the first time its model is used, so start without them
+        foreach (array_keys(self::TABLES) as $table) {
+            DbUpdater::dropTable($table);
+        }
     }
 
     public static function tearDownAfterClass(): void
     {
-        $dataBase = new DataBase();
         foreach (array_keys(self::TABLES) as $table) {
-            $dataBase->exec('DROP TABLE ' . $table);
+            DbUpdater::dropTable($table);
             unlink(Tools::folder('Dinamic', 'Table', $table . '.xml'));
         }
     }
@@ -137,6 +138,8 @@ final class PluginDeclarationsTest extends TestCase
 
     public function testModelsAndTheirControllersFollowTheDeclaration(): void
     {
+        // before any use of the model its table does not exist yet
+        self::assertFalse((new DataBase())->tableExists('mc_test_things'));
         self::assertSame(OwnershipRegistry::INDIRECT, OwnershipRegistry::forModel('McTestThing'));
         self::assertSame(OwnershipRegistry::INDIRECT, OwnershipRegistry::forModel('McTestLine'));
         self::assertSame(OwnershipRegistry::SHARED, OwnershipRegistry::forModel('McTestShared'));
@@ -169,6 +172,11 @@ final class PluginDeclarationsTest extends TestCase
         $own = $this->createCompany('MDA');
         $other = $this->createCompany('MDB');
         [$ownYear, $otherYear] = [$this->exercise((int)$own->idempresa), $this->exercise((int)$other->idempresa)];
+        // the plugin uses its models before it has any rows
+        $thing = self::THING;
+        $line = self::LINE;
+        new $thing();
+        new $line();
         $dataBase = new DataBase();
         $dataBase->exec("INSERT INTO mc_test_things (id, codejercicio) VALUES (1, '" . $ownYear . "')");
         $dataBase->exec("INSERT INTO mc_test_things (id, codejercicio) VALUES (2, '" . $otherYear . "')");

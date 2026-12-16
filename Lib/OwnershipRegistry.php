@@ -110,6 +110,13 @@ final class OwnershipRegistry
         if ('company' === $declared) {
             // a plugin model is owned through its company or its fiscal year, nothing else
             $columns = self::columns($table);
+            if (empty($columns)) {
+                // FacturaScripts creates a plugin table the first time its model is used
+                $class = '\\FacturaScripts\\Dinamic\\Model\\' . $modelName;
+                new $class();
+                unset(self::$columns[$table]);
+                $columns = self::columns($table);
+            }
             return isset($columns['idempresa']) ? self::DIRECT
                 : (isset($columns['codejercicio']) ? self::INDIRECT : self::UNSUPPORTED);
         }
