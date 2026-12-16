@@ -23,7 +23,42 @@
                 <div class="alert alert-warning" role="alert">{{ trans(fsc.warning) }}</div>
             {% endif %}
 
-            {% if fsc.hasCompanies %}
+            {% if fsc.switchCompany %}
+                <div class="card mc-switch-card shadow-sm mx-auto mb-4" role="alertdialog"
+                     aria-labelledby="mc-switch-title" aria-describedby="mc-switch-text">
+                    <div class="card-body p-4">
+                        <h2 class="h5" id="mc-switch-title">
+                            <i class="fa-solid fa-right-left me-2" aria-hidden="true"></i>{{ trans('multicompany-switch-title') }}
+                        </h2>
+                        <p id="mc-switch-text">
+                            {{ trans('multicompany-switch-question', {
+                                '%target%': fsc.switchCompany.name,
+                                '%current%': fsc.currentCompany.name
+                            }) }}
+                        </p>
+                        <div class="d-flex flex-wrap gap-2">
+                            <form method="post" action="{{ asset('SelectCompany') }}">
+                                {{ formToken() }}
+                                <input type="hidden" name="action" value="select"/>
+                                <input type="hidden" name="idempresa" value="{{ fsc.switchCompany.companyId }}"/>
+                                <input type="hidden" name="redirect" value="{{ fsc.redirect }}"/>
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="fa-solid fa-arrow-right me-1" aria-hidden="true"></i>
+                                    {{ trans('multicompany-switch-and-open', {'%target%': fsc.switchCompany.name}) }}
+                                </button>
+                            </form>
+                            <a class="btn btn-outline-secondary" href="{{ asset('MultiCompanyHome') }}">
+                                {{ trans('multicompany-switch-stay', {'%current%': fsc.currentCompany.name}) }}
+                            </a>
+                            {% if fsc.listUrl %}
+                                <a class="btn btn-outline-secondary" href="{{ fsc.listUrl }}">
+                                    {{ trans('multicompany-switch-list') }}
+                                </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            {% elseif fsc.hasCompanies %}
                 <div class="row g-3 justify-content-center">
                     {% for company in fsc.companies %}
                         <div class="col-12 col-sm-6 col-lg-4">
