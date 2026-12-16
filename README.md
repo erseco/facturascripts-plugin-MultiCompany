@@ -469,6 +469,10 @@ producción no lo incluye.
   carpeta pública propia y nunca se sirven con un token permanente de la
   biblioteca, pero una URL de archivo de negocio ya conocida sigue siendo una
   limitación del núcleo.
+- Buscar huecos en la numeración de facturas, contabilizar facturas en bloque
+  y actualizar la dirección de los documentos desde la ficha del cliente
+  trabajan en el núcleo sobre todas las empresas a la vez: quedan reservadas a
+  administradores y su botón se oculta al resto.
 - Los controladores no incluidos en la política explícita se bloquean a no
   administradores. Los plugins de terceros pueden declarar sus controladores y
   acciones en un archivo `multicompany.json`.

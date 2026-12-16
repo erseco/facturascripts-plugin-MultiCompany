@@ -150,6 +150,7 @@ final class CompanyGate
                 self::deny();
             }
             $this->checkRecordOwnership($controller, $companyId);
+            $this->checkSelectedRecords($controller, $companyId);
         }
 
         if (!$admin && in_array($controller, ['EditUser', 'EditUserTwoFactor'], true) && !$this->isOwnUserEdition()) {
@@ -176,6 +177,42 @@ final class CompanyGate
             $record = new $class();
             if (!is_string($code) || !$record->load($code)) {
                 self::deny();
+            }
+            try {
+                CompanyWritePolicy::assertModelBelongsTo($record, $companyId);
+            } catch (\FacturaScripts\Core\KernelException $exception) {
+                self::deny();
+            }
+        }
+    }
+
+    /**
+     * Rows selected in a list (codes[]) and the documents handed to the
+     * native DocumentStitcher (model + codes) must belong to the company:
+     * several native actions load them by code before any guard runs.
+     */
+    private function checkSelectedRecords(string $controller, int $companyId): void
+    {
+        $tab = $_POST['activetab'] ?? $_GET['activetab'] ?? $controller;
+        $name = 'DocumentStitcher' === $controller
+            ? ($_POST['model'] ?? $_GET['model'] ?? '')
+            : preg_replace('/^(List|Edit)/', '', explode('-', is_string($tab) ? $tab : '')[0]);
+        $class = '\\FacturaScripts\\Dinamic\\Model\\' . $name;
+        if (!is_string($name) || 1 !== preg_match('/^[A-Za-z0-9_]+$/D', $name) || !class_exists($class)) {
+            return;
+        }
+
+        $codes = [];
+        foreach ([$_POST['codes'] ?? [], $_GET['codes'] ?? [], $_POST['newcodes'] ?? []] as $value) {
+            $codes = array_merge($codes, is_array($value) ? $value : explode(',', (string)$value));
+        }
+        foreach ($codes as $code) {
+            if (!is_scalar($code)) {
+                self::deny();
+            }
+            $record = new $class();
+            if ('' === (string)$code || !$record->load((string)$code)) {
+                continue;
             }
             try {
                 CompanyWritePolicy::assertModelBelongsTo($record, $companyId);

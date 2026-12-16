@@ -17,17 +17,31 @@ contexto de formulario necesitaba reescribir el HTML de salida e interceptar
 - Los controladores del núcleo y de este plugin conservan todas sus acciones
   nativas. Los de terceros reciben las acciones genéricas de los controladores
   base y las que declaren en `multicompany.json`.
-- La biblioteca global de archivos (`add-file`, `delete-file`…) sigue
-  reservada a administradores.
+- Quedan reservadas a administradores, y su botón se oculta al resto, las
+  acciones nativas que trabajan sobre todas las empresas a la vez y que un
+  plugin no puede acotar sin reescribirlas:
+  - la biblioteca global de archivos (`add-file`, `delete-file`…);
+  - `look-for-gaps` (huecos de numeración de facturas): recorre las
+    secuencias de todas las empresas;
+  - `generate-accounting-entries` (contabilizar en bloque): contabiliza las
+    facturas pendientes de todas las empresas;
+  - `update-docs-address` (ficha de cliente): reescribe la dirección de los
+    documentos editables del cliente en todas las empresas.
+
+  Si un administrador las ejecuta con una empresa seleccionada, la guarda de
+  escritura sigue impidiendo tocar documentos de otra empresa.
+- `DocumentStitcher` (agrupar o partir documentos) es una pantalla de empresa:
+  cada código recibido en `codes` o `newcodes` debe ser un documento de la
+  empresa activa.
 - En los controladores de empresa, la petición se valida por propiedad antes
   de ejecutarse: `idempresa` debe ser la empresa activa, `codejercicio` y
   `exercise` deben ser ejercicios suyos, `idformat` un formato suyo y el
   registro abierto con `code` debe pertenecerle.
 - Las escrituras siguen pasando por `CompanyWriteGuard`, que valida la
   propiedad persistida y las referencias.
-- Se elimina el contexto de formulario: un formulario obsoleto de otra empresa
-  envía el `idempresa`, el ejercicio o el registro de esa empresa y se rechaza
-  por propiedad.
+- Se elimina el contexto de formulario: un formulario obsoleto de otra
+  empresa envía el `idempresa`, el ejercicio o el registro de esa empresa y se
+  rechaza por propiedad.
 
 ## Consecuencias
 
@@ -37,3 +51,5 @@ contexto de formulario necesitaba reescribir el HTML de salida e interceptar
 - Un formulario sin ningún dato de empresa (por ejemplo, el de un modelo
   compartido) se puede enviar tras cambiar de empresa, porque sus datos son
   globales.
+- La prueba `NativeActionScopeHttpTest` cubre estas excepciones con
+  peticiones HTTP reales.

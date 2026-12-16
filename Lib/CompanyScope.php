@@ -59,6 +59,9 @@ final class CompanyScope
             if (self::isEnabled() && null !== $view->model) {
                 self::markGlobalAggregates($view, CompanyContext::isAdmin());
             }
+            if (self::isEnabled() && false === CompanyContext::isAdmin()) {
+                self::removeButtons($view, ActionPolicy::ADMIN_ACTIONS);
+            }
         }
     }
 
@@ -194,6 +197,39 @@ final class CompanyScope
                 if (in_array($field, $option['fields'] ?? [], true)) {
                     unset($view->orderOptions[$key]);
                 }
+            }
+        }
+    }
+
+    /**
+     * Hides the buttons of actions the user cannot run. The native rows offer
+     * no way to remove a button, so their children are filtered in place.
+     *
+     * @param mixed $view
+     */
+    private static function removeButtons($view, array $actions): void
+    {
+        $filter = static function (array $children) use (&$filter, $actions): array {
+            $kept = [];
+            foreach ($children as $key => $child) {
+                if (in_array($child['action'] ?? '', $actions, true)) {
+                    continue;
+                }
+                if (isset($child['children']) && is_array($child['children'])) {
+                    $child['children'] = $filter($child['children']);
+                }
+                $kept[$key] = $child;
+            }
+
+            return $kept;
+        };
+
+        foreach (['actions', 'footer'] as $type) {
+            $row = method_exists($view, 'getRow') ? $view->getRow($type) : null;
+            if (is_object($row) && property_exists($row, 'children')) {
+                \Closure::bind(function () use ($filter) {
+                    $this->children = $filter($this->children);
+                }, $row, get_class($row))();
             }
         }
     }

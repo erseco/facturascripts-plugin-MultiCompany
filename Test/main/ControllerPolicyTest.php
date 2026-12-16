@@ -38,6 +38,8 @@ final class ControllerPolicyTest extends TestCase
         self::assertSame(ControllerPolicy::ADMIN, ControllerPolicy::policyFor('ListUser'));
         self::assertSame(ControllerPolicy::ADMIN, ControllerPolicy::policyFor('Dashboard'));
         self::assertSame(ControllerPolicy::PUBLIC, ControllerPolicy::policyFor('SelectCompany'));
+        // grouping documents is checked record by record, not reserved to administrators
+        self::assertSame(ControllerPolicy::COMPANY, ControllerPolicy::policyFor('DocumentStitcher'));
         self::assertSame(ControllerPolicy::UNSUPPORTED, ControllerPolicy::policyFor('MadeUpThirdPartyController'));
     }
 
@@ -119,9 +121,18 @@ final class ControllerPolicyTest extends TestCase
         self::assertTrue(ActionPolicy::isAllowed('EditFacturaCliente', 'export', 'GET'));
         self::assertFalse(ActionPolicy::isAllowed('EditFacturaCliente', 'save-doc', 'PUT'));
 
-        // the global file library stays reserved to administrators
-        self::assertFalse(ActionPolicy::isAllowed('EditFacturaCliente', 'add-file', 'POST', false));
-        self::assertTrue(ActionPolicy::isAllowed('EditFacturaCliente', 'add-file', 'POST', true));
+        // the global file library and the native actions that work on every company
+        // at once stay reserved to administrators
+        $global = [
+            ['EditFacturaCliente', 'add-file'], ['ListFacturaCliente', 'look-for-gaps'],
+            ['ListFacturaCliente', 'generate-accounting-entries'], ['EditCliente', 'generate-accounting-entries'],
+            ['EditCliente', 'update-docs-address'],
+        ];
+        foreach ($global as [$controller, $action]) {
+            $label = $controller . ' ' . $action;
+            self::assertFalse(ActionPolicy::isAllowed($controller, $action, 'POST', false), $label);
+            self::assertTrue(ActionPolicy::isAllowed($controller, $action, 'POST', true), $label);
+        }
 
         // a third-party controller gets the generic actions, others must be declared
         self::assertTrue(ActionPolicy::isAllowed('EditMadeUpThing', 'insert'));

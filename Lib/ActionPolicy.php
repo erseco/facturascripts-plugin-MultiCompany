@@ -18,15 +18,17 @@ use FacturaScripts\Dinamic\Model\FormatoDocumento;
  * Native permissions decide whether a role may run an action. This class only
  * adds what the core cannot know: the company that the request is about.
  *
- * - Core controllers keep every native action. Their writes go through the
+ * - Core controllers keep their native actions. Their writes go through the
  *   model guards and their reads through the scoped views; the few inputs
  *   that reach raw SQL or another record (a fiscal year, a print format) are
  *   checked against the active company here.
+ * - A few native actions run their own queries over every company and offer
+ *   no extension point to scope them: they stay reserved to administrators,
+ *   whose writes are still refused outside the active company.
  * - Administrators keep every action, as in the core.
  * - For other users, third-party controllers get the generic actions of the
  *   native base controllers; any other action must be declared in multicompany.json:
  *   {"actions": {"EditFoo": ["my-action"], "*": ["shared-action"]}}
- * - The global file library stays reserved to administrators.
  */
 final class ActionPolicy
 {
@@ -36,17 +38,23 @@ final class ActionPolicy
         'check-cifnif', 'check-vies', 'clear-filters', 'create-customer', 'create-product', 'create-supplier',
         'datalist', 'delete', 'delete-doc', 'delete-document', 'delete-filter', 'delete-ok', 'edit', 'export',
         'fast-line', 'fast-product', 'find-city', 'find-customer', 'find-customer-list', 'find-product',
-        'find-supplier', 'find-supplier-list', 'find-zip-code', 'generate-accounting-entries', 'group-document',
+        'find-supplier', 'find-supplier-list', 'find-zip-code', 'group-document',
         'insert', 'lock-invoice', 'megasearch', 'new-line', 'pay-invoice', 'pay-receipt', 'recalculate',
         'recalculate-line', 'rm-line', 'save', 'save-doc', 'save-filter', 'save-ok', 'save-paid', 'save-status',
         'select', 'set-customer', 'set-supplier', 'check-numproveedor', 'widget-subcuenta-search',
         'widget-variante-search',
     ];
 
-    /** Actions on the global attachment library, which is not company-scoped. */
-    private const FILE_LIBRARY_ACTIONS = [
-        'add-file', 'delete-file', 'edit-file', 'sort-files', 'unlink-file', 'widget-library-search',
-        'widget-library-upload',
+    /**
+     * Actions that work on data of every company and cannot be scoped from a plugin:
+     * - the global attachment library;
+     * - generate-accounting-entries: takes the pending invoices of every company;
+     * - look-for-gaps: lists the numbering gaps of every company's sequences;
+     * - update-docs-address: rewrites the documents of a shared customer in every company.
+     */
+    public const ADMIN_ACTIONS = [
+        'add-file', 'delete-file', 'edit-file', 'generate-accounting-entries', 'look-for-gaps', 'sort-files',
+        'unlink-file', 'update-docs-address', 'widget-library-search', 'widget-library-upload',
     ];
 
     /** Request inputs that name a company-owned record: input => model whose company is checked. */
@@ -72,7 +80,7 @@ final class ActionPolicy
         if ('' === $action || $admin) {
             return true;
         }
-        if (in_array($action, self::FILE_LIBRARY_ACTIONS, true)) {
+        if (in_array($action, self::ADMIN_ACTIONS, true)) {
             return false;
         }
         if (self::isNativeController($controller) || in_array($action, self::GENERIC_ACTIONS, true)) {

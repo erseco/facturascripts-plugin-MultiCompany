@@ -34,12 +34,18 @@ final class ControllerPolicy
     /** Administrative controllers: least privilege denies them to non-admins... */
     private const ADMIN_CONTROLLERS = [
         'AdminPlugins', 'CopyAsiento', 'CopyModel', 'CopyProducto', 'Cron', 'Dashboard',
-        'DocumentStitcher', 'EditApiKey', 'EditAttachedFile', 'EditCronJob', 'EditEmailNotification',
+        'EditApiKey', 'EditAttachedFile', 'EditCronJob', 'EditEmailNotification',
         'EditEmpresa', 'EditLogMessage', 'EditPageOption', 'EditRole', 'EditSettings',
         'ListApiKey', 'ListAttachedFile', 'ListCronJob', 'ListEmailNotification', 'ListEmpresa',
         'ListLogMessage', 'ListPageOption', 'ListRole', 'ListSettings', 'ListUser', 'MegaSearch',
         'SendMail',
     ];
+
+    /**
+     * Native controllers without an Edit/List model name that work on company
+     * records: the gate checks the records they receive (DocumentStitcher: model + codes).
+     */
+    private const COMPANY_CONTROLLERS = ['DocumentStitcher'];
 
     /** ...except these ones, which rely on the native ownership rules (own user only). */
     private const SELF_SERVICE_CONTROLLERS = ['EditUser', 'EditUserTwoFactor'];
@@ -92,6 +98,10 @@ final class ControllerPolicy
 
         if (in_array($controller, self::ADMIN_CONTROLLERS, true)) {
             return self::ADMIN;
+        }
+
+        if (in_array($controller, self::COMPANY_CONTROLLERS, true)) {
+            return self::COMPANY;
         }
 
         $declared = self::declarations();
