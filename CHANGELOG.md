@@ -4,6 +4,33 @@ Todas las novedades relevantes de este proyecto se documentan aquí. El formato
 sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto
 usa versiones compatibles con FacturaScripts (enteras o con un decimal).
 
+## [0.5] - En desarrollo
+
+MultiCompany se plantea como un plugin de contexto de empresa para personas de
+confianza que trabajan con varias empresas: separa a qué empresas puede acceder
+un usuario de con cuál está trabajando (ADR 0009).
+
+### Añadido
+
+- Al abrir un enlace a un registro de otra empresa asignada, en lugar de un 403
+  se pregunta si quieres cambiar a esa empresa y abrirlo, seguir en la actual o
+  volver al listado. Los registros de empresas no asignadas siguen rechazándose
+  sin revelar nada.
+- Los formularios de ventas, compras y asientos muestran la empresa en la que
+  se está escribiendo.
+- Los datos maestros comunes (clientes, proveedores, productos…) se rotulan
+  como «comunes a todas las empresas».
+- `multicompany.json` admite una sección `models` para que los plugins declaren
+  de quién son sus datos; sus listados se filtran por empresa y sus páginas
+  `EditFoo`/`ListFoo` ya no necesitan declararse una a una.
+
+### Corregido
+
+- Actualizar la dirección de los documentos de un cliente desde su ficha podía
+  quedarse a medias: un administrador actualizaba los documentos de su empresa
+  y la acción se detenía en los de otra. Esa acción y contabilizar en bloque se
+  detienen ahora antes de empezar si tocarían otra empresa, con una explicación.
+
 ## [0.4] - En desarrollo
 
 Resuelve la [issue #1](https://github.com/erseco/facturascripts-plugin-MultiCompany/issues/1):

@@ -31,7 +31,10 @@ Lib/
   ├── CompanyWriteGuard     extensión de modelo (save/update/delete)
   ├── CompanyGate           puerta de entrada y política de rutas
   ├── ControllerPolicy      registro explícito de controladores
-  ├── ActionPolicy          acciones de terceros y datos de empresa de la petición
+  ├── ActionPolicy          acciones de terceros, datos de empresa de la petición
+  │                         y acciones globales que tocarían otra empresa
+  ├── PluginDeclarations    lectura de los multicompany.json de los plugins
+  ├── CompanyFormBinding    empresa de los formularios de documentos y asientos
   ├── PluginState           estado ready/missing/error
   ├── OwnershipRegistry     clasificación única de propiedad de datos
   ├── ColorHelper           validación y contraste WCAG
@@ -53,7 +56,8 @@ Lib/
    - si la selección existe, revalida la empresa y aplica `ControllerPolicy`
      y `ActionPolicy`; en los controladores de empresa comprueba que
      `idempresa`, el ejercicio, el formato y el registro abierto sean de la
-     empresa activa;
+     empresa activa. Si un enlace (GET) abre un registro de otra empresa
+     asignada, redirige a `SelectCompany` para confirmar el cambio (ADR 0009);
    - para usuarios no administradores, limita los controladores no acotados.
 3. El kernel ejecuta el controlador de FacturaScripts.
 4. `Controller::privateCore()` carga el usuario y aplica `User::idempresa` en
