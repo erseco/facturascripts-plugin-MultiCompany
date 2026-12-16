@@ -78,9 +78,10 @@ package:
 	@echo "Building $(PLUGIN_NAME)-$(VERSION).zip..."
 	@rm -rf dist/stage
 	@mkdir -p dist/stage/$(PLUGIN_NAME)
-	@# bin/package-exclude.txt is the only list of what stays out of the ZIP
+	@# bin/package-exclude.txt is the only list of what stays out of the ZIP;
+	@# only tracked files go in, so local leftovers never reach a package
 	@grep -v '^#' bin/package-exclude.txt > dist/exclude.txt
-	@tar -X dist/exclude.txt -cf - . | tar -xf - -C dist/stage/$(PLUGIN_NAME)
+	@git ls-files -z | tar -X dist/exclude.txt --null -T - -cf - | tar -xf - -C dist/stage/$(PLUGIN_NAME)
 	@rm -f dist/exclude.txt
 	@$(SED_INPLACE) 's/^\(version[[:space:]]*=[[:space:]]*\).*$$/\1$(VERSION)/' dist/stage/$(PLUGIN_NAME)/facturascripts.ini
 	@rm -f dist/$(PLUGIN_NAME)-$(VERSION).zip
