@@ -47,6 +47,8 @@ final class AccountingReportServiceTest extends TestCase
 
     protected function setUp(): void
     {
+        // every test imports two charts of accounts: do not compare each query with the previous tests' log
+        \FacturaScripts\Core\Base\MiniLog::clear();
         $this->setUpFixtures();
         $this->companyA = $this->createCompany('MRA');
         $this->companyB = $this->createCompany('MRB');
@@ -56,17 +58,17 @@ final class AccountingReportServiceTest extends TestCase
 
     protected function tearDown(): void
     {
-        $this->tearDownFixtures();
-
-        // issued invoices cannot be deleted through their model: purge the
-        // fiscal years created here so they do not pile up between runs
+        // issued invoices cannot be deleted through their model: purge every
+        // fiscal year of both companies first, so the companies can be deleted
         $dataBase = new DataBase();
-        foreach ([$this->exerciseA, $this->exerciseB] as $exercise) {
-            $code = $dataBase->var2str($exercise->codejercicio);
+        foreach ([$this->companyA, $this->companyB] as $company) {
+            $id = (int)$company->idempresa;
             foreach (['facturascli', 'asientos', 'ejercicios'] as $table) {
-                $dataBase->exec('DELETE FROM ' . $table . ' WHERE codejercicio = ' . $code);
+                $dataBase->exec('DELETE FROM ' . $table . ' WHERE idempresa = ' . $id);
             }
         }
+
+        $this->tearDownFixtures();
     }
 
     public function testTrialBalanceOpeningPeriodAndClosing(): void
