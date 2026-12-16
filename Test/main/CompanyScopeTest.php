@@ -189,7 +189,10 @@ final class CompanyScopeTest extends TestCase
             $row = new class {
                 protected $children = [
                     ['action' => 'look-for-gaps'],
-                    ['action' => 'export', 'children' => [['action' => 'generate-accounting-entries'], ['action' => 'x']]],
+                    [
+                        'action' => 'export',
+                        'children' => [['action' => 'generate-accounting-entries'], ['action' => 'x']],
+                    ],
                 ];
 
                 public function actions(): array
