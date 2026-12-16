@@ -51,6 +51,21 @@ se recupera el funcionamiento nativo y se simplifica el plugin.
 - Sin fechas, los informes usan el ejercicio completo sin avisar de un periodo
   no válido; se rechaza exportar un periodo no válido.
 - `DemoLogin` ya no se incluye en el paquete de producción.
+- Buscar huecos en la numeración de facturas mostraba las series de todas las
+  empresas a un usuario restringido. Esa acción, contabilizar en bloque y
+  actualizar la dirección de los documentos del cliente trabajan sobre todas
+  las empresas: quedan reservadas a administradores y su botón se oculta.
+- Agrupar documentos (`DocumentStitcher`) estaba vetado a los usuarios
+  restringidos; ahora pueden usarlo con documentos de su empresa activa.
+- Un formulario de documento o asiento abierto en una empresa ya no se guarda
+  en otra tras cambiar de empresa en otra pestaña; al volver a la empresa del
+  formulario funciona de nuevo.
+- En las pantallas de negocio la lista de empresas solo ofrece la activa y un
+  registro nuevo empieza en ella; antes una secuencia nueva proponía la empresa
+  predeterminada y se rechazaba al guardar.
+- Crear un ejercicio nuevo desde su ficha devolvía 403.
+- Tras guardar un documento, las acciones de la página (por ejemplo, marcar un
+  recibo como pagado) devolvían 403 porque la URL conserva `action=save-ok`.
 
 ## [0.3] - Sin publicar
 

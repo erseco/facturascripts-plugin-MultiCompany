@@ -473,6 +473,13 @@ producción no lo incluye.
   y actualizar la dirección de los documentos desde la ficha del cliente
   trabajan en el núcleo sobre todas las empresas a la vez: quedan reservadas a
   administradores y su botón se oculta al resto.
+- La búsqueda global del núcleo (`MegaSearch`) es una pantalla de
+  administración: muestra a los administradores resultados de todas las
+  empresas, como el resto de la administración global, y no está disponible
+  para los demás usuarios.
+- Las tareas programadas de otros plugins (por ejemplo, las renovaciones) se
+  ejecutan sin empresa seleccionada y crean sus documentos en la empresa
+  predeterminada, como en el núcleo.
 - Los controladores no incluidos en la política explícita se bloquean a no
   administradores. Los plugins de terceros pueden declarar sus controladores y
   acciones en un archivo `multicompany.json`.
