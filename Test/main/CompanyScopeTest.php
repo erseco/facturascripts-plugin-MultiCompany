@@ -182,6 +182,53 @@ final class CompanyScopeTest extends TestCase
         self::assertTrue(true);
     }
 
+    public function testAdminOnlyButtonsAreRemovedForRestrictedUsers(): void
+    {
+        $company = $this->createCompany('MJB');
+        $view = static function (): object {
+            $row = new class {
+                protected $children = [
+                    ['action' => 'look-for-gaps'],
+                    ['action' => 'export', 'children' => [['action' => 'generate-accounting-entries'], ['action' => 'x']]],
+                ];
+
+                public function actions(): array
+                {
+                    return $this->children;
+                }
+            };
+
+            return new class ($row) {
+                public $model = null;
+                public $settings = [];
+                private $row;
+
+                public function __construct(object $row)
+                {
+                    $this->row = $row;
+                }
+
+                public function getRow(string $type): ?object
+                {
+                    return 'actions' === $type ? $this->row : null;
+                }
+            };
+        };
+
+        $this->useCompanyContext((int)$company->idempresa, 'tester', true);
+        $admin = $view();
+        CompanyScope::prepareViews(['main' => $admin], 'main');
+        self::assertCount(2, $admin->getRow('actions')->actions());
+
+        $this->useCompanyContext((int)$company->idempresa, 'tester', false);
+        $restricted = $view();
+        CompanyScope::prepareViews(['main' => $restricted], 'main');
+        self::assertSame(
+            [1 => ['action' => 'export', 'children' => [1 => ['action' => 'x']]]],
+            $restricted->getRow('actions')->actions()
+        );
+    }
+
     public function testPrepareViewBranches(): void
     {
         // without context nothing is prepared
