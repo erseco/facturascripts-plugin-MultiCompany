@@ -61,6 +61,7 @@
     "multicompany-invalid-logo": "El logotipo debe ser una imagen PNG, JPEG, GIF o WebP existente.",
     "multicompany-no-companies": "No tienes ninguna empresa asignada. Pide a un administrador que te dé acceso al menos a una empresa.",
     "multicompany-not-allowed-manage-assignments": "Solo los administradores pueden cambiar las asignaciones de empresa de los usuarios.",
+    "multicompany-shared-data": "comunes a todas las empresas",
     "multicompany-stale-form": "Este formulario se abrió en otra empresa. Vuelve a abrirlo desde la empresa activa.",
     "multicompany-switch-and-open": "Cambiar a %target% y abrir",
     "multicompany-switch-list": "Volver al listado",

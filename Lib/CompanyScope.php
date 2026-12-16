@@ -48,6 +48,14 @@ final class CompanyScope
      */
     public static function prepareViews(array $views, string $activeTab): void
     {
+        // master data shared by every company says so on its main tab
+        $main = reset($views);
+        $shared = $main && null !== $main->model && isset($main->title)
+            && OwnershipRegistry::SHARED === OwnershipRegistry::forModel(self::modelName($main->model));
+        if ($shared && self::isEnabled()) {
+            $main->title .= ' · ' . Tools::trans('multicompany-shared-data');
+        }
+
         foreach ($views as $name => $view) {
             if (false === self::prepareView($view)) {
                 $view->settings['active'] = false;
