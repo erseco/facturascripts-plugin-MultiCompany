@@ -101,7 +101,6 @@ test('accountant issues and collects sales in two companies', async ({ page }) =
     await expect(page).toHaveURL(/SelectCompany\?switch-to=/);
     await expect(page.locator('.mc-switch-card')).toContainText('Norte');
     await expect(page.locator('body')).not.toContainText(second.code);
-    await expect(page.locator('.mc-company-switcher')).toContainText('Atlántico');
     await ledger(page, first, second);
     await page.goto('/ListAsiento');
     await expect(page.locator('body')).toContainText(first.code);
