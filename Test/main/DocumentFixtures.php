@@ -97,7 +97,8 @@ trait DocumentFixtures
         return $class::find($document->id());
     }
 
-    private function createFullAccessUser(array $companyIds): User
+    /** A user whose role can do everything on the given pages (every page by default). */
+    private function createFullAccessUser(array $companyIds, ?array $pages = null): User
     {
         $user = $this->createUser();
         $role = new Role();
@@ -105,10 +106,10 @@ trait DocumentFixtures
         $role->descripcion = 'MultiCompany acceptance test';
         self::assertTrue($role->save());
         $this->cleanup[] = $role;
-        foreach (Page::all([], [], 0, 0) as $page) {
+        foreach ($pages ?? array_column(Page::all([], [], 0, 0), 'name') as $page) {
             $access = new RoleAccess();
             $access->codrole = $role->codrole;
-            $access->pagename = $page->name;
+            $access->pagename = $page;
             $access->allowdelete = true;
             $access->allowexport = true;
             $access->allowimport = true;
@@ -151,10 +152,15 @@ trait DocumentFixtures
                         . ' (SELECT idrecibo FROM ' . $receipts[0] . ' WHERE idfactura IN (' . $list . '))')
                 );
                 $dataBase->exec('DELETE FROM ' . $receipts[0] . ' WHERE idfactura IN (' . $list . ')');
+                // refunds point to their original invoice
+                $dataBase->exec('UPDATE ' . $table . ' SET idfacturarect = NULL WHERE idfactura IN (' . $list . ')');
             }
             $dataBase->exec("DELETE FROM doctransformations WHERE (model1 = '" . $model . "' AND iddoc1 IN (" . $list
                 . ")) OR (model2 = '" . $model . "' AND iddoc2 IN (" . $list . '))');
-            $dataBase->exec('DELETE FROM ' . $table . ' WHERE ' . $key . ' IN (' . $list . ')');
+            self::assertTrue(
+                $dataBase->exec('DELETE FROM ' . $table . ' WHERE ' . $key . ' IN (' . $list . ')'),
+                'the test documents of ' . $table . ' must be removed'
+            );
             foreach ($entries as $entry) {
                 if (!empty($entry['idasiento'])) {
                     $dataBase->exec('DELETE FROM asientos WHERE idasiento = ' . (int)$entry['idasiento']);

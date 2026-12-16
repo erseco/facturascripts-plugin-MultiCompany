@@ -97,8 +97,13 @@ trait HttpTestClient
         self::assertContains($response['status'], [302, 303]);
     }
 
-    private function request(string $method, string $path, array $data = [], array $headers = []): array
-    {
+    private function request(
+        string $method,
+        string $path,
+        array $data = [],
+        array $headers = [],
+        int $timeout = 30
+    ): array {
         $handle = curl_init($this->baseUrl() . $path);
         curl_setopt_array($handle, [
             CURLOPT_COOKIEJAR => $this->cookieJar,
@@ -107,7 +112,7 @@ trait HttpTestClient
             CURLOPT_HEADER => true,
             CURLOPT_HTTPHEADER => array_merge(['Expect:'], $headers),
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => 30,
+            CURLOPT_TIMEOUT => $timeout,
         ]);
 
         if ('POST' === $method) {
@@ -118,6 +123,8 @@ trait HttpTestClient
         $this->endImplicitTransaction();
         $raw = (string)curl_exec($handle);
         $this->endImplicitTransaction();
+        // a request cut short keeps running on the server: never carry on as if it had finished
+        self::assertSame(0, curl_errno($handle), $method . ' ' . $path . ': ' . curl_error($handle));
         $status = (int)curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
         $headerSize = (int)curl_getinfo($handle, CURLINFO_HEADER_SIZE);
 
