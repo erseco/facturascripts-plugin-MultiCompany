@@ -8,7 +8,10 @@
 
 namespace FacturaScripts\Test\Plugins;
 
+use FacturaScripts\Core\Where;
 use FacturaScripts\Dinamic\Model\FacturaCliente;
+use FacturaScripts\Dinamic\Model\MultiCompanyUserCompany;
+use FacturaScripts\Plugins\MultiCompany\Lib\CompanyContext;
 use FacturaScripts\Plugins\MultiCompany\Lib\DemoData;
 use PHPUnit\Framework\TestCase;
 
@@ -18,7 +21,9 @@ use PHPUnit\Framework\TestCase;
  */
 final class CompanySwitchHttpTest extends TestCase
 {
+    use DocumentFixtures;
     use HttpTestClient;
+    use MultiCompanyFixtures;
 
     protected function setUp(): void
     {
@@ -29,12 +34,18 @@ final class CompanySwitchHttpTest extends TestCase
             self::markTestSkipped('The FacturaScripts server is not available');
         }
 
-        DemoData::install();
+        $this->setUpFixtures();
+        CompanyContext::withoutContext(static function () {
+            DemoData::install();
+        });
         $this->cookieJar = tempnam(sys_get_temp_dir(), 'mc-cookies-');
     }
 
     protected function tearDown(): void
     {
+        CompanyContext::withoutContext(function () {
+            $this->tearDownFixtures();
+        });
         if (is_string($this->cookieJar) && is_file($this->cookieJar)) {
             unlink($this->cookieJar);
         }
@@ -74,6 +85,28 @@ final class CompanySwitchHttpTest extends TestCase
         $open = $this->request('GET', $url);
         self::assertSame(200, $open['status']);
         self::assertStringContainsString($invoice->codigo, $open['body']);
+    }
+
+    public function testRevokedCompanyIsNoLongerOffered(): void
+    {
+        [$atlantico, $norte] = [$this->demoCompanyId('atlantico'), $this->demoCompanyId('norte')];
+        $invoice = FacturaCliente::find((int)$this->demoRecordId('invoice', 'norte'));
+        $user = $this->createFullAccessUser([$atlantico, $norte]);
+        $this->login($user->nick, 'Demo1234!');
+        $this->selectCompany($atlantico);
+        $url = '/EditFacturaCliente?code=' . $invoice->idfactura;
+        self::assertStringContainsString('switch-to=' . $norte, $this->request('GET', $url)['location']);
+
+        // the assignment is revoked while the session is open
+        $assignment = MultiCompanyUserCompany::findWhere([
+            Where::eq('nick', $user->nick), Where::eq('idempresa', $norte),
+        ]);
+        self::assertTrue($assignment->delete());
+        $response = $this->request('GET', $url);
+        self::assertSame(403, $response['status']);
+        self::assertStringNotContainsString($invoice->codigo, $response['body']);
+        $page = $this->request('GET', '/SelectCompany?switch-to=' . $norte . '&redirect=' . urlencode($url));
+        self::assertStringNotContainsString('mc-switch-card', $page['body']);
     }
 
     public function testMutationsAndUnassignedCompaniesAreStillRefused(): void
