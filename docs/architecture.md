@@ -61,7 +61,9 @@ Lib/
 5. `createViews()` añade el filtro de empresa a las vistas antes de que el
    controlador consulte los datos.
 6. Las guardas de modelo validan cualquier escritura. Un formulario obsoleto
-   de otra empresa se rechaza porque envía datos de esa empresa (ADR 0008).
+   de otra empresa se rechaza porque envía datos de esa empresa; los de
+   documentos y asientos llevan además su empresa en un campo de cabecera
+   (`CompanyFormBinding`, ADR 0008).
 
 ## Selección de empresa
 

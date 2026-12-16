@@ -39,9 +39,17 @@ contexto de formulario necesitaba reescribir el HTML de salida e interceptar
   registro abierto con `code` debe pertenecerle.
 - Las escrituras siguen pasando por `CompanyWriteGuard`, que valida la
   propiedad persistida y las referencias.
-- Se elimina el contexto de formulario: un formulario obsoleto de otra
+- Se elimina el contexto de formulario firmado: un formulario obsoleto de otra
   empresa envía el `idempresa`, el ejercicio o el registro de esa empresa y se
   rechaza por propiedad.
+- En las pantallas de negocio la lista de empresas solo ofrece la activa y un
+  registro nuevo empieza en ella, así que un formulario de alta siempre envía
+  la empresa en la que se abrió.
+- Los formularios AjaxForms de documentos de compra y venta y de asientos
+  vuelven a pintar su cabecera con los valores de la empresa activa en cada
+  acción. Por eso llevan un campo oculto con su empresa, añadido con el punto
+  de extensión nativo `addMod()`: cualquier acción de un formulario pintado en
+  otra empresa se rechaza. No se reescribe HTML ni se interceptan peticiones.
 
 ## Consecuencias
 
@@ -51,5 +59,7 @@ contexto de formulario necesitaba reescribir el HTML de salida e interceptar
 - Un formulario sin ningún dato de empresa (por ejemplo, el de un modelo
   compartido) se puede enviar tras cambiar de empresa, porque sus datos son
   globales.
-- La prueba `NativeActionScopeHttpTest` cubre estas excepciones con
-  peticiones HTTP reales.
+- Al volver a la empresa del formulario, este funciona de nuevo con las
+  comprobaciones nativas de CSRF y de propiedad.
+- Las pruebas `NativeActionScopeHttpTest` y `StaleFormHttpTest` cubren estas
+  excepciones y los formularios obsoletos con peticiones HTTP reales.

@@ -60,6 +60,7 @@
     "multicompany-invalid-logo": "The logo must be an existing PNG, JPEG, GIF or WebP image.",
     "multicompany-no-companies": "You have no company assigned. Ask an administrator to grant you access to at least one company.",
     "multicompany-not-allowed-manage-assignments": "Only administrators can change user-company assignments.",
+    "multicompany-stale-form": "This form was opened in another company. Open it again from the active company.",
     "multicompany-tab-unavailable": "This tab is not available in the selected company: its records are not linked to any company.",
     "multicompany-unavailable": "MultiCompany is not available",
     "multicompany-unavailable-context": "The company context could not be verified. Please try again after checking the installation.",

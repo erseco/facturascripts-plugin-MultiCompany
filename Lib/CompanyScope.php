@@ -131,6 +131,9 @@ final class CompanyScope
         if ($view instanceof EditView) {
             if ($view->model->exists()) {
                 CompanyWritePolicy::assertModelBelongsTo($view->model, $companyId);
+            } elseif (property_exists($view->model, 'idempresa')) {
+                // a new record starts in the active company, not in the default one
+                $view->model->idempresa = $companyId;
             }
             return;
         }

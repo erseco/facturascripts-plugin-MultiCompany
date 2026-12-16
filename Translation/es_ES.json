@@ -60,6 +60,7 @@
     "multicompany-invalid-logo": "El logotipo debe ser una imagen PNG, JPEG, GIF o WebP existente.",
     "multicompany-no-companies": "No tienes ninguna empresa asignada. Pide a un administrador que te dé acceso al menos a una empresa.",
     "multicompany-not-allowed-manage-assignments": "Solo los administradores pueden cambiar las asignaciones de empresa de los usuarios.",
+    "multicompany-stale-form": "Este formulario se abrió en otra empresa. Vuelve a abrirlo desde la empresa activa.",
     "multicompany-tab-unavailable": "Esta pestaña no está disponible en la empresa seleccionada: sus registros no están vinculados a ninguna empresa.",
     "multicompany-unavailable": "MultiCompany no está disponible",
     "multicompany-unavailable-context": "No se ha podido verificar el contexto de empresa. Inténtalo de nuevo después de revisar la instalación.",

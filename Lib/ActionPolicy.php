@@ -115,7 +115,14 @@ final class ActionPolicy
             }
 
             $record = new $class();
-            if (false === $record->load($value) || (int)$record->idempresa !== $companyId) {
+            if ($record->load($value)) {
+                if ((int)$record->idempresa !== $companyId) {
+                    return false;
+                }
+                continue;
+            }
+            // the code of a fiscal year being created does not exist yet
+            if ('codejercicio' !== $name || 'insert' !== ($input['action'] ?? '')) {
                 return false;
             }
         }

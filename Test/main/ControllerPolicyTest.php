@@ -165,6 +165,11 @@ final class ControllerPolicyTest extends TestCase
         self::assertFalse(ActionPolicy::inputsBelongTo(['codejercicio' => ['x']], $own));
         self::assertFalse(ActionPolicy::inputsBelongTo(['idempresa' => ['x']], $own));
         self::assertFalse(ActionPolicy::inputsBelongTo(['idformat' => '999999999'], $own));
+        // only a fiscal year being created may name a code that does not exist yet
+        self::assertTrue(ActionPolicy::inputsBelongTo(['action' => 'insert', 'codejercicio' => 'ZZ99'], $own));
+        self::assertFalse(ActionPolicy::inputsBelongTo(['action' => 'edit', 'codejercicio' => 'ZZ99'], $own));
+        self::assertFalse(ActionPolicy::inputsBelongTo(['action' => 'insert', 'exercise' => 'ZZ99'], $own));
+        self::assertFalse(ActionPolicy::inputsBelongTo(['action' => 'insert', 'codejercicio' => $code], $own));
         self::assertTrue(ActionPolicy::inputsBelongTo(['exercise' => $code], (int)$second->idempresa));
     }
 

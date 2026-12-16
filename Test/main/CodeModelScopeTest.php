@@ -92,14 +92,20 @@ final class CodeModelScopeTest extends TestCase
         self::assertNotContains($warehouseFirst->codalmacen, $codes);
     }
 
-    public function testSharedTablesAreNotFiltered(): void
+    public function testCompanyListHoldsOnlyTheActiveCompany(): void
     {
         $company = $this->createCompany('MKE');
+        $this->createCompany('MKF');
         $this->useCompanyContext((int)$company->idempresa, 'tester', false);
-        \FacturaScripts\Core\Session::set('controllerName', 'EditFacturaCliente');
 
+        // a business form only offers the active company, so new records start there
+        \FacturaScripts\Core\Session::set('controllerName', 'EditAlmacen');
         $values = CodeModel::all('empresas', 'idempresa', 'nombre', false);
-        self::assertNotEmpty($values);
+        self::assertSame([(string)$company->idempresa], array_map(static fn ($row) => (string)$row->code, $values));
+
+        // the company administration stays global
+        \FacturaScripts\Core\Session::set('controllerName', 'ListEmpresa');
+        self::assertGreaterThan(1, count(CodeModel::all('empresas', 'idempresa', 'nombre', false)));
     }
 
     private function createWarehouse(Empresa $company): Almacen

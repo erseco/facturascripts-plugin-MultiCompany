@@ -35,7 +35,7 @@ columna `idempresa`.
 | `asientos` | Filtro de listado/ficha + guarda de escritura |
 | `cuentasbanco` | Filtro de listado/ficha + guarda de escritura |
 | `ejercicios` | Filtro de listado/ficha + guarda de escritura |
-| `empresas` | Administrativo: exento del filtro (es la propia empresa) |
+| `empresas` | Global en la administración; en las pantallas de negocio la lista solo ofrece la empresa activa |
 | `facturascli`, `facturasprov` | Filtro de listado/ficha + guarda de escritura |
 | `formaspago` | Filtro de listado/ficha + guarda de escritura |
 | `formatos_documentos` | Filtro de listado/ficha + guarda de escritura |

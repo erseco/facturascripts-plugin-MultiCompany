@@ -21,14 +21,14 @@ use FacturaScripts\Plugins\MultiCompany\Lib\ControllerPolicy;
  * Business screens are filtered for every user, administrators included.
  * Tables with an idempresa column are filtered directly; tables owned through
  * their fiscal year (accounts, subaccounts) through the company's exercises.
- * Shared master data (customers, suppliers, products) and administrative
- * tables are left untouched.
+ * The company list of a business screen holds only the active company, so
+ * new records start in it. Shared master data (customers, suppliers,
+ * products) and administrative tables are left untouched.
  */
 class CodeModel extends CoreCodeModel
 {
     private const EXEMPT_TABLES = [
         'attached_files',
-        'empresas',
         'multicompany_user_company',
         'pages',
         'pages_options',
