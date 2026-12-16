@@ -76,6 +76,13 @@ final class NativeActionScopeHttpTest extends TestCase
         self::assertStringNotContainsString($ownSerie->descripcion, $response['body']);
         self::assertSame(403, $response['status']);
         self::assertStringNotContainsString('look-for-gaps', $form['page']['body'], 'the button must be hidden');
+
+        // nor through the page URL behind an allowed posted action
+        $form = $this->pageToken('/ListFacturaCliente');
+        $url = '/ListFacturaCliente?action=look-for-gaps';
+        $response = $this->request('POST', $url, ['action' => 'export'] + $form['fields']);
+        self::assertSame(403, $response['status']);
+        self::assertStringNotContainsString($foreignSerie->descripcion, $response['body']);
     }
 
     /** Invoice gaps: administrators keep the native, global action. */

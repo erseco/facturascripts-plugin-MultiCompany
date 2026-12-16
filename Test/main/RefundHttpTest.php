@@ -92,10 +92,11 @@ final class RefundHttpTest extends TestCase
         $stockAfterSale = $this->stock($own);
         $otherBefore = $this->companySnapshot($other);
 
-        // the original invoice is paid through its receipts tab
+        // the original invoice is paid through its receipts tab, from the page a save leaves
+        // behind (its URL keeps action=save-ok while the form posts its own action)
         $codes = array_map(static fn ($receipt) => $receipt->idrecibo, $paid->getReceipts());
-        $page = $this->pageToken('/' . $controller . '?code=' . $paid->idfactura);
-        $this->request('POST', '/' . $controller . '?code=' . $paid->idfactura, [
+        $page = $this->pageToken('/' . $controller . '?code=' . $paid->idfactura . '&action=save-ok');
+        $this->request('POST', '/' . $controller . '?code=' . $paid->idfactura . '&action=save-ok', [
             'action' => 'paid', 'activetab' => $receiptsTab, 'codes' => $codes,
         ] + $page['fields']);
         self::assertTrue((bool)$class::find($paid->idfactura)->pagada, 'the original invoice is paid');

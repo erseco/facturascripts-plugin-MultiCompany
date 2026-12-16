@@ -136,12 +136,16 @@ final class CompanyGate
         }
 
         $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
-        $action = $_POST['action'] ?? $_GET['action'] ?? '';
-        if (!is_string($action) || (isset($_GET['action']) && $_GET['action'] !== $action)) {
-            self::deny();
-        }
-        if (!ActionPolicy::isAllowed($controller, $action, $method, $admin)) {
-            self::deny('multicompany-action-unsupported');
+        // after a save the page URL keeps ?action=save-ok while its forms post their own
+        // action; most controllers run the posted one, a few read the URL: both must pass
+        $actions = [$_POST['action'] ?? '', $_GET['action'] ?? ''];
+        foreach ($actions as $action) {
+            if (!is_string($action)) {
+                self::deny();
+            }
+            if (!ActionPolicy::isAllowed($controller, $action, $method, $admin)) {
+                self::deny('multicompany-action-unsupported');
+            }
         }
 
         if (ControllerPolicy::COMPANY === ControllerPolicy::policyFor($controller)) {
