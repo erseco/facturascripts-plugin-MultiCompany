@@ -8,6 +8,7 @@
 
 namespace FacturaScripts\Test\Plugins;
 
+use FacturaScripts\Core\Tools;
 use FacturaScripts\Core\Where;
 use FacturaScripts\Dinamic\Model\Almacen;
 use FacturaScripts\Dinamic\Model\Cliente;
@@ -214,6 +215,30 @@ final class NativeWorkflowHttpTest extends TestCase
         $this->selectCompany($this->demoCompanyId('atlantico'));
         foreach (['/ListProducto', '/ListProveedor', '/EditProveedor', '/ListPais', '/EditCliente'] as $url) {
             self::assertSame(200, $this->request('GET', $url)['status'], $url);
+        }
+    }
+
+    /** "Enter as" works before any company is selected, as on the Playground's first screen. */
+    public function testDemoLoginSwitchesUserBeforeSelection(): void
+    {
+        $enabled = Tools::settings('MultiCompany', 'demo_enabled', '0');
+        Tools::settingsSet('MultiCompany', 'demo_enabled', '1');
+        Tools::settingsSave();
+
+        try {
+            $this->login('admin', 'admin');
+            $page = $this->request('GET', '/SelectCompany');
+            $nick = $this->demoUserNick('multiuser');
+            $forms = $this->formFields($page['body'], 'nick', $nick);
+            self::assertSame($nick, $forms['nick'] ?? null, 'the demo accounts are listed');
+
+            $response = $this->request('POST', '/DemoLogin', $forms);
+            self::assertSame(302, $response['status']);
+            $cookies = (string)file_get_contents($this->cookieJar);
+            self::assertMatchesRegularExpression('/fsNick\s+' . preg_quote($nick, '/') . '\s*$/m', $cookies);
+        } finally {
+            Tools::settingsSet('MultiCompany', 'demo_enabled', $enabled);
+            Tools::settingsSave();
         }
     }
 

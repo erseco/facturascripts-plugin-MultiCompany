@@ -66,6 +66,7 @@ se recupera el funcionamiento nativo y se simplifica el plugin.
 - Crear un ejercicio nuevo desde su ficha devolvía 403.
 - Tras guardar un documento, las acciones de la página (por ejemplo, marcar un
   recibo como pagado) devolvían 403 porque la URL conserva `action=save-ok`.
+- En la demo, «Entrar como» no cambiaba de usuario antes de elegir empresa.
 
 ## [0.3] - Sin publicar
 

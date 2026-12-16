@@ -105,6 +105,13 @@ final class CompanyGate
             return;
         }
 
+        // the demo login (registered only where the demo is installed) replaces the session
+        // user and clears the selection itself, after checking its token and password
+        $controller = self::controllerFromPath($path);
+        if ('DemoLogin' === $controller && ControllerPolicy::PUBLIC === ControllerPolicy::policyFor($controller)) {
+            return;
+        }
+
         $query = (string)($_SERVER['QUERY_STRING'] ?? '');
         $this->redirectToSelection($this->isGetRequest() ? $path . ('' === $query ? '' : '?' . $query) : '');
     }

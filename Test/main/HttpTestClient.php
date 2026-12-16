@@ -224,7 +224,7 @@ trait HttpTestClient
      *
      * @return array<string, string>
      */
-    private function formFields(string $html, string $field): array
+    private function formFields(string $html, string $field, ?string $value = null): array
     {
         $document = new \DOMDocument();
         libxml_use_internal_errors(true);
@@ -233,7 +233,8 @@ trait HttpTestClient
         $xpath = new \DOMXPath($document);
         foreach ($xpath->query('//form') as $form) {
             $named = $form->getAttribute('name') === $field;
-            if (false === $named && 0 === $xpath->query('.//*[@name="' . $field . '"]', $form)->length) {
+            $match = './/*[@name="' . $field . '"]' . (null === $value ? '' : '[@value="' . $value . '"]');
+            if (false === $named && 0 === $xpath->query($match, $form)->length) {
                 continue;
             }
 
