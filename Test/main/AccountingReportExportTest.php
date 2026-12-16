@@ -80,11 +80,13 @@ final class AccountingReportExportTest extends TestCase
         $controller->summary = [
             'difference' => 15.5,
             'sales' => [
-                'base' => 100.0, 'count' => 2, 'irpf' => 0.0, 'rates' => [],
+                'base' => 100.0, 'breakdown_complete' => true, 'count' => 2, 'irpf' => 0.0,
+                'rates' => [['base' => 100.0, 'rate' => 21.0, 'surcharge' => 0.0, 'surcharge_rate' => 0.0,
+                    'tax' => 21.0]],
                 'surcharge' => 0.0, 'tax' => 21.0, 'total' => 121.0,
             ],
             'purchases' => [
-                'base' => 50.0, 'count' => 1, 'irpf' => 5.0, 'rates' => [],
+                'base' => 50.0, 'breakdown_complete' => false, 'count' => 1, 'irpf' => 5.0, 'rates' => [],
                 'surcharge' => 1.0, 'tax' => 5.5, 'total' => 56.5,
             ],
         ];
@@ -93,10 +95,17 @@ final class AccountingReportExportTest extends TestCase
         $headers = $this->exportHeaders($controller);
         $rows = $this->exportRows($controller);
 
-        self::assertSame('100.00', $rows[0][$headers[1]]);
-        self::assertSame('21.00', $rows[0][$headers[2]]);
-        self::assertSame('121.00', $rows[0][$headers[3]]);
-        self::assertSame('15.50', $rows[2][$headers[2]]);
+        // the export carries the same figures as the page
+        self::assertSame('2', $rows[0][$headers[1]]);
+        self::assertSame('100.00', $rows[0][$headers[2]]);
+        self::assertSame('21.00', $rows[0][$headers[3]]);
+        self::assertSame('121.00', $rows[0][$headers[6]]);
+        self::assertSame('1.00', $rows[1][$headers[4]]);
+        self::assertSame('5.00', $rows[1][$headers[5]]);
+        self::assertSame('15.50', $rows[2][$headers[3]]);
+        self::assertStringContainsString('21 %', $rows[3][$headers[0]]);
+        self::assertSame('100.00', $rows[3][$headers[2]]);
+        self::assertSame(Tools::trans('multicompany-breakdown-incomplete'), $rows[4][$headers[0]]);
     }
 
     private function exportHeaders(AccountingReportController $controller): array

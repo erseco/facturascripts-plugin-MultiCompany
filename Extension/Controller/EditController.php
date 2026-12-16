@@ -43,9 +43,7 @@ class EditController
             if (!$this->user->admin) {
                 unset($this->views['docfiles'], $this->views['ListLogMessage']);
             }
-            foreach ($this->views as $view) {
-                CompanyScope::prepareView($view);
-            }
+            CompanyScope::prepareViews($this->views, (string)$this->request->inputOrQuery('activetab', ''));
         };
     }
 

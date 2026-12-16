@@ -21,7 +21,6 @@ use FacturaScripts\Core\Tools;
 final class SelectionToken
 {
     public const DEFAULT_TTL = 2592000;
-    public const FORM_PURPOSE = 'multicompany-form';
     public const PURPOSE = 'multicompany-selection';
     public const VERSION = 'v2';
 
@@ -86,28 +85,6 @@ final class SelectionToken
         $ttl = (int)Tools::config('multicompany_selection_ttl', self::DEFAULT_TTL);
 
         return $ttl > 0 ? $ttl : self::DEFAULT_TTL;
-    }
-
-    public static function formContext(int $companyId, string $generation): string
-    {
-        $payload = implode('|', ['f1', $companyId, $generation]);
-
-        return $payload . '|' . SelectionSecret::sign(self::FORM_PURPOSE, $payload);
-    }
-
-    public static function validateFormContext(string $value, int $companyId, string $generation): bool
-    {
-        $parts = explode('|', $value);
-        if (count($parts) !== 4 || $parts[0] !== 'f1') {
-            return false;
-        }
-
-        [$version, $tokenCompany, $tokenGeneration, $signature] = $parts;
-        $payload = implode('|', [$version, $tokenCompany, $tokenGeneration]);
-
-        return SelectionSecret::verify(self::FORM_PURPOSE, $payload, $signature)
-            && (int)$tokenCompany === $companyId
-            && hash_equals($generation, $tokenGeneration);
     }
 
     private static function logKeyHash(string $logKey): string

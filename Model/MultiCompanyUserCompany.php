@@ -123,6 +123,19 @@ class MultiCompanyUserCompany extends ModelClass
         return (bool)$user->admin;
     }
 
+    /** Assignments are managed from the companies tab of the user page. */
+    public function url(string $type = 'auto', string $list = 'List'): string
+    {
+        if ('list' === $type) {
+            return parent::url($type, $list);
+        }
+        if ('new' === $type || empty($this->nick)) {
+            return 'ListUser';
+        }
+
+        return 'EditUser?code=' . rawurlencode((string)$this->nick) . '&activetab=ListMultiCompanyUserCompanySub';
+    }
+
     private function isDuplicate(): bool
     {
         $where = [

@@ -26,8 +26,11 @@ use FacturaScripts\Plugins\MultiCompany\Extension\Model\Empresa as EmpresaExtens
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyBranding;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyCatalog;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyContext;
+use FacturaScripts\Plugins\MultiCompany\Lib\CompanyFormBinding;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyGate;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyWriteGuard;
+use FacturaScripts\Plugins\MultiCompany\Lib\ControllerPolicy;
+use FacturaScripts\Plugins\MultiCompany\Lib\DemoData;
 use FacturaScripts\Plugins\MultiCompany\Lib\DocumentConversionGuard;
 use FacturaScripts\Plugins\MultiCompany\Lib\OwnershipRegistry;
 use FacturaScripts\Plugins\MultiCompany\Lib\PluginState;
@@ -57,6 +60,11 @@ class Init extends InitClass
             $this->loadExtensions();
             $this->loadModelGuards();
             $this->registerTwigFunctions();
+            // demo-only controllers, absent from production packages
+            if (class_exists(DemoData::class)) {
+                ControllerPolicy::register('DemoLogin', ControllerPolicy::PUBLIC);
+                ControllerPolicy::register('MultiCompanyDemo', ControllerPolicy::ADMIN);
+            }
         }
 
         $this->ensurePluginTables();
@@ -131,6 +139,12 @@ class Init extends InitClass
         $this->loadExtension(new EditUserExtension());
         $this->loadExtension(new EditEmpresaExtension());
         $this->loadExtension(new EmpresaExtension());
+
+        // document and accounting-entry forms remember the company they were opened in
+        $binding = new CompanyFormBinding();
+        \FacturaScripts\Core\Lib\AjaxForms\SalesHeaderHTML::addMod($binding);
+        \FacturaScripts\Core\Lib\AjaxForms\PurchasesHeaderHTML::addMod($binding);
+        \FacturaScripts\Core\Lib\AjaxForms\AccountingHeaderHTML::addMod($binding);
     }
 
     private function loadModelGuards(): void
@@ -161,7 +175,6 @@ class Init extends InitClass
 
     private function registerTwigFunctions(): void
     {
-        Html::addFunction(new TwigFunction('multicompany_context', [CompanyContext::class, 'formContext']));
         Html::addFunction(new TwigFunction('multicompany_branding', static function () {
             return CompanyBranding::current()->toArray();
         }));

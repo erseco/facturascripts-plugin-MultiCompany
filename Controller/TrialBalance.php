@@ -26,7 +26,7 @@ class TrialBalance extends AccountingReportController
 
     protected function buildReport(string $codejercicio, string $from, string $to): void
     {
-        $this->rows = AccountingReportService::rows($codejercicio, $from, $to);
+        $this->rows = AccountingReportService::rows($codejercicio, $from, $to, $this->withClosing);
         $this->totals = AccountingReportService::totals($this->rows);
     }
 

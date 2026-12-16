@@ -24,6 +24,9 @@ abstract class AccountingReportController extends Controller
     /** @var string */
     public $exerciseCode = '';
 
+    /** @var bool Include regularization and closing entries (trial balance). */
+    public $withClosing = false;
+
     /** @var array */
     public $exercises = [];
 
@@ -93,10 +96,16 @@ abstract class AccountingReportController extends Controller
         $this->warning = $range['warning'];
         $this->fromDate = $range['from'];
         $this->toDate = $range['to'];
+        $this->withClosing = '1' === (string)$this->request->queryOrInput('closing', '');
 
         $this->buildReport($this->exerciseCode, $this->fromDate, $this->toDate);
 
         if ('export' === (string)$this->request->queryOrInput('action', '')) {
+            // never export another period than the one the user asked for
+            if ('' !== $this->warning) {
+                Tools::log()->warning('multicompany-export-invalid-period');
+                return;
+            }
             $this->exportAction($response);
         }
     }
@@ -114,10 +123,11 @@ abstract class AccountingReportController extends Controller
         }
         $this->exportOption = $option;
 
+        $title = $this->title . ' ' . $this->exerciseCode . ' (' . $this->fromDate . ' - ' . $this->toDate . ')';
         $export = new ExportManager();
         $export->setCompany((int)$this->empresa->idempresa);
-        $export->newDoc($option, $this->title);
-        $export->addTablePage($this->exportHeaders(), $this->exportRows(), [], $this->title);
+        $export->newDoc($option, $title);
+        $export->addTablePage($this->exportHeaders(), $this->exportRows(), [], $title);
         $export->show($response);
         $this->setTemplate(false);
     }

@@ -119,9 +119,13 @@ compartido, de empresa, administrativo o no soportado:
   del propio usuario).
 - Un controlador desconocido se deniega a usuarios no administradores.
 
-Las acciones de escritura no listadas también se deniegan a usuarios
-restringidos. Los plugins compatibles pueden declarar controladores y acciones
-en un archivo `multicompany.json` en la raíz de su plugin:
+Las acciones de los controladores del núcleo y de MultiCompany quedan sujetas a
+los permisos nativos; en los controladores de empresa se comprueba además que
+la empresa, el ejercicio y el registro de la petición sean de la empresa
+activa. Los controladores de otros plugins tienen las acciones genéricas de los
+controladores base y las que declaren. Los plugins compatibles pueden declarar
+controladores y acciones en un archivo `multicompany.json` en la raíz de su
+plugin:
 
 ```json
 {
@@ -227,21 +231,26 @@ guardar. Los cambios de empresa no escriben en los ajustes globales.
 El diario y el mayor de una subcuenta se han probado con facturas y cobros.
 La opción **Imprimir** de una factura genera el PDF con los datos fiscales de
 la empresa del documento. Los formatos avanzados no están habilitados.
-El balance de comprobación, el balance de situación, pérdidas y ganancias,
-los informes de IVA, la conciliación y las operaciones de cierre y apertura
-quedan fuera del flujo validado. Los núcleos probados no proporcionan todos
-estos informes como controladores independientes. Las acciones globales de
-cierre, renumeración y exportación contable masiva no se habilitan para el
-perfil contable. Los informes añadidos por otros plugins requieren una
-revisión de sus consultas.
+El balance de comprobación y el resumen de impuestos se describen en
+[Informes contables por empresa](#informes-contables-por-empresa).
+Las acciones nativas (borrar borradores, crear abonos, renumerar asientos,
+importar o exportar la contabilidad de un ejercicio, guardar filtros…) quedan
+sujetas a los permisos de rol del núcleo; MultiCompany solo comprueba que la
+empresa, el ejercicio y el registro de la petición sean de la empresa activa.
+Los informes añadidos por otros plugins requieren una revisión de sus
+consultas.
 
-Las fichas de cliente y producto y el listado de productos quedan bloqueados
-por los totales globales de riesgo y existencias. Los datos maestros siguen
-compartidos. El selector nativo de almacén puede mostrar otras empresas en un
-documento nuevo, pero el servidor rechaza guardar un almacén ajeno. Para
+Las fichas de cliente y producto y sus listados son accesibles a los usuarios
+restringidos. Las pestañas de datos de otras empresas que no se pueden acotar
+se ocultan y no se pueden abrir por URL. Los totales globales (riesgo del
+cliente y existencias del producto) se ocultan a los usuarios restringidos y a
+los administradores se les muestran rotulados como «todas las empresas». Los
+datos maestros, incluidas las cuentas bancarias de clientes y proveedores,
+siguen compartidos. El selector nativo de almacén puede mostrar otras empresas
+en un documento nuevo, pero el servidor rechaza guardar un almacén ajeno. Para
 trabajar en otra empresa, cambia primero desde la barra y abre un documento
-nuevo. Las pestañas comparten la selección. Recarga los formularios anteriores
-aunque hayas vuelto a la empresa inicial.
+nuevo. Un formulario abierto antes de cambiar de empresa se rechaza al
+enviarlo porque sus datos son de la otra empresa.
 
 ![Ventas de la empresa activa](.github/screenshot-sales.png)
 
@@ -253,14 +262,20 @@ En **Contabilidad** se añaden dos informes acotados a la empresa activa y
 al ejercicio seleccionado:
 
 - **Balance de comprobación**: saldo inicial, debe, haber y saldo final por
-  subcuenta.
+  subcuenta. Por defecto excluye los asientos de regularización y de cierre,
+  para ver los saldos antes del cierre del ejercicio; una casilla permite
+  incluirlos.
 - **Resumen de impuestos**: IVA/IGIC repercutido y soportado por empresa, con
-  recargo, retenciones y diferencia de gestión.
+  recargo, retenciones y diferencia de gestión. Los totales son los guardados
+  en cada factura y el desglose por tipo lo calcula el `Calculator` nativo
+  (descuentos globales, suplidos y recargo incluidos). Si una factura antigua
+  ya no cuadra con sus líneas, se avisa y queda fuera del desglose.
 
-Cada informe permite elegir ejercicio y rango de fechas, y exportarse a PDF o
-CSV con la misma información acotada. Los ejercicios de otra empresa no se
-pueden solicitar por URL: el servidor valida el ejercicio contra la empresa
-activa.
+Cada informe permite elegir ejercicio y rango de fechas; sin fechas se usa el
+ejercicio completo. La exportación a PDF o CSV lleva las mismas columnas que la
+pantalla y el periodo en el título, y se rechaza si el periodo pedido no es
+válido. Los ejercicios de otra empresa no se pueden solicitar por URL: el
+servidor valida el ejercicio contra la empresa activa.
 
 Son **resúmenes de gestión**, no cuentas anuales oficiales ni declaraciones
 fiscales. Los informes de balance de situación y pérdidas y ganancias se han
@@ -454,6 +469,17 @@ producción no lo incluye.
   carpeta pública propia y nunca se sirven con un token permanente de la
   biblioteca, pero una URL de archivo de negocio ya conocida sigue siendo una
   limitación del núcleo.
+- Buscar huecos en la numeración de facturas, contabilizar facturas en bloque
+  y actualizar la dirección de los documentos desde la ficha del cliente
+  trabajan en el núcleo sobre todas las empresas a la vez: quedan reservadas a
+  administradores y su botón se oculta al resto.
+- La búsqueda global del núcleo (`MegaSearch`) es una pantalla de
+  administración: muestra a los administradores resultados de todas las
+  empresas, como el resto de la administración global, y no está disponible
+  para los demás usuarios.
+- Las tareas programadas de otros plugins (por ejemplo, las renovaciones) se
+  ejecutan sin empresa seleccionada y crean sus documentos en la empresa
+  predeterminada, como en el núcleo.
 - Los controladores no incluidos en la política explícita se bloquean a no
   administradores. Los plugins de terceros pueden declarar sus controladores y
   acciones en un archivo `multicompany.json`.

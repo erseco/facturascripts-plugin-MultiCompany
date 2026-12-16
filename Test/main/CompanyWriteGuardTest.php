@@ -91,34 +91,37 @@ final class CompanyWriteGuardTest extends TestCase
         self::assertSame((int)$company->idempresa, (int)$warehouse->idempresa);
     }
 
+    /** A tab opened in company A and submitted after switching to B is rejected by ownership. */
     public function testStaleFormFromAnotherCompanyIsRejected(): void
     {
-        $company = $this->createCompany('MGF');
-        $warehouse = $this->createWarehouse($company);
-        $this->useCompanyContext((int)$company->idempresa, 'tester', true);
+        $first = $this->createCompany('MGF');
+        $second = $this->createCompany('MGJ');
+        $warehouse = $this->createWarehouse($first);
+        $this->useCompanyContext((int)$second->idempresa, 'tester', true);
 
-        $cookies = $_COOKIE;
-        $requestMethod = $_SERVER['REQUEST_METHOD'] ?? null;
-        $_COOKIE['fsNick'] = 'tester';
-        $_COOKIE['fsLogkey'] = 'test-logkey';
-        $_SERVER['REQUEST_METHOD'] = 'POST';
-        unset($_POST['multireqtoken']);
-        $_POST['multicompany_context'] = (string)((int)$company->idempresa + 100);
         $warehouse->nombre = 'Stale form';
-
         try {
             $warehouse->save();
             self::fail('A stale form must be rejected');
         } catch (KernelException $exception) {
-            self::assertSame(\FacturaScripts\Core\Tools::trans('multicompany-stale-form'), $exception->getMessage());
+            self::assertSame(
+                \FacturaScripts\Core\Tools::trans('multicompany-cross-company-denied'),
+                $exception->getMessage()
+            );
+        }
+
+        $_POST['idempresa'] = (string)$first->idempresa;
+        $new = new \FacturaScripts\Dinamic\Model\Almacen();
+        $new->codalmacen = 'S' . random_int(100, 999);
+        $new->nombre = 'Stale new warehouse';
+        $new->idempresa = $first->idempresa;
+        try {
+            $new->save();
+            self::fail('A new record posted for another company must be rejected');
+        } catch (KernelException $exception) {
+            self::assertFalse($new->exists());
         } finally {
-            $_COOKIE = $cookies;
             $_POST = [];
-            if (null === $requestMethod) {
-                unset($_SERVER['REQUEST_METHOD']);
-            } else {
-                $_SERVER['REQUEST_METHOD'] = $requestMethod;
-            }
         }
     }
 

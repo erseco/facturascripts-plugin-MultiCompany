@@ -78,23 +78,16 @@ package:
 	@echo "Building $(PLUGIN_NAME)-$(VERSION).zip..."
 	@rm -rf dist/stage
 	@mkdir -p dist/stage/$(PLUGIN_NAME)
-	@tar --exclude='./.git' --exclude='./.github' --exclude='./.gitignore' --exclude='./.gitattributes' \
-		--exclude='./dist' --exclude='./vendor' --exclude='./node_modules' --exclude='./.DS_Store' \
-		--exclude='./Test' --exclude='./docs' --exclude='./docker' --exclude='./phpcs.xml' \
-		--exclude='./phpunit-coverage.xml' --exclude='./codecov.yml' --exclude='./.php-cs-fixer.php' \
-		--exclude='./.php-cs-fixer.cache' --exclude='./Makefile' --exclude='./docker-compose.yml' \
-		--exclude='./blueprint.json' --exclude='./bin' -cf - . | tar -xf - -C dist/stage/$(PLUGIN_NAME)
-	@# Demo-only code never ships in production packages
-	@rm -f dist/stage/$(PLUGIN_NAME)/Controller/MultiCompanyDemo.php \
-		dist/stage/$(PLUGIN_NAME)/View/MultiCompanyDemo.html.twig \
-		dist/stage/$(PLUGIN_NAME)/Lib/DemoData.php \
-		dist/stage/$(PLUGIN_NAME)/Model/MultiCompanyDemoRecord.php \
-		dist/stage/$(PLUGIN_NAME)/Table/multicompany_demo.xml
-	@rm -rf dist/stage/$(PLUGIN_NAME)/Assets/IMG
+	@# bin/package-exclude.txt is the only list of what stays out of the ZIP;
+	@# only tracked files go in, so local leftovers never reach a package
+	@grep -v '^#' bin/package-exclude.txt > dist/exclude.txt
+	@git ls-files | sed 's|^|./|' | tar -X dist/exclude.txt -T - -cf - | tar -xf - -C dist/stage/$(PLUGIN_NAME)
+	@rm -f dist/exclude.txt
 	@$(SED_INPLACE) 's/^\(version[[:space:]]*=[[:space:]]*\).*$$/\1$(VERSION)/' dist/stage/$(PLUGIN_NAME)/facturascripts.ini
 	@rm -f dist/$(PLUGIN_NAME)-$(VERSION).zip
 	@cd dist/stage && zip -qr ../$(PLUGIN_NAME)-$(VERSION).zip $(PLUGIN_NAME)
 	@rm -rf dist/stage
+	@sh bin/check-package.sh dist/$(PLUGIN_NAME)-$(VERSION).zip $(VERSION)
 	@echo "Package created: dist/$(PLUGIN_NAME)-$(VERSION).zip"
 
 # Enable the plugin in FacturaScripts

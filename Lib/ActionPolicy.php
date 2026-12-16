@@ -9,74 +9,81 @@
 namespace FacturaScripts\Plugins\MultiCompany\Lib;
 
 use FacturaScripts\Core\Plugins;
+use FacturaScripts\Dinamic\Model\Ejercicio;
+use FacturaScripts\Dinamic\Model\FormatoDocumento;
 
 /**
- * Explicit allowlist of controller actions for restricted users.
+ * Company boundary for controller actions.
  *
- * The list is the set of actions handled by the native controllers. Plugin
- * actions must be declared in a multicompany.json file:
+ * Native permissions decide whether a role may run an action. This class only
+ * adds what the core cannot know: the company that the request is about.
  *
- *   {"actions": {"EditCliente": ["my-action"], "*": ["shared-action"]}}
+ * - Core controllers keep their native actions. Their writes go through the
+ *   model guards and their reads through the scoped views; the few inputs
+ *   that reach raw SQL or another record (a fiscal year, a print format) are
+ *   checked against the active company here.
+ * - A few native actions run their own queries over every company and offer
+ *   no extension point to scope them: they stay reserved to administrators,
+ *   whose writes are still refused outside the active company.
+ * - Administrators keep every action, as in the core.
+ * - For other users, third-party controllers get the generic actions of the
+ *   native base controllers; any other action must be declared in multicompany.json:
+ *   {"actions": {"EditFoo": ["my-action"], "*": ["shared-action"]}}
  */
 final class ActionPolicy
 {
-    private const DOCUMENT_ACTIONS = [
-        'autocomplete-product', 'add-product', 'fast-line', 'fast-product', 'new-line', 'recalculate',
-        'rm-line', 'find-product', 'find-city', 'find-zip-code', 'recalculate-line', 'save-doc', 'save-status',
+    /** Actions provided by the native base controllers (ExtendedController, AjaxForms). */
+    private const GENERIC_ACTIONS = [
+        'add-product', 'approve-document', 'approve-document-same-date', 'autocomplete', 'autocomplete-product',
+        'check-cifnif', 'check-vies', 'clear-filters', 'create-customer', 'create-product', 'create-supplier',
+        'datalist', 'delete', 'delete-doc', 'delete-document', 'delete-filter', 'delete-ok', 'edit', 'export',
+        'fast-line', 'fast-product', 'find-city', 'find-customer', 'find-customer-list', 'find-product',
+        'find-supplier', 'find-supplier-list', 'find-zip-code', 'group-document',
+        'insert', 'lock-invoice', 'megasearch', 'new-line', 'pay-invoice', 'pay-receipt', 'recalculate',
+        'recalculate-line', 'rm-line', 'save', 'save-doc', 'save-filter', 'save-ok', 'save-paid', 'save-status',
+        'select', 'set-customer', 'set-supplier', 'check-numproveedor', 'widget-subcuenta-search',
+        'widget-variante-search',
     ];
 
-    private const OPERATIONS = [
-        'EditAsiento' => ['find-subaccount', 'new-line', 'recalculate', 'rm-line', 'save-doc'],
-        'EditSubcuenta' => ['ledger'],
-        'EditFacturaCliente' => ['generate-accounting', 'generate-receipts', 'save-paid'],
-        'EditFacturaProveedor' => ['generate-accounting', 'generate-receipts', 'save-paid'],
+    /**
+     * Actions that work on data of every company and cannot be scoped from a plugin:
+     * - the global attachment library;
+     * - generate-accounting-entries: takes the pending invoices of every company;
+     * - look-for-gaps: lists the numbering gaps of every company's sequences;
+     * - update-docs-address: rewrites the documents of a shared customer in every company.
+     */
+    public const ADMIN_ACTIONS = [
+        'add-file', 'delete-file', 'edit-file', 'generate-accounting-entries', 'look-for-gaps', 'sort-files',
+        'unlink-file', 'update-docs-address', 'widget-library-search', 'widget-library-upload',
     ];
 
-    /** @var array<string, string[]> */
+    /** Request inputs that name a company-owned record: input => model whose company is checked. */
+    private const COMPANY_INPUTS = [
+        'codejercicio' => Ejercicio::class,
+        'exercise' => Ejercicio::class,
+        'idformat' => FormatoDocumento::class,
+    ];
+
+    /** @var array<string, string[]>|null */
     private static $declared;
 
-    public static function isAllowed(string $controller, string $action, string $method = 'POST'): bool
-    {
-        if (!in_array($method, ['GET', 'POST'], true)) {
+    public static function isAllowed(
+        string $controller,
+        string $action,
+        string $method = 'POST',
+        bool $admin = false
+    ): bool {
+        if (false === in_array($method, ['GET', 'HEAD', 'POST'], true)) {
             return false;
         }
-        if ('' === $action) {
+        // administrators keep every native action; their writes are still guarded by company
+        if ('' === $action || $admin) {
             return true;
         }
-        if ('GET' === $method) {
-            if ('export' === $action) {
-                if (in_array($controller, ['EditFacturaCliente', 'EditFacturaProveedor'], true)) {
-                    return true;
-                }
-
-                return in_array($action, self::declarations()[$controller] ?? [], true);
-            }
-            return in_array($action, ['save-ok', 'delete-ok'], true);
+        if (in_array($action, self::ADMIN_ACTIONS, true)) {
+            return false;
         }
-        if (in_array($action, self::OPERATIONS[$controller] ?? [], true)) {
-            return true;
-        }
-        if (preg_match('/^Edit(Factura|Albaran|Pedido|Presupuesto)(Cliente|Proveedor)$/D', $controller, $match)) {
-            $party = 'Cliente' === $match[2] ? 'customer' : 'supplier';
-            if (
-                in_array($action, self::DOCUMENT_ACTIONS, true)
-                || in_array($action, ['find-' . $party, 'find-' . $party . '-list', 'set-' . $party], true)
-            ) {
-                return true;
-            }
-        }
-        if (
-            in_array($controller, ['ListFacturaCliente', 'ListFacturaProveedor', 'ListAsiento'], true)
-            && in_array($action, ['export', 'clear-filters'], true)
-        ) {
-            return true;
-        }
-        if (
-            in_array($action, ['edit', 'insert', 'save'], true)
-            && in_array($controller, ['EditUser', 'EditAlmacen', 'EditAsiento', 'EditCuenta', 'EditSubcuenta',
-                'EditEjercicio', 'EditFormaPago', 'EditCuentaBanco', 'EditFacturaCliente', 'EditFacturaProveedor',
-                'EditReciboCliente', 'EditReciboProveedor', 'EditProveedor'], true)
-        ) {
+        if (self::isNativeController($controller) || in_array($action, self::GENERIC_ACTIONS, true)) {
             return true;
         }
 
@@ -84,6 +91,50 @@ final class ActionPolicy
 
         return in_array($action, $declared[$controller] ?? [], true)
             || in_array($action, $declared['*'] ?? [], true);
+    }
+
+    /**
+     * Checks the request inputs that point to company-owned records.
+     *
+     * @param array<string, mixed> $input
+     */
+    public static function inputsBelongTo(array $input, int $companyId): bool
+    {
+        $company = $input['idempresa'] ?? '';
+        if (false === is_scalar($company) || ('' !== $company && (string)$company !== (string)$companyId)) {
+            return false;
+        }
+
+        foreach (self::COMPANY_INPUTS as $name => $class) {
+            $value = $input[$name] ?? '';
+            if ('' === $value || null === $value) {
+                continue;
+            }
+            if (false === is_scalar($value)) {
+                return false;
+            }
+
+            $record = new $class();
+            if ($record->load($value)) {
+                if ((int)$record->idempresa !== $companyId) {
+                    return false;
+                }
+                continue;
+            }
+            // the code of a fiscal year being created does not exist yet
+            if ('codejercicio' !== $name || 'insert' !== ($input['action'] ?? '')) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static function isNativeController(string $controller): bool
+    {
+        return 1 === preg_match('/^[A-Za-z0-9_]+$/D', $controller)
+            && (is_file(FS_FOLDER . '/Core/Controller/' . $controller . '.php')
+                || is_file(__DIR__ . '/../Controller/' . $controller . '.php'));
     }
 
     /** @return array<string, string[]> */

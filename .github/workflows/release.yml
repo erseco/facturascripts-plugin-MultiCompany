@@ -38,23 +38,9 @@ jobs:
       - name: Update version in facturascripts.ini
         run: sed -i "s/^version.*/version = ${{ steps.version.outputs.VERSION }}/" facturascripts.ini
 
-      - name: Build production ZIP
+      # make package also runs bin/check-package.sh on the ZIP
+      - name: Build and check the production ZIP
         run: make package VERSION="${{ steps.version.outputs.VERSION }}"
-
-      - name: Validate production ZIP
-        run: |
-          ZIP="dist/MultiCompany-${{ steps.version.outputs.VERSION }}.zip"
-          unzip -l "$ZIP" | grep -q 'MultiCompany/facturascripts.ini'
-          unzip -l "$ZIP" | grep -q 'MultiCompany/Init.php'
-          if unzip -l "$ZIP" | grep -Eq 'MultiCompany/(Test|docs|\.github|docker)/'; then
-            echo "Development files must not be packaged"
-            exit 1
-          fi
-          if unzip -l "$ZIP" | grep -Eq 'MultiCompany/(Controller/MultiCompanyDemo|Lib/DemoData|Model/MultiCompanyDemoRecord)'; then
-            echo "Demo files must not be packaged"
-            exit 1
-          fi
-          unzip -p "$ZIP" MultiCompany/facturascripts.ini | grep -q "version = ${{ steps.version.outputs.VERSION }}"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3

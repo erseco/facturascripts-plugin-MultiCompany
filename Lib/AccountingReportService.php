@@ -9,6 +9,7 @@
 namespace FacturaScripts\Plugins\MultiCompany\Lib;
 
 use FacturaScripts\Core\KernelException;
+use FacturaScripts\Core\Lib\Calculator;
 use FacturaScripts\Core\Tools;
 use FacturaScripts\Core\Where;
 use FacturaScripts\Dinamic\Model\Asiento;
@@ -19,11 +20,19 @@ use FacturaScripts\Dinamic\Model\Partida;
 use FacturaScripts\Dinamic\Model\Subcuenta;
 
 /**
- * Company-scoped accounting aggregations built from the native models.
+ * Company-scoped, read-only accounting aggregations built from native data.
  *
- * The trial balance follows the classic "sumas y saldos" semantics: opening
- * balance, period movements and closing balance per subaccount. The tax
- * summary is a management summary of issued invoices, not a tax return.
+ * The core has no trial balance, so this one only sums the persisted entry
+ * lines: opening balance (before the period), period movements and closing
+ * balance per subaccount. Regularization (R) and closing (C) entries are left
+ * out unless requested, so the balances before the year-end closing are
+ * shown, as in a usual "sumas y saldos" report.
+ *
+ * The tax summary is a management summary of issued invoices, not a tax
+ * return: the official settlement is the native tax regularization. Totals
+ * are the persisted invoice amounts; the per-rate breakdown comes from the
+ * native Calculator::getSubtotals(), which only reads, and an invoice whose
+ * breakdown no longer matches its stored totals is left out of it.
  */
 final class AccountingReportService
 {
@@ -41,12 +50,12 @@ final class AccountingReportService
      *
      * @return array<int, array<string, mixed>>
      */
-    public static function rows(string $codejercicio, string $from, string $to): array
+    public static function rows(string $codejercicio, string $from, string $to, bool $withClosing = false): array
     {
         $fromSql = self::sqlDate($from);
         $toSql = self::sqlDate($to);
-        $opening = self::aggregate($codejercicio, '', $fromSql, true);
-        $period = self::aggregate($codejercicio, $fromSql, $toSql, false);
+        $opening = self::aggregate($codejercicio, '', $fromSql, true, $withClosing);
+        $period = self::aggregate($codejercicio, $fromSql, $toSql, false, $withClosing);
 
         $subaccounts = [];
         foreach (Subcuenta::all([Where::eq('codejercicio', $codejercicio)]) as $subaccount) {
@@ -141,9 +150,20 @@ final class AccountingReportService
      *
      * @return array<string, array{debit: float, credit: float}>
      */
-    private static function aggregate(string $codejercicio, string $from, string $to, bool $opening): array
-    {
+    private static function aggregate(
+        string $codejercicio,
+        string $from,
+        string $to,
+        bool $opening,
+        bool $withClosing
+    ): array {
         $where = [Where::eq('codejercicio', $codejercicio)];
+        if (false === $withClosing) {
+            $where[] = Where::sub([
+                Where::isNull('operacion'),
+                Where::orNotIn('operacion', [Asiento::OPERATION_REGULARIZATION, Asiento::OPERATION_CLOSING]),
+            ]);
+        }
         if ('' !== $from) {
             $where[] = Where::gte('fecha', $from);
         }
@@ -176,43 +196,61 @@ final class AccountingReportService
      */
     private static function documentTotals(array $documents): array
     {
-        $base = 0.0;
-        $irpf = 0.0;
-        $surcharge = 0.0;
-        $tax = 0.0;
-        $total = 0.0;
+        $totals = ['base' => 0.0, 'irpf' => 0.0, 'surcharge' => 0.0, 'tax' => 0.0, 'total' => 0.0];
         $rates = [];
+        $complete = true;
         foreach ($documents as $document) {
             $factor = empty($document->tasaconv) ? 1 : 1 / (float)$document->tasaconv;
-            $base += (float)$document->neto * $factor;
-            $tax += (float)$document->totaliva * $factor;
-            $surcharge += (float)$document->totalrecargo * $factor;
-            $irpf += (float)$document->totalirpf * $factor;
-            $total += !empty($document->totaleuros) ? (float)$document->totaleuros : (float)$document->total * $factor;
+            $totals['base'] += (float)$document->neto * $factor;
+            $totals['tax'] += (float)$document->totaliva * $factor;
+            $totals['surcharge'] += (float)$document->totalrecargo * $factor;
+            $totals['irpf'] += (float)$document->totalirpf * $factor;
+            $totals['total'] += !empty($document->totaleuros) ?
+                (float)$document->totaleuros :
+                (float)$document->total * $factor;
 
-            foreach ($document->getLines() as $line) {
-                $rate = (string)(float)$line->iva;
-                if (false === isset($rates[$rate])) {
-                    $rates[$rate] = ['base' => 0.0, 'tax' => 0.0];
-                }
-                $lineBase = (float)$line->pvptotal * $factor;
-                $rates[$rate]['base'] += $lineBase;
-                $rates[$rate]['tax'] += $lineBase * (float)$line->iva / 100;
-                $rates[$rate]['tax'] += $lineBase * (float)$line->recargo / 100;
+            $subtotals = Calculator::getSubtotals($document, $document->getLines());
+            if (false === self::matchesStoredTotals($subtotals, $document)) {
+                $complete = false;
+                continue;
+            }
+
+            foreach ($subtotals['iva'] as $line) {
+                $key = (float)$line['iva'] . '|' . (float)$line['recargo'];
+                $rates[$key] = $rates[$key] ?? [
+                    'base' => 0.0, 'rate' => (float)$line['iva'], 'surcharge' => 0.0,
+                    'surcharge_rate' => (float)$line['recargo'], 'tax' => 0.0,
+                ];
+                $rates[$key]['base'] += $line['neto'] * $factor;
+                $rates[$key]['tax'] += $line['totaliva'] * $factor;
+                $rates[$key]['surcharge'] += $line['totalrecargo'] * $factor;
             }
         }
 
-        ksort($rates);
+        ksort($rates, SORT_NATURAL);
+        foreach ($rates as $key => $rate) {
+            foreach (['base', 'surcharge', 'tax'] as $field) {
+                $rates[$key][$field] = round($rate[$field], 2);
+            }
+        }
 
-        return [
-            'base' => round($base, 2),
+        return array_map(static fn ($value) => round($value, 2), $totals) + [
+            'breakdown_complete' => $complete,
             'count' => count($documents),
-            'irpf' => round($irpf, 2),
-            'rates' => $rates,
-            'surcharge' => round($surcharge, 2),
-            'tax' => round($tax, 2),
-            'total' => round($total, 2),
+            'rates' => array_values($rates),
         ];
+    }
+
+    /** A historical invoice whose lines no longer give its stored totals is not broken down. */
+    private static function matchesStoredTotals(array $subtotals, $document): bool
+    {
+        foreach (['neto' => 'neto', 'totaliva' => 'totaliva', 'totalrecargo' => 'totalrecargo'] as $key => $field) {
+            if (abs((float)$subtotals[$key] - (float)$document->{$field}) >= 0.01) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static function sqlDate(string $date): string

@@ -8,6 +8,7 @@
 
 namespace FacturaScripts\Plugins\MultiCompany\Model;
 
+use FacturaScripts\Core\DbQuery;
 use FacturaScripts\Core\Model\CodeModel as CoreCodeModel;
 use FacturaScripts\Core\Session;
 use FacturaScripts\Core\Where;
@@ -17,15 +18,17 @@ use FacturaScripts\Plugins\MultiCompany\Lib\ControllerPolicy;
 /**
  * Scopes select and autocomplete sources to the active company.
  *
- * Only non-administrator users are filtered, and only for tables that really
- * have an idempresa column. Shared master data (customers, suppliers,
+ * Business screens are filtered for every user, administrators included.
+ * Tables with an idempresa column are filtered directly; tables owned through
+ * their fiscal year (accounts, subaccounts) through the company's exercises.
+ * The company list of a business screen holds only the active company, so
+ * new records start in it. Shared master data (customers, suppliers,
  * products) and administrative tables are left untouched.
  */
 class CodeModel extends CoreCodeModel
 {
     private const EXEMPT_TABLES = [
         'attached_files',
-        'empresas',
         'multicompany_user_company',
         'pages',
         'pages_options',
@@ -36,7 +39,7 @@ class CodeModel extends CoreCodeModel
         'users',
     ];
 
-    /** @var array<string, bool> */
+    /** @var array<string, string> table => owning column, '' when not company-owned */
     private static $companyTables = [];
 
     public static function all(
@@ -65,13 +68,11 @@ class CodeModel extends CoreCodeModel
         if (
             null !== $companyId
             && is_scalar($code)
-            && self::tableHasCompany($tableName)
+            && '' !== self::companyColumn($tableName)
             && 1 === preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $fieldCode)
         ) {
-            $sql = 'SELECT idempresa FROM ' . $tableName
-                . ' WHERE ' . $fieldCode . ' = ' . self::db()->var2str($code);
-            $rows = self::db()->select($sql);
-            if (empty($rows) || (int)$rows[0]['idempresa'] !== $companyId) {
+            $where = self::scopeWhere($tableName, [Where::eq($fieldCode, $code)]);
+            if (0 === DbQuery::table($tableName)->where($where)->count()) {
                 return new static();
             }
         }
@@ -99,32 +100,31 @@ class CodeModel extends CoreCodeModel
     private static function scopeWhere(string $tableName, array $where): array
     {
         $companyId = self::activeCompanyForScoping();
-        if (null === $companyId || false === self::tableHasCompany($tableName)) {
+        $column = self::companyColumn($tableName);
+        if (null === $companyId || '' === $column) {
             return $where;
         }
 
-        $where[] = Where::eq('idempresa', $companyId);
+        $where[] = 'idempresa' === $column ?
+            Where::eq('idempresa', $companyId) :
+            Where::in('codejercicio', 'SELECT codejercicio FROM ejercicios WHERE idempresa = ' . $companyId);
 
         return $where;
     }
 
-    private static function tableHasCompany(string $tableName): bool
+    private static function companyColumn(string $tableName): string
     {
         if (in_array($tableName, self::EXEMPT_TABLES, true) || str_starts_with($tableName, 'Join\\')) {
-            return false;
+            return '';
         }
 
-        if (array_key_exists($tableName, self::$companyTables)) {
-            return self::$companyTables[$tableName];
+        if (false === array_key_exists($tableName, self::$companyTables)) {
+            $columns = 1 === preg_match('/^[a-zA-Z0-9_]+$/', $tableName) && self::db()->tableExists($tableName) ?
+                self::db()->getColumns($tableName) : [];
+            self::$companyTables[$tableName] = isset($columns['idempresa']) ? 'idempresa' :
+                (isset($columns['codejercicio']) && 'ejercicios' !== $tableName ? 'codejercicio' : '');
         }
 
-        $hasCompany = false;
-        if (1 === preg_match('/^[a-zA-Z0-9_]+$/', $tableName) && self::db()->tableExists($tableName)) {
-            $columns = self::db()->getColumns($tableName);
-            $hasCompany = isset($columns['idempresa']);
-        }
-        self::$companyTables[$tableName] = $hasCompany;
-
-        return $hasCompany;
+        return self::$companyTables[$tableName];
     }
 }

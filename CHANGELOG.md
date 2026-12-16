@@ -4,7 +4,71 @@ Todas las novedades relevantes de este proyecto se documentan aquí. El formato
 sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto
 usa versiones compatibles con FacturaScripts (enteras o con un decimal).
 
-## [0.3] - En desarrollo
+## [0.4] - En desarrollo
+
+Resuelve la [issue #1](https://github.com/erseco/facturascripts-plugin-MultiCompany/issues/1):
+se recupera el funcionamiento nativo y se simplifica el plugin.
+
+### Cambiado
+
+- Las acciones de los controladores del núcleo ya no pasan por una lista
+  cerrada: deciden los permisos nativos y MultiCompany comprueba que la
+  empresa, el ejercicio, el formato y el registro de la petición sean de la
+  empresa activa (ADR 0008). Los administradores vuelven a poder borrar
+  borradores, crear abonos, renumerar, importar y exportar la contabilidad,
+  guardar filtros, etc.
+- Se retira el contexto firmado de los formularios (`FormContextInjector`) y la
+  interceptación de peticiones en JavaScript: un formulario de otra empresa se
+  rechaza por propiedad de los datos que envía.
+- Las fichas de cliente, proveedor y producto y el listado de países vuelven a
+  estar disponibles para usuarios restringidos. Las pestañas que no se pueden
+  acotar se ocultan y no se pueden abrir por URL; los totales globales se
+  ocultan a los restringidos y se rotulan como «todas las empresas» para los
+  administradores.
+- El balance de comprobación excluye por defecto los asientos de
+  regularización y de cierre, con una casilla para incluirlos.
+- El desglose por tipo del resumen de impuestos usa `Calculator::getSubtotals`
+  del núcleo: respeta descuentos globales, suplidos y recargo de equivalencia.
+- La exportación del resumen de impuestos incluye documentos, base, cuota,
+  recargo, retenciones, total y el desglose por tipo, y la del informe lleva el
+  periodo en el título.
+- El listado de asignaciones abre la pestaña de empresas de cada usuario, ya
+  no ofrece un botón «Nuevo» sin destino y permite ordenar por columnas.
+- Un único manifiesto (`bin/package-exclude.txt`) define qué queda fuera del
+  ZIP y `bin/check-package.sh` lo comprueba al empaquetar, en CI y en la
+  publicación.
+
+### Corregido
+
+- Las cuentas bancarias de clientes y proveedores se trataban como cuentas de
+  la empresa y su alta devolvía 403.
+- Las existencias de un producto en almacenes de otra empresa se mostraban al
+  abrir una pestaña filtrada sin resultados.
+- Editar un usuario borraba su empresa predeterminada; un usuario restringido
+  ya no puede elegir una empresa que no tiene asignada.
+- Al volver de la selección de empresa se perdían los parámetros de la URL; se
+  conservan sin acciones ni tokens.
+- Sin fechas, los informes usan el ejercicio completo sin avisar de un periodo
+  no válido; se rechaza exportar un periodo no válido.
+- `DemoLogin` ya no se incluye en el paquete de producción.
+- Buscar huecos en la numeración de facturas mostraba las series de todas las
+  empresas a un usuario restringido. Esa acción, contabilizar en bloque y
+  actualizar la dirección de los documentos del cliente trabajan sobre todas
+  las empresas: quedan reservadas a administradores y su botón se oculta.
+- Agrupar documentos (`DocumentStitcher`) estaba vetado a los usuarios
+  restringidos; ahora pueden usarlo con documentos de su empresa activa.
+- Un formulario de documento o asiento abierto en una empresa ya no se guarda
+  en otra tras cambiar de empresa en otra pestaña; al volver a la empresa del
+  formulario funciona de nuevo.
+- En las pantallas de negocio la lista de empresas solo ofrece la activa y un
+  registro nuevo empieza en ella; antes una secuencia nueva proponía la empresa
+  predeterminada y se rechazaba al guardar.
+- Crear un ejercicio nuevo desde su ficha devolvía 403.
+- Tras guardar un documento, las acciones de la página (por ejemplo, marcar un
+  recibo como pagado) devolvían 403 porque la URL conserva `action=save-ok`.
+- En la demo, «Entrar como» no cambiaba de usuario antes de elegir empresa.
+
+## [0.3] - Sin publicar
 
 ### Añadido
 

@@ -129,11 +129,17 @@ test.describe('MultiCompany', () => {
 
         await secondPage.goto('/ListAlmacen');
         await expect(secondPage.locator('body')).not.toContainText(name);
+
+        // back in the company that owns the warehouse, the same form is a
+        // legitimate edit of its own data (ADR 0008) and stays in that company
         await switchCompany(secondPage, 'Atlántico');
         await page.goBack();
         await page.locator('input[name="nombre"]').first().fill(name);
         await page.locator('form:has(input[name="nombre"]) button[type="submit"]').first().click();
-        await expect(page.locator('body')).toContainText(/Access denied/i);
+        await page.waitForLoadState('networkidle');
+        await secondPage.goto('/ListAlmacen');
+        await expect(secondPage.locator('body')).toContainText(name);
+        await switchCompany(secondPage, 'Teide');
         await secondPage.goto('/ListAlmacen');
         await expect(secondPage.locator('body')).not.toContainText(name);
         await secondPage.close();

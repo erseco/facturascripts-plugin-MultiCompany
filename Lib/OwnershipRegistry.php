@@ -32,15 +32,22 @@ final class OwnershipRegistry
     private const ADMIN_MODELS = [
         'ApiAccess', 'ApiKey', 'AttachedFile', 'CodeModel', 'CronJob', 'EmailNotification',
         'EmailSent', 'Empresa', 'LogMessage', 'MultiCompanyDemoRecord', 'MultiCompanyUserCompany',
-        'Page', 'PageOption', 'Role', 'RoleAccess', 'RoleUser', 'Settings', 'TotalModel', 'User',
+        'Page', 'PageFilter', 'PageOption', 'Role', 'RoleAccess', 'RoleUser', 'Settings', 'TotalModel', 'User',
+        'WorkEvent',
     ];
 
-    /** Master data shared by every company in the core schema. */
+    /**
+     * Master data shared by every company in the core schema, and records
+     * whose only owner is shared master data: customer and supplier bank
+     * accounts (codcuenta is their own key, not a link to cuentasbanco),
+     * product images and supplier references, points of interest.
+     */
     private const SHARED_MODELS = [
         'AgenciaTransporte', 'Agente', 'Atributo', 'AtributoValor', 'Ciudad', 'Cliente', 'ConceptoPartida',
-        'CodigoPostal', 'Contacto', 'CuentaEspecial', 'Diario', 'Divisa', 'EstadoDocumento',
-        'Familia', 'Fabricante', 'GrupoClientes', 'Impuesto', 'Pais', 'Producto', 'Proveedor',
-        'Provincia', 'Retencion', 'Serie', 'Tarifa', 'Variante',
+        'CodigoPostal', 'Contacto', 'CuentaBancoCliente', 'CuentaBancoProveedor', 'CuentaEspecial', 'Diario',
+        'Divisa', 'EstadoDocumento', 'Familia', 'Fabricante', 'GrupoClientes', 'IdentificadorFiscal', 'Impuesto',
+        'ImpuestoZona', 'Pais', 'Producto', 'ProductoImagen', 'ProductoProveedor', 'Proveedor', 'Provincia',
+        'PuntoInteresCiudad', 'Retencion', 'Serie', 'Tarifa', 'Variante',
     ];
 
     /** Model => [parent model, foreign key]. */
@@ -52,8 +59,6 @@ final class OwnershipRegistry
         'LineaPedidoCliente' => ['PedidoCliente', 'idpedido'],
         'LineaPedidoProveedor' => ['PedidoProveedor', 'idpedido'],
         'LineaPresupuestoCliente' => ['PresupuestoCliente', 'idpresupuesto'],
-        'CuentaBancoCliente' => ['CuentaBanco', 'codcuenta'],
-        'CuentaBancoProveedor' => ['CuentaBanco', 'codcuenta'],
         'LineaPresupuestoProveedor' => ['PresupuestoProveedor', 'idpresupuesto'],
         'PagoCliente' => ['ReciboCliente', 'idrecibo'],
         'PagoProveedor' => ['ReciboProveedor', 'idrecibo'],
@@ -67,7 +72,7 @@ final class OwnershipRegistry
     /** Models that receive the write guard (direct and indirect ownership). */
     private const GUARDED_MODELS = [
         'AlbaranCliente', 'AlbaranProveedor', 'Almacen', 'Asiento', 'Cuenta', 'CuentaBanco',
-        'CuentaBancoCliente', 'CuentaBancoProveedor', 'Ejercicio', 'FacturaCliente', 'FacturaProveedor',
+        'Ejercicio', 'FacturaCliente', 'FacturaProveedor',
         'FormaPago', 'FormatoDocumento',
         'LineaAlbaranCliente', 'LineaAlbaranProveedor', 'LineaFacturaCliente', 'LineaFacturaProveedor',
         'LineaPedidoCliente', 'LineaPedidoProveedor', 'LineaPresupuestoCliente', 'LineaPresupuestoProveedor',
@@ -143,6 +148,10 @@ final class OwnershipRegistry
     public static function companyWhere(string $modelName, int $companyId): array
     {
         switch (self::forModel($modelName)) {
+            case self::ADMIN:
+            case self::SHARED:
+                return [];
+
             case self::DIRECT:
                 return [Where::eq('idempresa', $companyId)];
 

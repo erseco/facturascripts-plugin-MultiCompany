@@ -17,6 +17,7 @@ use FacturaScripts\Dinamic\Model\Empresa;
 use FacturaScripts\Dinamic\Model\FacturaCliente;
 use FacturaScripts\Dinamic\Model\Settings;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyScope;
+use FacturaScripts\Plugins\MultiCompany\Lib\OwnershipRegistry;
 use PHPUnit\Framework\TestCase;
 
 final class CompanyScopeTest extends TestCase
@@ -85,11 +86,8 @@ final class CompanyScopeTest extends TestCase
         $company = $this->createCompany('MIF');
         $this->useCompanyContext((int)$company->idempresa, 'tester', true);
 
-        $warehouse = new Almacen();
-        self::assertNotEmpty(CompanyScope::whereFor($warehouse));
-
-        $user = new \FacturaScripts\Dinamic\Model\User();
-        self::assertSame([], CompanyScope::whereFor($user));
+        self::assertNotEmpty(OwnershipRegistry::companyWhere('Almacen', (int)$company->idempresa));
+        self::assertSame([], OwnershipRegistry::companyWhere('User', (int)$company->idempresa));
     }
 
     public function testEditListViewKeepsParentFilterAndAddsCompany(): void
@@ -175,7 +173,6 @@ final class CompanyScopeTest extends TestCase
     public function testScopeIsDisabledWithoutContext(): void
     {
         self::assertFalse(CompanyScope::isEnabled());
-        self::assertSame([], CompanyScope::whereFor(new Almacen()));
     }
 
     public function testApplyToViewWithoutContextDoesNothing(): void
@@ -183,6 +180,56 @@ final class CompanyScopeTest extends TestCase
         $view = new ListView('ListAlmacen', 'Warehouses', 'FacturaScripts\\Dinamic\\Model\\Almacen', '');
         CompanyScope::applyToView($view);
         self::assertTrue(true);
+    }
+
+    public function testAdminOnlyButtonsAreRemovedForRestrictedUsers(): void
+    {
+        $company = $this->createCompany('MJB');
+        $view = static function (): object {
+            $row = new class {
+                protected $children = [
+                    ['action' => 'look-for-gaps'],
+                    [
+                        'action' => 'export',
+                        'children' => [['action' => 'generate-accounting-entries'], ['action' => 'x']],
+                    ],
+                ];
+
+                public function actions(): array
+                {
+                    return $this->children;
+                }
+            };
+
+            return new class ($row) {
+                public $model = null;
+                public $settings = [];
+                private $row;
+
+                public function __construct(object $row)
+                {
+                    $this->row = $row;
+                }
+
+                public function getRow(string $type): ?object
+                {
+                    return 'actions' === $type ? $this->row : null;
+                }
+            };
+        };
+
+        $this->useCompanyContext((int)$company->idempresa, 'tester', true);
+        $admin = $view();
+        CompanyScope::prepareViews(['main' => $admin], 'main');
+        self::assertCount(2, $admin->getRow('actions')->actions());
+
+        $this->useCompanyContext((int)$company->idempresa, 'tester', false);
+        $restricted = $view();
+        CompanyScope::prepareViews(['main' => $restricted], 'main');
+        self::assertSame(
+            [1 => ['action' => 'export', 'children' => [1 => ['action' => 'x']]]],
+            $restricted->getRow('actions')->actions()
+        );
     }
 
     public function testPrepareViewBranches(): void
@@ -227,7 +274,7 @@ final class CompanyScopeTest extends TestCase
         self::assertTrue(true);
     }
 
-    public function testUnsupportedModelIsDeniedToRestrictedUser(): void
+    public function testUnsupportedModelIsHiddenFromRestrictedUser(): void
     {
         $company = $this->createCompany('MJB');
         $this->useCompanyContext((int)$company->idempresa, 'tester', false);
@@ -240,17 +287,121 @@ final class CompanyScopeTest extends TestCase
             }
         };
 
+        self::assertFalse(CompanyScope::prepareView($stub));
+
+        // a request for the hidden tab is rejected before any query
+        $stub->settings = ['active' => true];
         $this->expectException(KernelException::class);
-        CompanyScope::prepareView($stub);
+        CompanyScope::prepareViews(['MadeUpTab' => $stub], 'MadeUpTab');
     }
 
-    public function testIsExemptAndModelName(): void
+    public function testHiddenViewIsEmptiedAfterLoading(): void
     {
-        self::assertTrue(CompanyScope::isExempt(null));
-        self::assertTrue(CompanyScope::isExempt(new Empresa()));
-        self::assertTrue(CompanyScope::isExempt(new \FacturaScripts\Dinamic\Model\Cliente()));
-        self::assertFalse(CompanyScope::isExempt(new \FacturaScripts\Dinamic\Model\FacturaCliente()));
+        $company = $this->createCompany('MJH');
+        $this->useCompanyContext((int)$company->idempresa, 'tester', false);
+        $stub = $this->aggregateView('MadeUpModel');
+        $stub->cursor = ['row'];
+        $stub->count = 1;
+
+        CompanyScope::applyToView($stub);
+        self::assertSame([], $stub->cursor);
+        self::assertSame(0, $stub->count);
+        self::assertFalse($stub->settings['active']);
+    }
+
+    /** Issue #1, finding 6: global totals are hidden from restricted users and labelled for administrators. */
+    public function testGlobalAggregatesOfSharedRecords(): void
+    {
+        $company = $this->createCompany('MJG');
+
+        $this->useCompanyContext((int)$company->idempresa, 'tester', false);
+        $restricted = $this->aggregateView('Cliente');
+        CompanyScope::prepareViews(['ListCliente' => $restricted], 'ListCliente');
+        self::assertSame(['current-risk'], $restricted->disabled);
+        self::assertArrayNotHasKey('riesgoalcanzado', $restricted->filters);
+        self::assertArrayHasKey('nombre', $restricted->filters);
+        self::assertSame([1], array_keys($restricted->orderOptions));
+
+        $this->useCompanyContext((int)$company->idempresa, 'admin', true);
+        $admin = $this->aggregateView('Cliente');
+        CompanyScope::prepareViews(['ListCliente' => $admin], 'ListCliente');
+        self::assertSame([], $admin->disabled);
+        self::assertSame('multicompany-global-current-risk', $admin->column->title);
+        self::assertArrayHasKey('riesgoalcanzado', $admin->filters);
+    }
+
+    /** Edit views have no filters: hiding the totals must not create dynamic properties (PHP 8.2+). */
+    public function testGlobalAggregatesOfEditViews(): void
+    {
+        $company = $this->createCompany('MJV');
+        $this->useCompanyContext((int)$company->idempresa, 'tester', false);
+        $view = new EditView('EditCliente', 'Customer', 'FacturaScripts\\Dinamic\\Model\\Cliente', '');
+
+        CompanyScope::prepareViews(['EditCliente' => $view], 'EditCliente');
+        self::assertFalse(property_exists($view, 'filters'));
+    }
+
+    public function testExerciseOfAnotherCompanyIsRejected(): void
+    {
+        $company = $this->createCompany('MJE');
+        $exercise = \FacturaScripts\Dinamic\Model\Ejercicio::findWhere([
+            \FacturaScripts\Core\Where::notEq('idempresa', $company->idempresa),
+        ]);
+        self::assertNotNull($exercise);
+
+        $this->expectException(KernelException::class);
+        CompanyScope::assertExercise($exercise->codejercicio, (int)$company->idempresa);
+    }
+
+    public function testModelName(): void
+    {
         self::assertSame('stdClass', CompanyScope::modelName(new \stdClass()));
+    }
+
+    private function aggregateView(string $modelName): object
+    {
+        $view = new class ($modelName) {
+            public $column;
+            public $count = 0;
+            public $cursor = [];
+            public $disabled = [];
+            public $filters = ['nombre' => true, 'riesgoalcanzado' => true];
+            public $model;
+            public $orderOptions = [['fields' => ['riesgoalcanzado']], ['fields' => ['nombre']]];
+            public $settings = ['active' => true];
+            public $where = [];
+
+            public function __construct(string $modelName)
+            {
+                $this->column = new \stdClass();
+                $this->column->title = 'current-risk';
+                $this->model = new class ($modelName) {
+                    private $name;
+
+                    public function __construct(string $name)
+                    {
+                        $this->name = $name;
+                    }
+
+                    public function modelClassName(): string
+                    {
+                        return $this->name;
+                    }
+                };
+            }
+
+            public function columnForName(string $name)
+            {
+                return 'current-risk' === $name ? $this->column : null;
+            }
+
+            public function disableColumn(string $name): void
+            {
+                $this->disabled[] = $name;
+            }
+        };
+
+        return $view;
     }
 
     private function createWarehouse(Empresa $company): Almacen

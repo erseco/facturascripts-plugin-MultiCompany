@@ -2,21 +2,6 @@
     "controllers": {
         "MultiCompanyHome": "public",
         "TrialBalance": "company",
-        "TaxSummary": "company",
-        "DemoLogin": "public"
-    },
-    "actions": {
-        "EditEmpresa": [
-            "reset-multicompany-branding"
-        ],
-        "EditUser": [
-            "assign-all-companies"
-        ],
-        "TrialBalance": [
-            "export"
-        ],
-        "TaxSummary": [
-            "export"
-        ]
+        "TaxSummary": "company"
     }
 }

@@ -73,16 +73,6 @@ final class CompanyContext
         return self::$failure;
     }
 
-    public static function formContext(): string
-    {
-        $current = self::get();
-        if (null === $current) {
-            return '';
-        }
-
-        return SelectionToken::formContext($current['company'], $current['generation']);
-    }
-
     public static function generation(): ?string
     {
         return self::get()['generation'] ?? null;
@@ -193,16 +183,6 @@ final class CompanyContext
             'samesite' => 'Lax',
             'secure' => $secure ?? self::isSecureRequest(),
         ]);
-    }
-
-    public static function validateFormContext(string $value): bool
-    {
-        $current = self::get();
-        if (null === $current || '' === $value) {
-            return false;
-        }
-
-        return SelectionToken::validateFormContext($value, $current['company'], $current['generation']);
     }
 
     /**

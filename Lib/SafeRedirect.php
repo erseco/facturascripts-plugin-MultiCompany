@@ -11,12 +11,17 @@ namespace FacturaScripts\Plugins\MultiCompany\Lib;
 /**
  * Validates post-login destinations to prevent open redirects and loops.
  *
- * Only internal absolute paths are accepted. The caller decides whether the
- * destination controller is authorized for the current user.
+ * Only internal absolute paths are accepted. Navigation parameters (record
+ * codes, tabs) are kept; actions and form tokens are dropped so a mutation is
+ * never replayed. The caller decides whether the destination controller is
+ * authorized for the current user, and the gate checks the record again.
  */
 final class SafeRedirect
 {
     public const DEFAULT_TARGET = 'MultiCompanyHome';
+
+    /** One-off parameters that must never be replayed after the selection. */
+    private const VOLATILE_PARAMETERS = ['action', 'multicompany_context', 'multireqtoken'];
 
     /** @param callable(string): bool $isControllerAllowed */
     public static function sanitize(string $target, callable $isControllerAllowed): string
@@ -56,9 +61,13 @@ final class SafeRedirect
             return self::DEFAULT_TARGET;
         }
 
-        $query = isset($parts['query']) ? '?' . $parts['query'] : '';
+        parse_str($parts['query'] ?? '', $parameters);
+        foreach (self::VOLATILE_PARAMETERS as $name) {
+            unset($parameters[$name]);
+        }
+        $query = http_build_query($parameters, '', '&', PHP_QUERY_RFC3986);
 
-        return $path . $query;
+        return $path . ('' === $query ? '' : '?' . $query);
     }
 
     public static function controllerFromPath(string $path): string
