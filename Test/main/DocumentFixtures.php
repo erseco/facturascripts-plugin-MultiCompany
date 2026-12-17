@@ -102,7 +102,7 @@ trait DocumentFixtures
     {
         $user = $this->createUser();
         $role = new Role();
-        $role->codrole = 'mcs' . random_int(1000, 9999);
+        $role->codrole = $this->freeCode(Role::class, 'mcs', 4);
         $role->descripcion = 'MultiCompany acceptance test';
         self::assertTrue($role->save());
         $this->cleanup[] = $role;

@@ -83,7 +83,7 @@ final class CompanyWriteGuardTest extends TestCase
         $this->useCompanyContext((int)$company->idempresa, 'tester', true);
 
         $warehouse = new Almacen();
-        $warehouse->codalmacen = 'M' . random_int(100, 999);
+        $warehouse->codalmacen = $this->freeCode(Almacen::class, 'M', 3);
         $warehouse->nombre = 'Guard test warehouse';
         self::assertTrue($warehouse->save());
         $this->cleanup[] = $warehouse;
@@ -112,7 +112,7 @@ final class CompanyWriteGuardTest extends TestCase
 
         $_POST['idempresa'] = (string)$first->idempresa;
         $new = new \FacturaScripts\Dinamic\Model\Almacen();
-        $new->codalmacen = 'S' . random_int(100, 999);
+        $new->codalmacen = $this->freeCode(Almacen::class, 'S', 3);
         $new->nombre = 'Stale new warehouse';
         $new->idempresa = $first->idempresa;
         try {

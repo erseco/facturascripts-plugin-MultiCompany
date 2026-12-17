@@ -390,7 +390,7 @@ final class CompanyWritePolicyTest extends TestCase
     private function createWarehouse(Empresa $company): Almacen
     {
         $warehouse = new Almacen();
-        $warehouse->codalmacen = 'W' . random_int(100, 999);
+        $warehouse->codalmacen = $this->freeCode(Almacen::class, 'W', 3);
         $warehouse->nombre = 'Write policy warehouse ' . $company->idempresa;
         $warehouse->idempresa = $company->idempresa;
         self::assertTrue($warehouse->save());

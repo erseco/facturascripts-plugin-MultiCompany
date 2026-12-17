@@ -366,7 +366,7 @@ final class AccountingReportServiceTest extends TestCase
         $warehouse = Almacen::findWhere([Where::eq('idempresa', $this->companyA->idempresa)]);
         if (null === $warehouse) {
             $warehouse = new Almacen();
-            $warehouse->codalmacen = 'R' . random_int(100, 999);
+            $warehouse->codalmacen = $this->freeCode(Almacen::class, 'R', 3);
             $warehouse->nombre = 'Report warehouse';
             $warehouse->idempresa = $this->companyA->idempresa;
             self::assertTrue($warehouse->save());
@@ -376,7 +376,7 @@ final class AccountingReportServiceTest extends TestCase
         $payment = FormaPago::findWhere([Where::eq('idempresa', $this->companyA->idempresa)]);
         if (null === $payment) {
             $payment = new FormaPago();
-            $payment->codpago = 'R' . random_int(100, 999);
+            $payment->codpago = $this->freeCode(FormaPago::class, 'R', 3);
             $payment->descripcion = 'Report payment';
             $payment->idempresa = $this->companyA->idempresa;
             self::assertTrue($payment->save());

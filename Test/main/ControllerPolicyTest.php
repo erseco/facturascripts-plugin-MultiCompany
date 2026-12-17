@@ -147,7 +147,7 @@ final class ControllerPolicyTest extends TestCase
         $first = $this->createCompany('MPA');
         $second = $this->createCompany('MPB');
         $exercise = new \FacturaScripts\Dinamic\Model\Ejercicio();
-        $exercise->codejercicio = 'P' . random_int(100, 999);
+        $exercise->codejercicio = $this->freeCode(\FacturaScripts\Dinamic\Model\Ejercicio::class, 'P', 3);
         $exercise->nombre = 'Input test';
         $exercise->idempresa = $second->idempresa;
         $exercise->fechainicio = '2030-01-01';
