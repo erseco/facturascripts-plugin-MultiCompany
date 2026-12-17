@@ -104,8 +104,8 @@ final class ControllerPolicy
             return $declared[$controller];
         }
 
-        // EditFoo and ListFoo follow the ownership of Foo: a core model or one a plugin declares
-        if (preg_match('/^(Edit|List)([A-Za-z0-9_]+)$/D', $controller, $matches)) {
+        // EditFoo and ListFoo follow the ownership of Foo when every view they show is scoped
+        if (preg_match('/^(Edit|List)([A-Za-z0-9_]+)$/D', $controller, $matches) && self::scopesItsViews($controller)) {
             switch (OwnershipRegistry::forModel($matches[2])) {
                 case OwnershipRegistry::DIRECT:
                 case OwnershipRegistry::INDIRECT:
@@ -120,6 +120,20 @@ final class ControllerPolicy
         }
 
         return self::UNSUPPORTED;
+    }
+
+    /** A core page, or a plugin page built on the native list or edit controller. */
+    private static function scopesItsViews(string $controller): bool
+    {
+        if (is_file(FS_FOLDER . '/Core/Controller/' . $controller . '.php')) {
+            return true;
+        }
+
+        $class = '\\FacturaScripts\\Dinamic\\Controller\\' . $controller;
+        return class_exists($class) && (
+            is_subclass_of($class, \FacturaScripts\Core\Lib\ExtendedController\ListController::class)
+            || is_subclass_of($class, \FacturaScripts\Core\Lib\ExtendedController\EditController::class)
+        );
     }
 
     public static function register(string $controller, string $policy): void

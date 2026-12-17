@@ -207,12 +207,36 @@ final class OwnershipRegistry
     /** @return array{0: string, 1: string}|null */
     public static function parentOf(string $modelName): ?array
     {
+        if (isset(self::INDIRECT_PARENTS[$modelName])) {
+            return self::INDIRECT_PARENTS[$modelName];
+        }
+
         $declared = self::declaredModels()[$modelName] ?? null;
-        if (is_array($declared)) {
+        if (is_array($declared) && self::ownsDirectly($declared['parent'])) {
             return [$declared['parent'], $declared['key']];
         }
 
-        return self::INDIRECT_PARENTS[$modelName] ?? null;
+        return null;
+    }
+
+    /**
+     * A declared parent must carry the company or the fiscal year itself: one
+     * level only, so reads and writes follow the same relationship and a chain
+     * or a loop of declarations is never followed.
+     */
+    private static function ownsDirectly(string $parentModel): bool
+    {
+        if (isset(self::INDIRECT_PARENTS[$parentModel]) || is_array(self::declaredModels()[$parentModel] ?? null)) {
+            return false;
+        }
+
+        $table = self::tableForModel($parentModel);
+        if (null === $table || false === in_array(self::forModel($parentModel), [self::DIRECT, self::INDIRECT], true)) {
+            return false;
+        }
+
+        $columns = self::columns($table);
+        return isset($columns['idempresa']) || isset($columns['codejercicio']);
     }
 
     /** @return array<string, array> */

@@ -94,6 +94,14 @@ final class PluginDeclarationsTest extends TestCase
             }), self::LINE);
         }
 
+        // plugin pages: built on the native list and edit controllers, or on their own
+        foreach (['ListMcTestThing' => McTestListPage::class, 'ListMcTestShared' => McTestListPage::class,
+            'EditMcTestLine' => McTestEditPage::class, 'ListMcTestLine' => McTestOwnPage::class] as $page => $class) {
+            if (false === class_exists('FacturaScripts\\Dinamic\\Controller\\' . $page, false)) {
+                class_alias($class, 'FacturaScripts\\Dinamic\\Controller\\' . $page);
+            }
+        }
+
         // declaring the classes above built a model; FacturaScripts creates a plugin
         // table the first time its model is used, so start without them
         foreach (array_keys(self::TABLES) as $table) {
@@ -122,6 +130,12 @@ final class PluginDeclarationsTest extends TestCase
                 'McTestUnowned' => 'company',
                 'McTestInjected' => ['parent' => 'McTestThing; DROP', 'key' => 'idthing'],
                 'FacturaCliente' => 'shared',
+                'McTestOfInvoice' => ['parent' => 'FacturaCliente', 'key' => 'idfactura'],
+                'McTestNested' => ['parent' => 'McTestLine', 'key' => 'idline'],
+                'McTestOfShared' => ['parent' => 'Cliente', 'key' => 'codcliente'],
+                'McTestOfMissing' => ['parent' => 'McTestNothing', 'key' => 'idnothing'],
+                'McTestLoopA' => ['parent' => 'McTestLoopB', 'key' => 'idb'],
+                'McTestLoopB' => ['parent' => 'McTestLoopA', 'key' => 'ida'],
             ],
         ]);
     }
@@ -159,12 +173,46 @@ final class PluginDeclarationsTest extends TestCase
         self::assertSame(ControllerPolicy::COMPANY, ControllerPolicy::policyFor('EditMcTestLine'));
         self::assertSame(ControllerPolicy::SHARED, ControllerPolicy::policyFor('ListMcTestShared'));
         self::assertSame(ControllerPolicy::UNSUPPORTED, ControllerPolicy::policyFor('ListMcTestUndeclared'));
+        // a page with its own queries is not inferred from its name, nor a page that does not exist
+        self::assertSame(ControllerPolicy::UNSUPPORTED, ControllerPolicy::policyFor('ListMcTestLine'));
+        self::assertSame(ControllerPolicy::UNSUPPORTED, ControllerPolicy::policyFor('EditMcTestShared'));
         self::assertSame(ControllerPolicy::COMPANY, ControllerPolicy::policyFor('McTestDashboard'));
         self::assertSame(ControllerPolicy::UNSUPPORTED, ControllerPolicy::policyFor('McTestBroken'));
 
         self::assertTrue(ActionPolicy::isAllowed('EditMcTestThing', 'recount'));
         self::assertTrue(ActionPolicy::isAllowed('EditMcTestLine', 'ping'));
         self::assertFalse(ActionPolicy::isAllowed('EditMcTestLine', 'recount'));
+    }
+
+    public function testParentMustOwnItsRecordsDirectly(): void
+    {
+        // the parent carries the company or the fiscal year itself: one level, nothing else
+        self::assertSame(['FacturaCliente', 'idfactura'], OwnershipRegistry::parentOf('McTestOfInvoice'));
+        self::assertSame(OwnershipRegistry::INDIRECT, OwnershipRegistry::forModel('McTestOfInvoice'));
+        foreach (['McTestNested', 'McTestOfShared', 'McTestOfMissing', 'McTestLoopA', 'McTestLoopB'] as $model) {
+            self::assertNull(OwnershipRegistry::parentOf($model), $model);
+            self::assertSame(OwnershipRegistry::UNSUPPORTED, OwnershipRegistry::forModel($model), $model);
+        }
+    }
+
+    public function testDeclarationsOfSeveralPluginsAreMerged(): void
+    {
+        $merged = PluginDeclarations::merge([], [
+            'models' => ['McA' => 'company', 'McB' => 'company'],
+            'controllers' => ['McDash' => 'company'],
+            'actions' => ['EditMcA' => ['recount']],
+        ]);
+        $merged = PluginDeclarations::merge($merged, [
+            'models' => ['McA' => 'company', 'McB' => 'shared'],
+            'controllers' => ['McDash' => 'company'],
+            'actions' => ['EditMcA' => ['recount', 'print']],
+        ]);
+
+        // the same declaration twice stands; contradicting plugins leave the model unsupported
+        self::assertSame('company', $merged['models']['McA']);
+        self::assertNull($merged['models']['McB']);
+        self::assertSame('company', $merged['controllers']['McDash']);
+        self::assertSame(['recount', 'print'], $merged['actions']['EditMcA']);
     }
 
     public function testDeclaredModelsAreFilteredAndGuardedByCompany(): void
@@ -214,4 +262,16 @@ final class PluginDeclarationsTest extends TestCase
 
         return $exercise->codejercicio;
     }
+}
+
+abstract class McTestListPage extends \FacturaScripts\Core\Lib\ExtendedController\ListController
+{
+}
+
+abstract class McTestEditPage extends \FacturaScripts\Core\Lib\ExtendedController\EditController
+{
+}
+
+abstract class McTestOwnPage extends \FacturaScripts\Core\Template\Controller
+{
 }
