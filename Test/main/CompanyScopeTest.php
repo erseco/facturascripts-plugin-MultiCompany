@@ -454,7 +454,9 @@ final class CompanyScopeTest extends TestCase
     private function createWarehouse(Empresa $company): Almacen
     {
         $warehouse = new Almacen();
-        $warehouse->codalmacen = 'M' . random_int(100, 999);
+        do {
+            $warehouse->codalmacen = 'M' . random_int(100, 999);
+        } while (null !== Almacen::find($warehouse->codalmacen));
         $warehouse->nombre = 'Scope warehouse ' . $company->idempresa;
         $warehouse->idempresa = $company->idempresa;
         self::assertTrue($warehouse->save());
