@@ -103,3 +103,7 @@
 .mc-demo-accounts code {
     color: #0d6efd;
 }
+
+.mc-switch-card {
+    max-width: 40rem;
+}

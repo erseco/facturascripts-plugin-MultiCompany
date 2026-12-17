@@ -96,8 +96,11 @@ test('accountant issues and collects sales in two companies', async ({ page }) =
     const foreign = await ledger(page, second, first);
     await page.goto('/ListAsiento');
     await switchCompany(page, 'Atlántico');
-    const denied = await page.goto('/EditSubcuenta?code=' + foreign);
-    expect(denied.status()).toBe(403);
+    // the other company's ledger account is not shown: the user is asked to switch first
+    await page.goto('/EditSubcuenta?code=' + foreign);
+    await expect(page).toHaveURL(/SelectCompany\?switch-to=/);
+    await expect(page.locator('.mc-switch-card')).toContainText('Norte');
+    await expect(page.locator('body')).not.toContainText(second.code);
     await ledger(page, first, second);
     await page.goto('/ListAsiento');
     await expect(page.locator('body')).toContainText(first.code);

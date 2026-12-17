@@ -4,7 +4,52 @@ Todas las novedades relevantes de este proyecto se documentan aquí. El formato
 sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto
 usa versiones compatibles con FacturaScripts (enteras o con un decimal).
 
-## [0.4] - En desarrollo
+## [0.5] - 2026-12-17
+
+MultiCompany se plantea como un plugin de contexto de empresa para personas de
+confianza que trabajan con varias empresas: separa a qué empresas puede acceder
+un usuario de con cuál está trabajando (ADR 0009).
+
+### Seguridad
+
+- Hasta la 0.4, un usuario restringido que pudiera abrir las fichas de clientes,
+  proveedores, agentes o contactos veía y podía exportar el asunto, el
+  destinatario y la fecha de los correos enviados, también los de documentos de
+  otras empresas (nunca el cuerpo ni los adjuntos). Los listados de datos de
+  administración solo los ven ahora los administradores; el único formulario
+  de administración que abre un usuario restringido es su propio perfil.
+  Consulta `docs/security-advisory-0.5.md` y `docs/security-advisory-0.5.es.md`.
+
+### Añadido
+
+- Al abrir un enlace a un registro de otra empresa asignada, en lugar de un 403
+  se pregunta si quieres cambiar a esa empresa y abrirlo, seguir en la actual o
+  volver al listado. Los registros de empresas no asignadas siguen rechazándose
+  sin revelar nada.
+- Los formularios de ventas, compras y asientos muestran la empresa en la que
+  se está escribiendo.
+- Los datos maestros comunes (clientes, proveedores, productos…) se rotulan
+  como «comunes a todas las empresas».
+- `multicompany.json` admite una sección `models` para que los plugins declaren
+  de quién son sus datos; sus listados se filtran por empresa y sus páginas
+  `EditFoo`/`ListFoo` ya no necesitan declararse una a una.
+
+### Corregido
+
+- Actualizar la dirección de los documentos de un cliente desde su ficha podía
+  quedarse a medias: un administrador actualizaba los documentos de su empresa
+  y la acción se detenía en los de otra. Esa acción y contabilizar en bloque se
+  detienen ahora antes de empezar si tocarían otra empresa, con una explicación.
+- Las declaraciones de `multicompany.json` se validan: el modelo padre debe
+  tener él mismo la empresa o el ejercicio, una declaración repetida en dos
+  plugins ya no se pierde, y las páginas `EditFoo`/`ListFoo` solo toman la
+  política de su modelo si usan los controladores nativos de listado y edición.
+  También se comprueba que existan el modelo hijo y su clave, un registro con
+  empresa y ejercicio debe ser de la empresa activa por ambos, una declaración
+  contradictoria de una página nunca se sustituye por la deducción a partir de
+  su nombre, y los controladores del núcleo no se pueden redeclarar.
+
+## [0.4] - 2026-12-16
 
 Resuelve la [issue #1](https://github.com/erseco/facturascripts-plugin-MultiCompany/issues/1):
 se recupera el funcionamiento nativo y se simplifica el plugin.

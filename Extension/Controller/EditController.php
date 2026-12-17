@@ -41,9 +41,10 @@ class EditController
     {
         return function () {
             if (!$this->user->admin) {
-                unset($this->views['docfiles'], $this->views['ListLogMessage']);
+                unset($this->views['docfiles']);
             }
             CompanyScope::prepareViews($this->views, (string)$this->request->inputOrQuery('activetab', ''));
+            $this->title .= CompanyScope::sharedDataLabel($this->views);
         };
     }
 

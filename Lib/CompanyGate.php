@@ -153,6 +153,10 @@ final class CompanyGate
             if (!ActionPolicy::isAllowed($controller, $action, $method, $admin)) {
                 self::deny('multicompany-action-unsupported');
             }
+            $companyId = (int)CompanyContext::companyId();
+            if ('POST' === $method && ActionPolicy::spansOtherCompanies($action, $_POST, $companyId)) {
+                self::deny('multicompany-global-operation');
+            }
         }
 
         if (ControllerPolicy::COMPANY === ControllerPolicy::policyFor($controller)) {
@@ -192,8 +196,53 @@ final class CompanyGate
             try {
                 CompanyWritePolicy::assertModelBelongsTo($record, $companyId);
             } catch (\FacturaScripts\Core\KernelException $exception) {
+                $this->offerSwitchTo($record);
                 self::deny();
             }
+        }
+    }
+
+    /**
+     * A record of another company the user is assigned to is opened with a link
+     * (GET): instead of refusing it, ask to switch to that company and open it.
+     * Mutations are never replayed and unassigned companies are not disclosed.
+     *
+     * @param mixed $record
+     */
+    private function offerSwitchTo($record): void
+    {
+        // only opening the record: an action (export, print, delete...) is never carried over
+        if (
+            false === $this->isGetRequest() || empty($_GET['code']) || false === empty($_POST)
+            || isset($_GET['action'])
+        ) {
+            return;
+        }
+
+        $user = new \FacturaScripts\Dinamic\Model\User();
+        if (false === $user->load((string)CompanyContext::nick())) {
+            return;
+        }
+
+        foreach (CompanyAccessManager::authorizedCompanies($user) as $company) {
+            $owner = (int)$company->idempresa;
+            if ($owner === CompanyContext::companyId()) {
+                continue;
+            }
+            try {
+                CompanyWritePolicy::assertModelBelongsTo($record, $owner);
+            } catch (\FacturaScripts\Core\KernelException $exception) {
+                continue;
+            }
+
+            $target = (string)($_SERVER['REQUEST_URI'] ?? '');
+            $route = rtrim((string)Tools::config('route', ''), '/');
+            if ('' !== $route && str_starts_with($target, $route . '/')) {
+                $target = substr($target, strlen($route));
+            }
+            header('Location: ' . self::url('SelectCompany') . '?switch-to=' . $owner
+                . '&redirect=' . urlencode($target), true, 302);
+            exit;
         }
     }
 

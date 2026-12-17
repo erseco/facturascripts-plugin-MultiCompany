@@ -10,6 +10,7 @@ namespace FacturaScripts\Test\Plugins;
 
 use FacturaScripts\Core\KernelException;
 use FacturaScripts\Dinamic\Model\FacturaCliente;
+use FacturaScripts\Plugins\MultiCompany\Lib\CompanyBranding;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyContext;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyFormBinding;
 use PHPUnit\Framework\TestCase;
@@ -44,10 +45,11 @@ final class CompanyFormBindingTest extends TestCase
         self::assertSame([], $binding->newBtnFields());
         self::assertSame([], $binding->newModalFields());
         self::assertNull($binding->renderField($invoice, 'codcliente'));
-        self::assertStringContainsString(
-            'value="' . $first->idempresa . '"',
-            (string)$binding->renderField($invoice, CompanyFormBinding::FIELD)
-        );
+        $html = (string)$binding->renderField($invoice, CompanyFormBinding::FIELD);
+        self::assertStringContainsString('value="' . $first->idempresa . '"', $html);
+        // the form shows the company it writes to by name, not only by colour
+        $name = CompanyBranding::forCompany($first)->name;
+        self::assertStringContainsString('>' . htmlspecialchars($name) . '</span>', $html);
 
         // its own company and forms that do not carry the field go on
         $binding->applyBefore($invoice, [CompanyFormBinding::FIELD => (string)$first->idempresa]);

@@ -67,7 +67,18 @@ final class CompanyFormBinding implements SalesModInterface, PurchasesModInterfa
             return null;
         }
 
-        return '<input type="hidden" name="' . self::FIELD . '" value="' . $company . '"/>';
+        // the company the document is being written in, always visible next to its fields
+        $branding = CompanyBranding::current();
+        $escape = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
+
+        return '<div class="col-sm-auto mc-form-company">'
+            . '<div class="mb-2">'
+            . '<span class="form-label d-block">' . $escape(Tools::trans('company')) . '</span>'
+            . '<span class="badge fs-6 fw-normal" style="background-color: ' . $escape($branding->color)
+            . '; color: ' . $escape($branding->contrast) . '">' . $escape($branding->name) . '</span>'
+            . '<input type="hidden" name="' . self::FIELD . '" value="' . $company . '"/>'
+            . '</div>'
+            . '</div>';
     }
 
     /** @param array<string, mixed> $formData */

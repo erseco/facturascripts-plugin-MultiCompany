@@ -55,6 +55,15 @@ class SelectCompany extends Controller
     /** @var int|null */
     public $selectedCompany;
 
+    /** @var array|null company the user is asked to switch to, to open a record of it */
+    public $switchCompany;
+
+    /** @var array|null company the user is currently working in */
+    public $currentCompany;
+
+    /** @var string list of the record the user was opening, when there is one */
+    public $listUrl = '';
+
     /** @var string */
     public $warning = '';
 
@@ -91,6 +100,7 @@ class SelectCompany extends Controller
                 return $user->admin || CompanyGate::isControllerAllowedForRestricted($controller);
             }
         );
+        $this->prepareSwitch((int)$this->request->query('switch-to', 0));
         $this->logoutUrl = CompanyGate::url('login') . '?action=logout&multireqtoken='
             . $this->multiRequestProtection->newToken();
 
@@ -131,6 +141,32 @@ class SelectCompany extends Controller
         parent::publicCore($response);
         $response->header('Location', CompanyGate::url('login'));
         $this->setTemplate(false);
+    }
+
+    /** Asks to switch to an assigned company: the gate sends here a record of that company. */
+    private function prepareSwitch(int $companyId): void
+    {
+        foreach ($this->companies as $company) {
+            if ((int)$company['companyId'] === $this->selectedCompany) {
+                $this->currentCompany = $company;
+            } elseif ((int)$company['companyId'] === $companyId) {
+                $this->switchCompany = $company;
+            }
+        }
+        if (null === $this->switchCompany || null === $this->currentCompany) {
+            $this->switchCompany = null;
+            return;
+        }
+
+        $controller = SafeRedirect::controllerFromPath($this->redirect);
+        $list = 'List' . substr($controller, 4);
+        if (
+            str_starts_with($controller, 'Edit')
+            && ($this->user->admin || CompanyGate::isControllerAllowedForRestricted($list))
+            && class_exists('\\FacturaScripts\\Dinamic\\Controller\\' . $list)
+        ) {
+            $this->listUrl = CompanyGate::url($list);
+        }
     }
 
     private function selectAction(): void

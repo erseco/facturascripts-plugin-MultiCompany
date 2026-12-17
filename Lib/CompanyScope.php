@@ -46,6 +46,19 @@ final class CompanyScope
      *
      * @param array $views
      */
+    /**
+     * Suffix for the page title of master data shared by every company
+     * (the core cuts tab titles at 15 characters, so the heading carries it).
+     */
+    public static function sharedDataLabel(array $views): string
+    {
+        $main = reset($views);
+        $shared = $main && null !== $main->model && self::isEnabled()
+            && OwnershipRegistry::SHARED === OwnershipRegistry::forModel(self::modelName($main->model));
+
+        return $shared ? ' · ' . Tools::trans('multicompany-shared-data') : '';
+    }
+
     public static function prepareViews(array $views, string $activeTab): void
     {
         foreach ($views as $name => $view) {
@@ -84,7 +97,7 @@ final class CompanyScope
         }
 
         $modelName = self::modelName($view->model);
-        if (self::isHidden($modelName)) {
+        if (self::isHidden($view, $modelName)) {
             return false;
         }
 
@@ -121,7 +134,11 @@ final class CompanyScope
         }
 
         $modelName = self::modelName($view->model);
-        if (self::isHidden($modelName)) {
+        if (self::isHidden($view, $modelName)) {
+            if ($view instanceof EditView) {
+                // a form never shows a record it is not allowed to (another user's profile)
+                throw new KernelException('AccessDenied', Tools::trans('multicompany-cross-company-denied'));
+            }
             $view->cursor = [];
             $view->count = 0;
             $view->settings['active'] = false;
@@ -237,12 +254,34 @@ final class CompanyScope
         }
     }
 
-    /** Models without a known owner are only shown to administrators. */
-    private static function isHidden(string $modelName): bool
+    /**
+     * Models without a known owner and administrative records (sent emails,
+     * logs, settings...) are only shown to administrators. The one exception is
+     * the user's own profile form, checked again once loaded (applyToView).
+     *
+     * @param mixed $view
+     */
+    private static function isHidden($view, string $modelName): bool
     {
-        return OwnershipRegistry::UNSUPPORTED === OwnershipRegistry::forModel($modelName)
-            && false === CompanyContext::isAdmin()
-            && false === in_array($modelName, self::PARENT_FILTERED, true);
+        if (CompanyContext::isAdmin() || in_array($modelName, self::PARENT_FILTERED, true)) {
+            return false;
+        }
+
+        $ownership = OwnershipRegistry::forModel($modelName);
+        return OwnershipRegistry::UNSUPPORTED === $ownership
+            || (OwnershipRegistry::ADMIN === $ownership && false === self::isOwnProfile($view, $modelName));
+    }
+
+    /** @param mixed $view */
+    private static function isOwnProfile($view, string $modelName): bool
+    {
+        if (false === $view instanceof EditView || 'User' !== $modelName) {
+            return false;
+        }
+
+        // before loading the form is empty; once loaded it must be the authenticated user
+        $nick = (string)($view->model->nick ?? '');
+        return '' === $nick || $nick === (string)CompanyContext::nick();
     }
 
     private static function isPrepared($view): bool

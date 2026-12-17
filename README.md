@@ -2,16 +2,27 @@
 
 [![codecov](https://codecov.io/gh/erseco/facturascripts-plugin-MultiCompany/branch/main/graph/badge.svg)](https://codecov.io/gh/erseco/facturascripts-plugin-MultiCompany)
 
-Plugin para FacturaScripts que permite trabajar con varias empresas en la misma
-instalación: selección obligatoria de empresa al iniciar sesión, permisos de
-acceso por usuario, selector global de empresa, identidad visual propia de cada
-empresa y control de acceso consciente de la empresa activa.
+Un plugin de contexto de empresa y productividad para quienes trabajan con
+varias empresas en una sola instalación de FacturaScripts. Ayuda a no
+equivocarse de empresa:
 
-> **Versión 0.2 (beta de seguridad y compatibilidad); 0.3 en desarrollo.** Si vienes de 0.1,
-> actualiza: el secreto de firma de 0.1 podía descargarse por HTTP. 0.2 lo
-> elimina, rota la clave y pide de nuevo la selección de empresa. Consulta
-> [`docs/security-advisory-0.2.es.md`](docs/security-advisory-0.2.es.md) y
-> [`docs/security-advisory-0.2.md`](docs/security-advisory-0.2.md).
+- deja siempre a la vista la empresa activa (nombre, color y logotipo);
+- filtra los datos de trabajo por esa empresa;
+- aplica los valores por defecto de cada empresa;
+- guía el cambio de empresa cuando abres un registro de otra;
+- impide escrituras cruzadas entre empresas por descuido.
+
+Está pensado para asesorías, administradores y equipos de una misma
+organización. No es un sistema multi-inquilino: si las empresas no confían entre
+sí, usa una instalación de FacturaScripts para cada una.
+
+> **Actualiza a la 0.5.** Hasta la 0.4, un usuario restringido veía en las
+> fichas de clientes, proveedores, agentes y contactos el asunto de los correos
+> enviados, también los de otras empresas. Consulta
+> [`docs/security-advisory-0.5.es.md`](docs/security-advisory-0.5.es.md) y
+> [`docs/security-advisory-0.5.md`](docs/security-advisory-0.5.md). Si vienes
+> de 0.1, el secreto de firma podía descargarse por HTTP: ver
+> [`docs/security-advisory-0.2.es.md`](docs/security-advisory-0.2.es.md).
 
 <a href="https://erseco.github.io/facturascripts-playground/?blueprint=https%3A%2F%2Fraw.githubusercontent.com%2Ferseco%2Ffacturascripts-plugin-MultiCompany%2Frefs%2Fheads%2Fmain%2Fblueprint.json">
   <img src="https://raw.githubusercontent.com/erseco/facturascripts-playground/main/ogimage.png" alt="Probar MultiCompany en FacturaScripts Playground" width="220">
@@ -35,6 +46,10 @@ flujo de trabajo seguro:
 - **Contexto de empresa por sesión de navegador**, sin depender de la
   preferencia guardada en el usuario.
 - **Filtrado y autorización en el servidor** de listados, fichas y escrituras.
+- **Cambio guiado**: al abrir un enlace a un registro de otra empresa asignada,
+  se pregunta si quieres cambiar a esa empresa y abrirlo.
+- **Empresa visible en los formularios** de ventas, compras y asientos, y en el
+  título de la pestaña del navegador.
 
 ## Selección obligatoria de empresa
 
@@ -124,15 +139,47 @@ los permisos nativos; en los controladores de empresa se comprueba además que
 la empresa, el ejercicio y el registro de la petición sean de la empresa
 activa. Los controladores de otros plugins tienen las acciones genéricas de los
 controladores base y las que declaren. Los plugins compatibles pueden declarar
-controladores y acciones en un archivo `multicompany.json` en la raíz de su
-plugin:
+sus modelos, controladores y acciones en un archivo `multicompany.json` en la
+raíz de su plugin:
 
 ```json
 {
-  "controllers": { "EditFoo": "company", "ListBar": "shared" },
+  "models": {
+    "Foo": "company",
+    "FooLine": { "parent": "Foo", "key": "idfoo" },
+    "Bar": "shared"
+  },
+  "controllers": { "FooDashboard": "company" },
   "actions": { "EditFoo": ["custom-action"], "*": ["shared-action"] }
 }
 ```
+
+- `models`: de quién son los datos. `company` exige una columna `idempresa` o
+  `codejercicio` en la tabla; `{"parent", "key"}` hereda la empresa del registro
+  padre, que debe tener él mismo `idempresa` o `codejercicio` (un solo nivel:
+  sin cadenas ni ciclos); `shared` son datos comunes a todas las empresas y
+  `admin`, datos de administración, que solo ven los administradores. Los listados de esos modelos se filtran por la empresa activa
+  y sus escrituras pasan por las mismas comprobaciones que los del núcleo. Un
+  modelo sin declarar no se muestra a los usuarios restringidos: nunca se
+  adivina su empresa por el nombre de una columna, y un plugin no puede
+  reclasificar un modelo del núcleo.
+- `controllers`: solo hace falta para las páginas que no siguen la convención
+  `EditFoo` / `ListFoo` sobre los controladores nativos de listado y edición;
+  esas toman la política de su modelo. Una declaración inválida o contradictoria
+  deja la página sin soporte y nunca se sustituye por esa deducción. Los
+  controladores del núcleo no se pueden redeclarar.
+
+La deducción solo cubre las vistas estándar de esos controladores, que
+MultiCompany acota por empresa. Las consultas propias, las acciones propias y
+cualquier dato adicional que muestre un plugin son responsabilidad de ese
+plugin y hay que revisarlos: MultiCompany no garantiza el aislamiento de
+cualquier plugin de terceros.
+- `actions`: las acciones propias que no sean las genéricas de los controladores
+  base.
+
+Una declaración inválida deja el modelo o la página sin soporte: nunca produce
+una consulta sin filtro. Si dos plugins declaran lo mismo, vale; si se
+contradicen, la entrada se ignora.
 
 Una declaración de compatibilidad expresa lo que afirma el autor del plugin.
 Revisa sus consultas y permisos antes de confiar en ella. Las escrituras SQL
@@ -298,6 +345,18 @@ que el esquema del núcleo permite filtrar y documenta el resto:
 | Archivos adjuntos | biblioteca global de archivos | Restringida para no administradores; ver limitaciones |
 
 El detalle completo está en [`docs/data-isolation.md`](docs/data-isolation.md).
+
+### Qué garantiza cada capa
+
+| Capa | Qué hace | Qué no hace |
+|---|---|---|
+| Contexto de trabajo | La empresa activa filtra listados y fija valores por defecto | No limita por sí solo el acceso a otras empresas asignadas |
+| Asignaciones usuario-empresa | El servidor rechaza activar o abrir registros de empresas no asignadas | No decide qué acciones puede ejecutar cada usuario |
+| Permisos de rol nativos | Deciden qué páginas y acciones puede usar cada usuario | No saben de empresas |
+| Guardas de escritura | Impiden crear o mover registros a otra empresa y mezclar documentos, asientos, almacenes, formas de pago o ejercicios de empresas distintas | No sustituyen las reglas de negocio del núcleo |
+| Operaciones globales | Se detienen antes de empezar si tocarían otra empresa, o quedan para administradores | No se reescriben para una sola empresa |
+| Datos maestros comunes | Se comparten como en el núcleo y se rotulan como comunes | No se aíslan por empresa |
+| Rotulado y filtrado visual | Ayudan a no equivocarse | No son una barrera de seguridad por sí solos |
 
 ### Nativo, MultiCompany y multi-tenant
 
@@ -472,7 +531,10 @@ producción no lo incluye.
 - Buscar huecos en la numeración de facturas, contabilizar facturas en bloque
   y actualizar la dirección de los documentos desde la ficha del cliente
   trabajan en el núcleo sobre todas las empresas a la vez: quedan reservadas a
-  administradores y su botón se oculta al resto.
+  administradores y su botón se oculta al resto. Contabilizar en bloque y
+  actualizar direcciones se detienen además antes de empezar si tocarían
+  documentos de otra empresa; entonces hay que hacerlo documento a documento
+  desde la empresa de cada uno.
 - La búsqueda global del núcleo (`MegaSearch`) es una pantalla de
   administración: muestra a los administradores resultados de todas las
   empresas, como el resto de la administración global, y no está disponible
@@ -481,8 +543,8 @@ producción no lo incluye.
   ejecutan sin empresa seleccionada y crean sus documentos en la empresa
   predeterminada, como en el núcleo.
 - Los controladores no incluidos en la política explícita se bloquean a no
-  administradores. Los plugins de terceros pueden declarar sus controladores y
-  acciones en un archivo `multicompany.json`.
+  administradores. Los plugins de terceros pueden declarar sus modelos,
+  controladores y acciones en un archivo `multicompany.json`.
 - Los controladores globales (por ejemplo el panel de inicio o los informes
   contables agregados) no están acotados por empresa; para usuarios no
   administradores se redirigen a una página segura.

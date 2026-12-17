@@ -14,7 +14,9 @@
 | IDOR en fichas y listados | Filtro antes de la consulta, comprobación de la ficha cargada y guardas de escritura |
 | Cambio de empresa de un registro existente | Se comparan los valores persistidos originales con los actuales |
 | Escritura cruzada | Se validan empresa, ejercicio, asiento y documento padre |
-| Formulario obsoleto tras cambiar de empresa | La petición envía datos de la otra empresa (`idempresa`, ejercicio, registro) y se rechaza por propiedad |
+| Formulario obsoleto tras cambiar de empresa | Los formularios de documentos y asientos llevan su empresa (mod nativo de AjaxForms); el resto envía datos de la otra empresa (`idempresa`, ejercicio, registro) y se rechaza por propiedad |
+| Enlace a un registro de otra empresa asignada | Confirmación para cambiar de empresa (solo GET y solo empresas asignadas); POST y empresas no asignadas reciben 403 sin revelar datos |
+| Acción nativa global que se detiene a medias | Se rechaza antes de ejecutarse si tocaría documentos de otra empresa |
 | API sin contexto de empresa | Se rechazan claves de API de no administradores |
 | Asignación de empresas por el propio usuario | El modelo de asignaciones exige sesión de administrador |
 | Revocación de permisos con sesión abierta | Se consulta la asignación en cada petición |
@@ -60,7 +62,18 @@
 - Procesos CLI/cron sin contexto.
 - Informes contables globales bloqueados a no administradores.
 - API solo para administradores.
-- Plugins de terceros deben declarar sus controladores y acciones.
+- Plugins de terceros deben declarar sus modelos y acciones propias; sin
+  declaración sus páginas no se muestran a usuarios restringidos. La deducción
+  de `EditFoo`/`ListFoo` solo cubre las vistas estándar de los controladores
+  nativos: las consultas, acciones y datos propios de un plugin son
+  responsabilidad suya y deben revisarse.
+- Las acciones globales nativas (contabilizar en bloque, actualizar la
+  dirección de los documentos) se comprueban antes de ejecutarse, pero el
+  núcleo no las ejecuta en una transacción: un documento creado entre la
+  comprobación y la ejecución no se vuelve a comprobar. La propuesta al núcleo
+  es ejecutarlas en una transacción.
+- El rotulado de datos comunes y globales es una ayuda visual; la protección
+  está en los filtros previos a la consulta y en las guardas de escritura.
 
 ## Recomendaciones de despliegue
 

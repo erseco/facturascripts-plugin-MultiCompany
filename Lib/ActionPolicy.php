@@ -8,7 +8,8 @@
 
 namespace FacturaScripts\Plugins\MultiCompany\Lib;
 
-use FacturaScripts\Core\Plugins;
+use FacturaScripts\Core\Tools;
+use FacturaScripts\Core\Where;
 use FacturaScripts\Dinamic\Model\Ejercicio;
 use FacturaScripts\Dinamic\Model\FormatoDocumento;
 
@@ -63,9 +64,6 @@ final class ActionPolicy
         'exercise' => Ejercicio::class,
         'idformat' => FormatoDocumento::class,
     ];
-
-    /** @var array<string, string[]>|null */
-    private static $declared;
 
     public static function isAllowed(
         string $controller,
@@ -130,6 +128,47 @@ final class ActionPolicy
         return true;
     }
 
+    /**
+     * Two native administrator actions change documents of every company at once.
+     * They are stopped before running when they would reach another company, so
+     * they never stop half-way on the write guard.
+     *
+     * @param array<string, mixed> $input
+     */
+    public static function spansOtherCompanies(string $action, array $input, int $companyId): bool
+    {
+        $elsewhere = Where::notEq('idempresa', $companyId);
+        switch ($action) {
+            case 'generate-accounting-entries':
+                // the native action takes the pending invoices of the active tab's model
+                $tab = (string)($input['activetab'] ?? '');
+                $invoices = ['ListFacturaCliente' => 'FacturaCliente', 'ListFacturaProveedor' => 'FacturaProveedor'];
+                if (false === isset($invoices[$tab])) {
+                    return false;
+                }
+                $class = '\\FacturaScripts\\Dinamic\\Model\\' . $invoices[$tab];
+                return $class::count([
+                    Where::isNull('idasiento'), Where::gt('fecha', Tools::date('-1 year')),
+                    Where::notEq('total', 0), $elsewhere,
+                ]) > 0;
+
+            case 'update-docs-address':
+                foreach (['AlbaranCliente', 'FacturaCliente', 'PedidoCliente', 'PresupuestoCliente'] as $name) {
+                    $class = '\\FacturaScripts\\Dinamic\\Model\\' . $name;
+                    $documents = $class::count([
+                        Where::eq('codcliente', (string)($input['codcliente'] ?? '')),
+                        Where::eq('idcontactofact', (int)($input['idcontacto'] ?? 0)),
+                        Where::eq('editable', true), $elsewhere,
+                    ]);
+                    if ($documents > 0) {
+                        return true;
+                    }
+                }
+        }
+
+        return false;
+    }
+
     private static function isNativeController(string $controller): bool
     {
         return 1 === preg_match('/^[A-Za-z0-9_]+$/D', $controller)
@@ -140,30 +179,15 @@ final class ActionPolicy
     /** @return array<string, string[]> */
     private static function declarations(): array
     {
-        if (null !== self::$declared) {
-            return self::$declared;
-        }
-
-        self::$declared = [];
-        foreach (Plugins::enabled() as $pluginName) {
-            $file = FS_FOLDER . '/Plugins/' . $pluginName . '/multicompany.json';
-            if (false === is_file($file)) {
-                continue;
-            }
-
-            $data = json_decode((string)file_get_contents($file), true);
-            foreach ((array)($data['actions'] ?? []) as $controller => $actions) {
-                if (false === is_string($controller) || false === is_array($actions)) {
-                    continue;
-                }
-                foreach ($actions as $action) {
-                    if (is_string($action) && '' !== $action) {
-                        self::$declared[$controller][] = $action;
-                    }
+        $declared = [];
+        foreach (PluginDeclarations::get('actions') as $controller => $actions) {
+            foreach (is_array($actions) ? $actions : [] as $action) {
+                if (is_string($controller) && is_string($action) && '' !== $action) {
+                    $declared[$controller][] = $action;
                 }
             }
         }
 
-        return self::$declared;
+        return $declared;
     }
 }

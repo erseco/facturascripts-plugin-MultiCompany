@@ -8,8 +8,6 @@
 
 namespace FacturaScripts\Plugins\MultiCompany\Lib;
 
-use FacturaScripts\Core\Plugins;
-
 /**
  * Explicit authorization policy for controllers.
  *
@@ -49,9 +47,6 @@ final class ControllerPolicy
 
     /** ...except these ones, which rely on the native ownership rules (own user only). */
     private const SELF_SERVICE_CONTROLLERS = ['EditUser', 'EditUserTwoFactor'];
-
-    /** @var array<string, string> */
-    private static $declared;
 
     /** @var array<string, string> */
     private static $registered = [];
@@ -109,10 +104,8 @@ final class ControllerPolicy
             return $declared[$controller];
         }
 
-        if (
-            preg_match('/^(Edit|List)([A-Za-z0-9_]+)$/D', $controller, $matches)
-            && is_file(FS_FOLDER . '/Core/Controller/' . $controller . '.php')
-        ) {
+        // EditFoo and ListFoo follow the ownership of Foo when every view they show is scoped
+        if (preg_match('/^(Edit|List)([A-Za-z0-9_]+)$/D', $controller, $matches) && self::scopesItsViews($controller)) {
             switch (OwnershipRegistry::forModel($matches[2])) {
                 case OwnershipRegistry::DIRECT:
                 case OwnershipRegistry::INDIRECT:
@@ -129,6 +122,20 @@ final class ControllerPolicy
         return self::UNSUPPORTED;
     }
 
+    /** A core page, or a plugin page built on the native list or edit controller. */
+    private static function scopesItsViews(string $controller): bool
+    {
+        if (is_file(FS_FOLDER . '/Core/Controller/' . $controller . '.php')) {
+            return true;
+        }
+
+        $class = '\\FacturaScripts\\Dinamic\\Controller\\' . $controller;
+        return class_exists($class) && (
+            is_subclass_of($class, \FacturaScripts\Core\Lib\ExtendedController\ListController::class)
+            || is_subclass_of($class, \FacturaScripts\Core\Lib\ExtendedController\EditController::class)
+        );
+    }
+
     public static function register(string $controller, string $policy): void
     {
         if (false === self::isValidPolicy($policy)) {
@@ -138,29 +145,25 @@ final class ControllerPolicy
         self::$registered[self::normalize($controller)] = $policy;
     }
 
-    /** @return array<string, string> */
+    /**
+     * Policies that plugins declare for their own controllers. An invalid or
+     * contradicting declaration makes the page unsupported: it never falls back
+     * to the inference from its name. Core controllers keep their policy.
+     *
+     * @return array<string, string>
+     */
     private static function declarations(): array
     {
-        if (null !== self::$declared) {
-            return self::$declared;
-        }
-
-        self::$declared = [];
-        foreach (Plugins::enabled() as $pluginName) {
-            $file = FS_FOLDER . '/Plugins/' . $pluginName . '/multicompany.json';
-            if (false === is_file($file)) {
+        $declared = [];
+        foreach (PluginDeclarations::get('controllers') as $controller => $policy) {
+            if (false === is_string($controller) || is_file(FS_FOLDER . '/Core/Controller/' . $controller . '.php')) {
                 continue;
             }
-
-            $data = json_decode((string)file_get_contents($file), true);
-            foreach ((array)($data['controllers'] ?? []) as $controller => $policy) {
-                if (is_string($controller) && is_string($policy) && self::isValidPolicy($policy)) {
-                    self::$declared[self::normalize($controller)] = $policy;
-                }
-            }
+            $declared[self::normalize($controller)] = is_string($policy) && self::isValidPolicy($policy)
+                ? $policy : self::UNSUPPORTED;
         }
 
-        return self::$declared;
+        return $declared;
     }
 
     private static function isValidPolicy(string $policy): bool

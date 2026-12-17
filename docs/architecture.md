@@ -31,7 +31,10 @@ Lib/
   ├── CompanyWriteGuard     extensión de modelo (save/update/delete)
   ├── CompanyGate           puerta de entrada y política de rutas
   ├── ControllerPolicy      registro explícito de controladores
-  ├── ActionPolicy          acciones de terceros y datos de empresa de la petición
+  ├── ActionPolicy          acciones de terceros, datos de empresa de la petición
+  │                         y acciones globales que tocarían otra empresa
+  ├── PluginDeclarations    lectura de los multicompany.json de los plugins
+  ├── CompanyFormBinding    empresa de los formularios de documentos y asientos
   ├── PluginState           estado ready/missing/error
   ├── OwnershipRegistry     clasificación única de propiedad de datos
   ├── ColorHelper           validación y contraste WCAG
@@ -53,7 +56,8 @@ Lib/
    - si la selección existe, revalida la empresa y aplica `ControllerPolicy`
      y `ActionPolicy`; en los controladores de empresa comprueba que
      `idempresa`, el ejercicio, el formato y el registro abierto sean de la
-     empresa activa;
+     empresa activa. Si un enlace (GET) abre un registro de otra empresa
+     asignada, redirige a `SelectCompany` para confirmar el cambio (ADR 0009);
    - para usuarios no administradores, limita los controladores no acotados.
 3. El kernel ejecuta el controlador de FacturaScripts.
 4. `Controller::privateCore()` carga el usuario y aplica `User::idempresa` en
@@ -109,14 +113,22 @@ Los plugins compatibles pueden añadir `multicompany.json` en su raíz:
 
 ```json
 {
-  "controllers": { "EditFoo": "company", "ListBar": "shared" },
+  "models": { "Foo": "company", "FooLine": { "parent": "Foo", "key": "idfoo" }, "Bar": "shared" },
+  "controllers": { "FooDashboard": "company" },
   "actions": { "EditFoo": ["custom-action"], "*": ["shared-action"] }
 }
 ```
 
-`ControllerPolicy` y `ActionPolicy` leen estas declaraciones de los plugins
-activos. Un controlador o una acción no declarados se consideran no
-soportados para usuarios restringidos.
+`PluginDeclarations` las lee de los plugins activos. `OwnershipRegistry`
+clasifica los modelos declarados igual que los del núcleo (filtro antes de
+consultar y guarda de escritura), y `ControllerPolicy` deduce la política de
+`EditFoo` y `ListFoo` a partir de la de `Foo` cuando son páginas del núcleo o
+usan los controladores nativos de listado y edición, que acotan cada vista. Un
+padre declarado debe tener él mismo `idempresa` o `codejercicio`, de modo que
+lectura y escritura siguen la misma relación de un nivel. Un modelo, un
+controlador o una acción sin declarar, o con una declaración inválida o
+contradictoria entre plugins, se consideran no soportados para usuarios
+restringidos.
 
 ## Ciclo de vida
 

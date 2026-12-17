@@ -182,6 +182,19 @@ final class CompanyScopeTest extends TestCase
         self::assertTrue(true);
     }
 
+    public function testSharedMasterDataIsLabelled(): void
+    {
+        $company = $this->createCompany('MSL');
+        $this->useCompanyContext((int)$company->idempresa, 'tester', false);
+        $customers = new ListView('ListCliente', 'customers', 'FacturaScripts\\Dinamic\\Model\\Cliente', '');
+        $invoices = new ListView('Invoices', 'invoices', 'FacturaScripts\\Dinamic\\Model\\FacturaCliente', '');
+        $label = ' · ' . Tools::trans('multicompany-shared-data');
+        self::assertSame($label, CompanyScope::sharedDataLabel(['ListCliente' => $customers, 'Invoices' => $invoices]));
+
+        // company-owned data is not labelled as shared
+        self::assertSame('', CompanyScope::sharedDataLabel(['Invoices' => $invoices, 'ListCliente' => $customers]));
+    }
+
     public function testAdminOnlyButtonsAreRemovedForRestrictedUsers(): void
     {
         $company = $this->createCompany('MJB');
@@ -293,6 +306,40 @@ final class CompanyScopeTest extends TestCase
         $stub->settings = ['active' => true];
         $this->expectException(KernelException::class);
         CompanyScope::prepareViews(['MadeUpTab' => $stub], 'MadeUpTab');
+    }
+
+    public function testAdministrativeListsAreHiddenFromRestrictedUser(): void
+    {
+        $company = $this->createCompany('MJA');
+        $this->useCompanyContext((int)$company->idempresa, 'tester', false);
+
+        // emails sent to a shared customer can be about another company's documents
+        $emails = new ListView('ListEmailSent', 'emails', 'FacturaScripts\\Dinamic\\Model\\EmailSent', '');
+        $log = new ListView('ListLogMessage', 'log', 'FacturaScripts\\Dinamic\\Model\\LogMessage', '');
+        self::assertFalse(CompanyScope::prepareView($emails));
+        self::assertFalse(CompanyScope::prepareView($log));
+
+        // the user's own profile form stays available, and only that one
+        $profile = new EditView('EditUser', 'user', 'FacturaScripts\\Dinamic\\Model\\User', '');
+        self::assertTrue(CompanyScope::prepareView($profile));
+        $profile->model->nick = 'tester';
+        CompanyScope::applyToView($profile);
+        $settings = new EditView('EditSettings', 'settings', 'FacturaScripts\\Dinamic\\Model\\Settings', '');
+        self::assertFalse(CompanyScope::prepareView($settings));
+        $email = new EditView('EditEmailSent', 'email', 'FacturaScripts\\Dinamic\\Model\\EmailSent', '');
+        self::assertFalse(CompanyScope::prepareView($email));
+        $someoneElse = new EditView('EditUser', 'user', 'FacturaScripts\\Dinamic\\Model\\User', '');
+        $someoneElse->model->nick = 'admin';
+        try {
+            CompanyScope::applyToView($someoneElse);
+            self::fail('another user\'s profile was shown');
+        } catch (KernelException $exception) {
+            $this->addToAssertionCount(1);
+        }
+
+        $this->useCompanyContext((int)$company->idempresa, 'admin', true);
+        $emails = new ListView('ListEmailSent', 'emails', 'FacturaScripts\\Dinamic\\Model\\EmailSent', '');
+        self::assertTrue(CompanyScope::prepareView($emails));
     }
 
     public function testHiddenViewIsEmptiedAfterLoading(): void
