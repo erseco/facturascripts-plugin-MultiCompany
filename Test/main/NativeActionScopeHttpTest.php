@@ -184,7 +184,8 @@ final class NativeActionScopeHttpTest extends TestCase
         $this->setInvoiceContact([$ownInvoice, $foreignInvoice], (int)$contact->idcontacto);
         $data['idcontacto'] = (string)$contact->idcontacto;
         self::assertTrue(ActionPolicy::spansOtherCompanies('update-docs-address', $data, $own));
-        self::assertFalse(ActionPolicy::spansOtherCompanies('update-docs-address', ['idcontacto' => '0'] + $data, $own));
+        $noContact = ['idcontacto' => '0'] + $data;
+        self::assertFalse(ActionPolicy::spansOtherCompanies('update-docs-address', $noContact, $own));
         $this->login('admin', 'admin');
         $this->selectCompany($own);
         $form = $this->pageToken($url);
