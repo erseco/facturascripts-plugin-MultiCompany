@@ -186,6 +186,47 @@ final class CompanyContext
     }
 
     /**
+     * Unattended requests (the web cron) never take the company of the
+     * browser session that happens to call them: they run without context,
+     * as from the command line.
+     */
+    public static function detach(): void
+    {
+        self::$resolved = true;
+        self::$authenticated = null;
+        self::$current = null;
+        self::$failure = null;
+    }
+
+    /**
+     * Runs a task (a scheduled job, a worker) in an explicit company: new
+     * records take that company's defaults and the write guards refuse any
+     * other company's records, as in the web. The previous context comes
+     * back afterwards, also when the task throws. The company must exist:
+     * there is no fallback to another one.
+     *
+     * @return mixed
+     */
+    public static function runFor(int $companyId, callable $task)
+    {
+        if (empty(DbQuery::table('empresas')->whereEq('idempresa', $companyId)->first())) {
+            throw new \InvalidArgumentException('multicompany-unknown-company');
+        }
+
+        $saved = [self::$authenticated, self::$bypassDepth, self::$current, self::$failure, self::$resolved];
+        self::$authenticated = ['nick' => '', 'admin' => true];
+        self::$bypassDepth = 0;
+        self::$current = ['company' => $companyId, 'nick' => '', 'admin' => true, 'generation' => 'task'];
+        self::$failure = null;
+        self::$resolved = true;
+        try {
+            return $task();
+        } finally {
+            [self::$authenticated, self::$bypassDepth, self::$current, self::$failure, self::$resolved] = $saved;
+        }
+    }
+
+    /**
      * Runs maintenance code without a company context (demo provisioning,
      * for example, which creates records for several companies at once).
      * Nested calls restore the previous bypass state.

@@ -81,6 +81,7 @@ final class CompanyGate
             return;
         }
 
+        self::detachUnattended($path);
         if ($this->isExempt($path)) {
             $this->clearSelectionOnLogout($path);
             return;
@@ -114,6 +115,17 @@ final class CompanyGate
 
         $query = (string)($_SERVER['QUERY_STRING'] ?? '');
         $this->redirectToSelection($this->isGetRequest() ? $path . ('' === $query ? '' : '?' . $query) : '');
+    }
+
+    /** The scheduled tasks (/cron or /Cron) never run in the company of the calling browser. */
+    public static function detachUnattended(string $path): bool
+    {
+        if (0 !== strcasecmp(self::controllerFromPath($path), 'cron')) {
+            return false;
+        }
+
+        CompanyContext::detach();
+        return true;
     }
 
     public static function controllerFromPath(string $path): string
