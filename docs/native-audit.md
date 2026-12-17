@@ -40,10 +40,10 @@ y `MC_AUDIT_ONLY=ListA,EditB` limita los controladores.
 
 | | Fugas |
 |---|---|
-| Código de la 0.5, con los mismos registros | 362 |
-| Rama de la 0.6 | 0 |
+| Rama de la 0.6 antes de las correcciones (código de protección igual al de la 0.5) | 362 |
+| Rama de la 0.6 con las correcciones | 0 |
 
-Las 362 fugas encontradas en la 0.5 eran de cinco tipos. El aviso
+Las 362 fugas eran de cinco tipos. El aviso
 [security-advisory-0.6.md](security-advisory-0.6.md) los detalla.
 
 | Tipo | Dónde aparecía |
