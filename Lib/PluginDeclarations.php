@@ -173,7 +173,8 @@ final class PluginDeclarations
      */
     private static function entryProblem(string $section, $name, $value): ?string
     {
-        if (false === is_string($name) || (1 !== preg_match(self::NAME, $name) && ('actions' !== $section || '*' !== $name))) {
+        $wildcard = 'actions' === $section && '*' === $name;
+        if (false === is_string($name) || (1 !== preg_match(self::NAME, $name) && false === $wildcard)) {
             return 'invalid name';
         }
 
@@ -183,7 +184,8 @@ final class PluginDeclarations
         }
 
         if ('actions' === $section) {
-            $valid = is_array($value) && array_is_list($value) && [] === array_filter($value, static function ($action) {
+            $valid = is_array($value) && array_is_list($value);
+            $valid = $valid && [] === array_filter($value, static function ($action) {
                 return false === is_string($action) || 1 !== preg_match('/^[A-Za-z0-9_-]+$/D', $action);
             });
             return $valid ? null : 'expected a list of action names';

@@ -23,6 +23,7 @@ use FacturaScripts\Dinamic\Model\LogMessage;
 use FacturaScripts\Dinamic\Model\Role;
 use FacturaScripts\Dinamic\Model\Subcuenta;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyContext;
+use FacturaScripts\Plugins\MultiCompany\Lib\ControllerPolicy;
 use FacturaScripts\Plugins\MultiCompany\Lib\DemoData;
 use PHPUnit\Framework\TestCase;
 
@@ -131,7 +132,8 @@ final class NativeControllerAuditHttpTest extends TestCase
         self::assertSame([], $leaks, 'another company\'s or administrative data was sent');
 
         // the walk is meaningful only if the user's own data does show up
-        foreach (array_intersect(['ListAlmacen', 'ListFacturaCliente', 'ListAsiento', 'ListFormaPago', 'EditCliente'], array_keys($matrix)) as $page) {
+        $pages = ['ListAlmacen', 'ListFacturaCliente', 'ListAsiento', 'ListFormaPago', 'EditCliente'];
+        foreach (array_intersect($pages, array_keys($matrix)) as $page) {
             self::assertTrue($matrix[$page]['own'], $page . ' must show the active company\'s records');
         }
     }
@@ -139,7 +141,11 @@ final class NativeControllerAuditHttpTest extends TestCase
     /** @return array{status: int, own: bool, requests: int, tabs: string[], leaks: string[]} */
     private function audit(string $controller): array
     {
-        $row = ['status' => 0, 'own' => false, 'requests' => 0, 'tabs' => [], 'leaks' => []];
+        $policy = ControllerPolicy::policyFor($controller);
+        if (ControllerPolicy::SHARED === $policy && ControllerPolicy::isAdministrativeUi($controller)) {
+            $policy = 'self-service';
+        }
+        $row = ['policy' => $policy, 'status' => 0, 'own' => false, 'requests' => 0, 'tabs' => [], 'leaks' => []];
         $paths = ['/' . $controller];
         foreach ($this->recordCodes($controller) as $code) {
             $paths[] = '/' . $controller . '?code=' . rawurlencode($code);
@@ -186,8 +192,10 @@ final class NativeControllerAuditHttpTest extends TestCase
     {
         preg_match_all('/id="modal_([A-Za-z0-9_]+)_ej"/', $body, $widgets);
         foreach (array_unique($widgets[1]) as $id) {
-            if (1 !== preg_match('/<input[^>]*id="' . preg_quote($id, '/') . '"[^>]*>/', $body, $input)
-                || 1 !== preg_match('/name="([^"]+)"/', $input[0], $name)) {
+            if (
+                1 !== preg_match('/<input[^>]*id="' . preg_quote($id, '/') . '"[^>]*>/', $body, $input)
+                || 1 !== preg_match('/name="([^"]+)"/', $input[0], $name)
+            ) {
                 continue;
             }
             foreach (array_unique($tabs) as $tab) {
@@ -216,7 +224,8 @@ final class NativeControllerAuditHttpTest extends TestCase
             $position = stripos($response['body'], $marker);
             if (false !== $position) {
                 $context = substr($response['body'], max(0, $position - 120), 160 + strlen($marker));
-                $row['leaks'][] = $marker . ' in ' . $path . (empty($post) ? '' : ' ' . json_encode($post)) . ' near ' . preg_replace('/\s+/', ' ', $context);
+                $request = $path . (empty($post) ? '' : ' ' . json_encode($post));
+                $row['leaks'][] = $marker . ' in ' . $request . ' near ' . preg_replace('/\s+/', ' ', $context);
             }
         }
 
@@ -324,16 +333,23 @@ final class NativeControllerAuditHttpTest extends TestCase
         $dataBase = new DataBase();
         $note = $dataBase->var2str($marker . ' document');
         $invoice = $this->createDocument('FacturaCliente', $companyId, [123.45], '', false);
-        $dataBase->exec('UPDATE facturascli SET observaciones = ' . $note . ' WHERE idfactura = ' . (int)$invoice->idfactura);
-        $dataBase->exec('UPDATE recibospagoscli SET observaciones = ' . $note . ' WHERE idfactura = ' . (int)$invoice->idfactura);
-        foreach (['FacturaProveedor' => ['facturasprov', 'idfactura'], 'PresupuestoCliente' => ['presupuestoscli', 'idpresupuesto'],
-            'PedidoProveedor' => ['pedidosprov', 'idpedido']] as $model => [$table, $id]) {
+        $invoiceId = (int)$invoice->idfactura;
+        $dataBase->exec('UPDATE facturascli SET observaciones = ' . $note . ' WHERE idfactura = ' . $invoiceId);
+        $dataBase->exec('UPDATE recibospagoscli SET observaciones = ' . $note . ' WHERE idfactura = ' . $invoiceId);
+        $documents = [
+            'FacturaProveedor' => ['facturasprov', 'idfactura'],
+            'PresupuestoCliente' => ['presupuestoscli', 'idpresupuesto'],
+            'PedidoProveedor' => ['pedidosprov', 'idpedido'],
+        ];
+        foreach ($documents as $model => [$table, $id]) {
             $document = $this->createDocument($model, $companyId, [67.89], '', false);
-            $dataBase->exec('UPDATE ' . $table . ' SET observaciones = ' . $note . ' WHERE ' . $id . ' = ' . (int)$document->id());
+            $dataBase->exec(
+                'UPDATE ' . $table . ' SET observaciones = ' . $note . ' WHERE ' . $id . ' = ' . (int)$document->id()
+            );
             $this->codes[$key][$model] = (string)$document->id();
         }
 
-        $receipt = $dataBase->select('SELECT idrecibo FROM recibospagoscli WHERE idfactura = ' . (int)$invoice->idfactura);
+        $receipt = $dataBase->select('SELECT idrecibo FROM recibospagoscli WHERE idfactura = ' . $invoiceId);
         $this->codes[$key] += [
             'Almacen' => $warehouse->codalmacen,
             'Asiento' => (string)$entry->idasiento,
@@ -352,10 +368,12 @@ final class NativeControllerAuditHttpTest extends TestCase
     {
         // a year no exercise of this company uses yet
         $year = 2070;
-        while (null !== Ejercicio::findWhere([
+        while (
+            null !== Ejercicio::findWhere([
             \FacturaScripts\Core\Where::eq('idempresa', $companyId),
             \FacturaScripts\Core\Where::eq('fechainicio', $year . '-01-01'),
-        ])) {
+            ])
+        ) {
             $year++;
         }
 

@@ -125,7 +125,8 @@ final class ScheduledTaskContextTest extends TestCase
                 // the guard refuses the write as it does in the web
             }
         });
-        self::assertNotSame('changed by a task of another company', FacturaCliente::find($foreign->idfactura)->observaciones);
+        $stored = FacturaCliente::find($foreign->idfactura);
+        self::assertNotSame('changed by a task of another company', $stored->observaciones);
     }
 
     public function testUnknownCompanyIsRefused(): void

@@ -178,8 +178,10 @@ final class CompanyGate
         if (ControllerPolicy::SHARED === $policy) {
             unset($input['idempresa']);
         }
-        if (in_array($policy, [ControllerPolicy::COMPANY, ControllerPolicy::SHARED], true)
-            && !ActionPolicy::inputsBelongTo($input, (int)CompanyContext::companyId())) {
+        if (
+            in_array($policy, [ControllerPolicy::COMPANY, ControllerPolicy::SHARED], true)
+            && !ActionPolicy::inputsBelongTo($input, (int)CompanyContext::companyId())
+        ) {
             self::deny();
         }
 

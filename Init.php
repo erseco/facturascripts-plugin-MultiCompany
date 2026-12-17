@@ -90,7 +90,10 @@ class Init extends InitClass
         // a declaration that cannot be trusted is ignored: tell the administrator why
         foreach (PluginDeclarations::report() as $plugin => $problems) {
             foreach ($problems as $problem) {
-                Tools::log()->warning('multicompany-invalid-declaration', ['%plugin%' => $plugin, '%problem%' => $problem]);
+                Tools::log()->warning('multicompany-invalid-declaration', [
+                    '%plugin%' => $plugin,
+                    '%problem%' => $problem,
+                ]);
             }
         }
 

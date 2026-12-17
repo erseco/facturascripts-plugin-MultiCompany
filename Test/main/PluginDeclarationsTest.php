@@ -307,10 +307,13 @@ final class PluginDeclarationsTest extends TestCase
     /** What cannot be trusted is kept as null, so it also voids another plugin's declaration. */
     public function testUntrustedDeclarationsFailClosed(): void
     {
-        $valid = ['version' => 1, 'models' => ['McTestHeader' => 'shared'], 'controllers' => ['McTestPage' => 'company']];
-        $future = ['version' => 2, 'models' => ['McTestHeader' => 'shared'], 'controllers' => ['McTestOther' => 'public']];
-        self::assertSame(['models' => ['McTestHeader' => null], 'controllers' => ['McTestOther' => null]],
-            PluginDeclarations::trusted($future));
+        $models = ['McTestHeader' => 'shared'];
+        $valid = ['version' => 1, 'models' => $models, 'controllers' => ['McTestPage' => 'company']];
+        $future = ['version' => 2, 'models' => $models, 'controllers' => ['McTestOther' => 'public']];
+        self::assertSame(
+            ['models' => ['McTestHeader' => null], 'controllers' => ['McTestOther' => null]],
+            PluginDeclarations::trusted($future)
+        );
         self::assertNotEmpty(PluginDeclarations::problems($future));
 
         foreach ([[$valid, $future], [$future, $valid]] as [$first, $second]) {
