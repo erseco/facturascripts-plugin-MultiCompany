@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+#
+# Tests bin/release-check.sh without publishing anything: a throwaway git
+# repository stands in for the checkout and a fake gh for GitHub.
+# Usage: Test/release/release-check-test.sh
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+failures=0
+
+# the fake gh answers from $FAKE_RELEASE (JSON) and $FAKE_ASSET (file path)
+mkdir -p "$WORK/bin"
+cat > "$WORK/bin/gh" << 'EOF'
+#!/usr/bin/env bash
+case "$1 $2" in
+    "release view") [[ -n "${FAKE_RELEASE:-}" ]] || exit 1; echo "$FAKE_RELEASE" ;;
+    "release download")
+        [[ -n "${FAKE_ASSET:-}" ]] || exit 1
+        while [[ $# -gt 0 ]]; do [[ "$1" == "--dir" ]] && dir="$2"; shift; done
+        cp "$FAKE_ASSET" "$dir/MultiCompany-0.6.zip" ;;
+    *) exit 2 ;;
+esac
+EOF
+chmod +x "$WORK/bin/gh"
+export PATH="$WORK/bin:$PATH"
+
+# a repository with main, a tag on main and a tag off main
+git init -q -b main "$WORK/repo"
+cd "$WORK/repo"
+git -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m one
+git tag 0.6
+git -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m two
+git update-ref refs/remotes/origin/main HEAD
+git switch -q -c side
+git -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m side
+git tag 0.7
+git switch -q main
+
+check() {
+    local expect="$1" name="$2"
+    shift 2
+    if output="$("$ROOT/bin/release-check.sh" "$@" 2>&1)"; then result=pass; else result=fail; fi
+    if [[ "$result" == "$expect" ]]; then
+        echo "ok - $name"
+    else
+        echo "not ok - $name (expected $expect): $output"
+        failures=$((failures + 1))
+    fi
+}
+
+echo zip > "$WORK/MultiCompany-0.6.zip"
+echo other > "$WORK/other.zip"
+
+git checkout -q 0.6
+unset FAKE_RELEASE FAKE_ASSET
+check pass "preflight: tagged commit on main, no release yet" preflight 0.6
+git checkout -q main
+check fail "preflight: checkout is not the tagged commit" preflight 0.6
+git checkout -q 0.7
+check fail "preflight: tag is not on main" preflight 0.7
+git checkout -q 0.6
+check fail "preflight: unknown tag" preflight 9.9
+
+export FAKE_RELEASE='{"isDraft":false,"isPrerelease":true,"assets":[]}'
+check pass "preflight: partial release with expected metadata and no ZIP" preflight 0.6
+export FAKE_RELEASE='{"isDraft":false,"isPrerelease":false,"assets":[]}'
+check fail "preflight: existing 0.x release that is not a prerelease" preflight 0.6
+export FAKE_RELEASE='{"isDraft":true,"isPrerelease":true,"assets":[]}'
+check fail "preflight: existing draft" preflight 0.6
+export FAKE_RELEASE='{"isDraft":false,"isPrerelease":true,"assets":[{"name":"MultiCompany-0.6.zip"}]}'
+check fail "preflight: ZIP already published" preflight 0.6
+
+export FAKE_ASSET="$WORK/MultiCompany-0.6.zip"
+check pass "verify: prerelease with the built ZIP" verify 0.6 "$WORK/MultiCompany-0.6.zip"
+export FAKE_ASSET="$WORK/other.zip"
+check fail "verify: published ZIP differs" verify 0.6 "$WORK/MultiCompany-0.6.zip"
+unset FAKE_ASSET
+check fail "verify: ZIP missing" verify 0.6 "$WORK/MultiCompany-0.6.zip"
+export FAKE_RELEASE='{"isDraft":false,"isPrerelease":false,"assets":[]}'
+export FAKE_ASSET="$WORK/MultiCompany-0.6.zip"
+check fail "verify: 0.x published as a stable release" verify 0.6 "$WORK/MultiCompany-0.6.zip"
+unset FAKE_RELEASE
+check fail "verify: release missing" verify 0.6 "$WORK/MultiCompany-0.6.zip"
+
+check pass "forja: beta build of 0.6" forja 0.6 beta 0.6 beta
+check fail "forja: build left as stable" forja 0.6 beta 0.6 stable
+check fail "forja: no status reported" forja 0.6 beta 0.6
+check fail "forja: other version stored" forja 0.6 beta 0.5 beta
+
+if [[ $failures -gt 0 ]]; then
+    echo "$failures release check test(s) failed"
+    exit 1
+fi
+echo "All release check tests passed"
