@@ -135,6 +135,16 @@ final class NativeActionScopeHttpTest extends TestCase
         self::assertEmpty(FacturaCliente::find($foreignInvoice->idfactura)->idasiento);
         self::assertEmpty(FacturaCliente::find($ownInvoice->idfactura)->idasiento, 'partly run');
 
+        // the core falls back to the query string for the tab: the check must see it there too
+        $form = $this->pageToken('/ListFacturaCliente');
+        $response = $this->request('POST', '/ListFacturaCliente?activetab=ListFacturaCliente', [
+            'action' => 'generate-accounting-entries',
+        ] + $form['fields']);
+        self::assertSame(403, $response['status']);
+        self::assertStringContainsString(Tools::trans('multicompany-global-operation'), $response['body']);
+        self::assertEmpty(FacturaCliente::find($foreignInvoice->idfactura)->idasiento);
+        self::assertEmpty(FacturaCliente::find($ownInvoice->idfactura)->idasiento, 'partly run');
+
         // the check itself: only the invoices of the active tab, only this action
         $tab = ['activetab' => 'ListFacturaCliente'];
         self::assertTrue(ActionPolicy::spansOtherCompanies('generate-accounting-entries', $tab, $own));

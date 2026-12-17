@@ -375,7 +375,13 @@ El detalle completo está en [`docs/data-isolation.md`](docs/data-isolation.md).
 
 ## Requisitos
 
-- FacturaScripts 2026 o superior. Se comprueban versiones concretas en Docker y CI.
+- FacturaScripts 2026.7 o superior. Se comprueban versiones concretas en Docker y CI.
+  Desde la 2026.7 el núcleo firma las consultas de los autocompletados y
+  desplegables (`autocomplete`, `select`, `datalist`). En versiones anteriores,
+  cualquier usuario con acceso a una ficha puede consultar cualquier tabla con
+  ellas, también datos de otras empresas y de administración. MultiCompany no
+  puede impedirlo por su cuenta, así que desde la 0.6 no se activa en esas
+  versiones.
 - PHP 8.1 o superior (matriz de CI: 8.1, 8.2, 8.3, 8.4 y 8.5).
 - MySQL o MariaDB (verificado) y SQLite (verificado en CI contra la rama de
   soporte SQLite del núcleo, que es la que usa el Playground).

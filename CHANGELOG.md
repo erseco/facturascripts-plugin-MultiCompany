@@ -22,6 +22,15 @@ compatibilidad nativa.
   mostraban los nombres de esos registros de todas las empresas, también de las
   no asignadas. Ahora solo ofrecen los de la empresa activa, y un formato de
   otra empresa no se aplica al imprimir.
+- Requiere FacturaScripts 2026.7 o superior. En versiones anteriores del núcleo,
+  los autocompletados y desplegables no van firmados y un usuario restringido
+  podía consultar con ellos datos de otras empresas y de administración.
+- La comprobación de los registros de empresa que nombra la petición
+  (ejercicio, formato de impresión) revisa por separado la URL y el formulario.
+  Antes revisaba una mezcla en la que ganaba el formulario, y una página que
+  leyese el valor de la URL podía usar uno sin comprobar.
+- Las acciones globales de administración ven también la pestaña enviada en la
+  URL, igual que el núcleo.
 
 ### Añadido
 

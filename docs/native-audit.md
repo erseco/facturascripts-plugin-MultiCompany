@@ -27,14 +27,59 @@ debería recibir.
   - `autocomplete` y `select` sobre 15 tablas;
   - la búsqueda del selector de subcuentas con un ejercicio de la otra
     empresa.
-- **Resultado:** una fuga es cualquier aparición de `MCAUDITFOREIGN` o
-  `MCAUDITADMIN`. La prueba exige cero fugas, y que el dato propio aparezca en
-  `ListAlmacen`, `ListFacturaCliente`, `ListAsiento`, `ListFormaPago` y
-  `EditCliente`, para que una página vacía no pase por segura.
+- **Importes:** los documentos de cada empresa tienen un importe propio
+  (24.680,13 en Atlántico, 97.531,86 en Norte), que se busca en cualquier
+  formato numérico (`97531.86`, `97.531,86`, `97,531.86`). Así se detectan
+  también saldos y totales, no solo textos.
+- **Exportaciones XLS:** son ficheros XLSX (un ZIP comprimido). La auditoría
+  los descomprime y busca en su contenido. Hasta esta corrección los buscaba
+  en el ZIP, donde ningún marcador es legible: las exportaciones XLS de la
+  matriz anterior no estaban comprobadas de verdad.
+- **Resultado.** La prueba falla si:
+  - aparece `MCAUDITFOREIGN`, `MCAUDITADMIN` o el importe de Norte (fuga);
+  - una petición responde 5xx o muestra un error de PHP o de base de datos
+    (`Fatal error`, `Uncaught`, `SQLSTATE[`, `Undefined array key`…);
+  - una página de empresa o compartida no abre (200), o una de administración
+    o no soportada abre en lugar de denegarse (302 o 403);
+  - la ficha de un registro de Norte abre (200) en lugar de denegarse.
+
+  Además exige que el dato propio aparezca en `ListAlmacen`,
+  `ListFacturaCliente`, `ListAsiento`, `ListFormaPago` y `EditCliente`, y que
+  el importe propio aparezca en `ListFacturaCliente` y en sus exportaciones CSV
+  y XLS. Así una página vacía o una exportación rota no pasan por seguras.
+- **Valores contradictorios:** `testConflictingQueryAndFormValuesAreRefused`
+  envía el ejercicio (`codejercicio`, `exercise`) y el formato (`idformat`) a
+  la vez en la URL y en el formulario, con valores distintos, a una página de
+  empresa y a una compartida. Un valor de otra empresa en cualquiera de los dos
+  se deniega (403); el propio en ambos abre.
+
+### Qué no cubre
+
+- No se piden `Cron`, `Deploy`, `Installer`, `Login`, `Updater`, `Wizard` ni
+  la API (`Api*`). El cron tiene su propia prueba HTTP (`CronHttpTest`) y la
+  API rechaza las claves de usuarios no administradores.
+- Las exportaciones se piden en CSV y XLS. PDF y las demás opciones no se
+  piden: el PDF comprime el texto y no permite buscar marcadores de forma
+  fiable. Las tablas geográficas (`ListCiudad`, `ListCodigoPostal`,
+  `ListProvincia`, `ListPuntoInteresCiudad`) no se exportan por tamaño.
+- Los códigos de documento (`FAC2026A1`) y de subcuenta no se buscan: la
+  numeración y el plan contable coinciden entre empresas, y un código igual no
+  demuestra una fuga.
+- Solo se piden acciones de lectura (páginas, pestañas, exportaciones,
+  `autocomplete`, `select` y el buscador de subcuentas). Las escrituras las
+  cubren las pruebas de guardas y de flujos nativos.
+- Que no aparezca un marcador no demuestra el aislamiento universal: demuestra
+  que estos registros no llegan por estas peticiones. Las consultas propias de
+  otros plugins, el SQL directo y las plantillas que pintan datos por su cuenta
+  quedan fuera (consulta [data-isolation.md](data-isolation.md)).
+- La auditoría depende de que el núcleo firme los autocompletados (2026.7 o
+  superior). Con un núcleo anterior, `autocomplete` y `select` devuelven
+  cualquier tabla.
 
 La matriz se genera con
-`MC_AUDIT_OUT=/ruta/audit.json vendor/bin/phpunit --filter NativeControllerAuditHttpTest`
-y `MC_AUDIT_ONLY=ListA,EditB` limita los controladores.
+`MC_AUDIT_OUT=/ruta/audit.json vendor/bin/phpunit --filter NativeControllerAuditHttpTest`.
+`MC_AUDIT_ONLY=ListA,EditB` limita los controladores mientras se depura; la CI
+nunca lo usa y recorre todos.
 
 ## Antes y después
 

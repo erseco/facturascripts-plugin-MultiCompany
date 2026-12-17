@@ -166,23 +166,29 @@ final class CompanyGate
                 self::deny('multicompany-action-unsupported');
             }
             $companyId = (int)CompanyContext::companyId();
-            if ('POST' === $method && ActionPolicy::spansOtherCompanies($action, $_POST, $companyId)) {
+            // the core reads these fields from the form first and the query string second
+            if ('POST' === $method && ActionPolicy::spansOtherCompanies($action, $_POST + $_GET, $companyId)) {
                 self::deny('multicompany-global-operation');
             }
         }
 
         $policy = ControllerPolicy::policyFor($controller);
         // shared pages also read company records the browser names (a fiscal year to search);
-        // their own records have no company (a user's profile keeps its preferred one)
-        $input = array_merge($_GET, $_POST);
-        if (ControllerPolicy::SHARED === $policy) {
-            unset($input['idempresa']);
-        }
-        if (
-            in_array($policy, [ControllerPolicy::COMPANY, ControllerPolicy::SHARED], true)
-            && !ActionPolicy::inputsBelongTo($input, (int)CompanyContext::companyId())
-        ) {
-            self::deny();
+        // their own records have no company (a user's profile keeps its preferred one).
+        // The query string and the form are checked apart: controllers read either one
+        // first (get() and queryOrInput() prefer the query string, input() the form),
+        // so a merged copy could check another value than the one the page uses.
+        if (in_array($policy, [ControllerPolicy::COMPANY, ControllerPolicy::SHARED], true)) {
+            foreach ([$_GET, $_POST] as $input) {
+                // the action only lets a fiscal year code that does not exist yet through
+                $input['action'] = $_POST['action'] ?? $_GET['action'] ?? '';
+                if (ControllerPolicy::SHARED === $policy) {
+                    unset($input['idempresa']);
+                }
+                if (!ActionPolicy::inputsBelongTo($input, (int)CompanyContext::companyId())) {
+                    self::deny();
+                }
+            }
         }
 
         if (ControllerPolicy::COMPANY === $policy) {

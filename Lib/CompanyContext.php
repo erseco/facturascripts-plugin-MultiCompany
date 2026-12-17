@@ -205,6 +205,11 @@ final class CompanyContext
      * back afterwards, also when the task throws. The company must exist:
      * there is no fallback to another one.
      *
+     * Privileged and server-side only: the task runs as an administrator of
+     * that company and no user is checked. Never pass it a company that comes
+     * from a request, and never call it from a web controller. It does not
+     * scope reads (Model::all(), DbQuery, raw SQL) nor what other plugins do.
+     *
      * @return mixed
      */
     public static function runFor(int $companyId, callable $task)

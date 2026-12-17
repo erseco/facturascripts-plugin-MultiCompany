@@ -47,6 +47,18 @@ final class NativeControllerAuditHttpTest extends TestCase
     private const FOREIGN = 'MCAUDITFOREIGN';
     private const OWN = 'MCAUDITOWN';
 
+    /**
+     * Amounts of the marked documents, distinct per company: balances and
+     * totals leak as numbers, not as text. Matched in any number format.
+     */
+    private const AMOUNTS = ['own' => 24680.13, 'foreign' => 97531.86];
+
+    /** Output that means the request failed instead of being answered or refused. */
+    private const ERRORS = [
+        'Fatal error', 'Uncaught ', 'Stack trace:', 'SQLSTATE[', 'error in your SQL syntax',
+        'no such column', 'no such table', 'Undefined index', 'Undefined array key',
+    ];
+
     /** Never requested: they change state on GET, or are not session pages. */
     private const SKIPPED = ['Cron', 'Deploy', 'Installer', 'Login', 'Updater', 'Wizard'];
 
@@ -130,12 +142,69 @@ final class NativeControllerAuditHttpTest extends TestCase
         }
 
         self::assertSame([], $leaks, 'another company\'s or administrative data was sent');
+        // a page that fails, or a denial where the policy opens the page, proves nothing
+        $failures = [];
+        foreach ($matrix as $controller => $row) {
+            foreach (array_merge($row['errors'], $row['unexpected']) as $failure) {
+                $failures[] = $controller . ': ' . $failure;
+            }
+        }
+        self::assertSame([], $failures, 'requests that failed or got an unexpected status');
 
         // the walk is meaningful only if the user's own data does show up
         $pages = ['ListAlmacen', 'ListFacturaCliente', 'ListAsiento', 'ListFormaPago', 'EditCliente'];
         foreach (array_intersect($pages, array_keys($matrix)) as $page) {
             self::assertTrue($matrix[$page]['own'], $page . ' must show the active company\'s records');
         }
+        // the own amounts, also in the exports: an empty or broken export would hide a leak
+        self::assertTrue($matrix['ListFacturaCliente']['ownAmount'], 'own invoice amounts must show');
+        foreach (['CSV', 'XLS'] as $format) {
+            self::assertContains($format, $matrix['ListFacturaCliente']['ownExports'], 'own data in the ' . $format);
+        }
+    }
+
+    /**
+     * The core reads some fields from the query string first and others from
+     * the form first: a value of another company in either one is refused,
+     * whatever the other one says.
+     */
+    public function testConflictingQueryAndFormValuesAreRefused(): void
+    {
+        $user = $this->createFullAccessUser([$this->demoCompanyId('atlantico')]);
+        $this->login($user->nick, 'Demo1234!');
+        $this->selectCompany($this->demoCompanyId('atlantico'));
+
+        $customer = rawurlencode($this->demoRecordId('customer', 'demo'));
+        foreach (['/ListFacturaCliente', '/EditCliente?code=' . $customer] as $page) {
+            $glue = str_contains($page, '?') ? '&' : '?';
+            $fields = ['codejercicio' => 'Ejercicio', 'exercise' => 'Ejercicio', 'idformat' => 'FormatoDocumento'];
+            foreach ($fields as $field => $model) {
+                [$own, $foreign] = [$this->codes['own'][$model], $this->codes['foreign'][$model]];
+                $cases = [
+                    'foreign in the query' => [$foreign, $own, 403],
+                    'foreign in the form' => [$own, $foreign, 403],
+                    'foreign in both' => [$foreign, $foreign, 403],
+                    'own in both' => [$own, $own, 200],
+                ];
+                foreach ($cases as $case => [$query, $form, $status]) {
+                    $url = $page . $glue . $field . '=' . rawurlencode($query);
+                    $response = $this->request('POST', $url, [$field => $form]);
+                    $label = $page . ' ' . $field . ': ' . $case;
+                    self::assertSame($status, $response['status'], $label);
+                    if (200 === $status) {
+                        self::assertStringNotContainsString(self::FOREIGN, $response['body'], $label);
+                    }
+                }
+            }
+        }
+
+        // a new fiscal year: a code that does not exist yet passes, a foreign one never does
+        $foreign = $this->codes['foreign']['Ejercicio'];
+        $url = '/EditEjercicio?action=insert&codejercicio=' . $foreign;
+        self::assertSame(403, $this->request('POST', $url, ['action' => 'insert'])['status']);
+        $url = '/EditEjercicio?codejercicio=' . $foreign;
+        $response = $this->request('POST', $url, ['action' => 'insert', 'codejercicio' => 'ZZ98']);
+        self::assertSame(403, $response['status']);
     }
 
     /** @return array{status: int, own: bool, requests: int, tabs: string[], leaks: string[]} */
@@ -145,16 +214,28 @@ final class NativeControllerAuditHttpTest extends TestCase
         if (ControllerPolicy::SHARED === $policy && ControllerPolicy::isAdministrativeUi($controller)) {
             $policy = 'self-service';
         }
-        $row = ['policy' => $policy, 'status' => 0, 'own' => false, 'requests' => 0, 'tabs' => [], 'leaks' => []];
+        $row = [
+            'policy' => $policy, 'status' => 0, 'own' => false, 'ownAmount' => false, 'ownExports' => [],
+            'requests' => 0, 'tabs' => [], 'leaks' => [], 'errors' => [], 'unexpected' => [],
+        ];
         $paths = ['/' . $controller];
+        $foreign = [];
         foreach ($this->recordCodes($controller) as $code) {
             $paths[] = '/' . $controller . '?code=' . rawurlencode($code);
+            if (in_array($code, $this->foreignCodes($controller), true)) {
+                $foreign[] = end($paths);
+            }
         }
 
         foreach ($paths as $index => $path) {
             $page = $this->check($row, $path);
             if (0 === $index) {
                 $row['status'] = $page['status'];
+                $this->expectStatus($row, $policy, $page['status']);
+            }
+            // another company's record never opens: refused (403) or sent away (302)
+            if (in_array($path, $foreign, true) && 200 === $page['status']) {
+                $row['unexpected'][] = $path . ' opened another company\'s record';
             }
             if (200 !== $page['status']) {
                 continue;
@@ -210,26 +291,108 @@ final class NativeControllerAuditHttpTest extends TestCase
         }
     }
 
-    /** One request: records whether the own marker shows and which forbidden markers leak. */
+    /**
+     * The base page gets what its policy promises: company and shared pages
+     * open, administrative and unsupported ones are refused or sent away.
+     */
+    private function expectStatus(array &$row, string $policy, int $status): void
+    {
+        $expected = [
+            ControllerPolicy::COMPANY => [200],
+            ControllerPolicy::SHARED => [200],
+            ControllerPolicy::ADMIN => [302, 303, 403],
+            ControllerPolicy::UNSUPPORTED => [302, 303, 403],
+        ];
+        if (isset($expected[$policy]) && false === in_array($status, $expected[$policy], true)) {
+            $row['unexpected'][] = 'status ' . $status . ' for a ' . $policy . ' page';
+        }
+    }
+
+    /**
+     * One request: records whether the own data shows, which forbidden data
+     * leaks (text markers and the other company's amounts) and whether the
+     * request failed. XLS exports are XLSX files: searched once unzipped.
+     */
     private function check(array &$row, string $path, array $post = []): array
     {
         $start = microtime(true);
         $response = $this->request(empty($post) ? 'GET' : 'POST', $path, $post);
         $row['requests']++;
         $row['seconds'] = round(($row['seconds'] ?? 0) + microtime(true) - $start, 2);
-        if (false !== stripos($response['body'], self::OWN)) {
-            $row['own'] = true;
+        $request = $path . (empty($post) ? '' : ' ' . json_encode($post));
+        $body = $this->readableBody($response['body']);
+
+        if ($response['status'] >= 500 || 0 === $response['status']) {
+            $row['errors'][] = 'status ' . $response['status'] . ' in ' . $request;
         }
-        foreach ([self::FOREIGN, self::ADMIN] as $marker) {
-            $position = stripos($response['body'], $marker);
+        foreach (self::ERRORS as $error) {
+            if (false !== stripos($body, $error)) {
+                $row['errors'][] = $error . ' in ' . $request . ' near ' . $this->near($body, stripos($body, $error));
+            }
+        }
+
+        $own = false !== stripos($body, self::OWN);
+        if (1 === preg_match($this->amountPattern(self::AMOUNTS['own']), $body)) {
+            $row['ownAmount'] = $own = true;
+        }
+        if ($own) {
+            $row['own'] = true;
+            if (1 === preg_match('/[?&]option=(CSV|XLS)/', $path, $format)) {
+                $row['ownExports'][] = $format[1];
+            }
+        }
+
+        $forbidden = [self::FOREIGN => false, self::ADMIN => false];
+        foreach (array_keys($forbidden) as $marker) {
+            $forbidden[$marker] = stripos($body, $marker);
+        }
+        if (1 === preg_match($this->amountPattern(self::AMOUNTS['foreign']), $body, $amount, PREG_OFFSET_CAPTURE)) {
+            $forbidden['amount ' . self::AMOUNTS['foreign']] = $amount[0][1];
+        }
+        foreach ($forbidden as $marker => $position) {
             if (false !== $position) {
-                $context = substr($response['body'], max(0, $position - 120), 160 + strlen($marker));
-                $request = $path . (empty($post) ? '' : ' ' . json_encode($post));
-                $row['leaks'][] = $marker . ' in ' . $request . ' near ' . preg_replace('/\s+/', ' ', $context);
+                $row['leaks'][] = $marker . ' in ' . $request . ' near ' . $this->near($body, $position);
             }
         }
 
         return $response;
+    }
+
+    /** 24680.13 as 24680.13, 24,680.13, 24.680,13 or 24680,13. */
+    private function amountPattern(float $amount): string
+    {
+        [$units, $cents] = explode('.', number_format($amount, 2, '.', ''));
+        $thousands = substr($units, 0, -3);
+        return '/' . $thousands . '[.,\x{a0} ]?' . substr($units, -3) . '[.,]' . $cents . '/u';
+    }
+
+    private function near(string $body, int $position): string
+    {
+        return (string)preg_replace('/\s+/', ' ', substr($body, max(0, $position - 120), 200));
+    }
+
+    /** The text of an XLSX export (a ZIP), or the body as it came. */
+    private function readableBody(string $body): string
+    {
+        if (false === str_starts_with($body, "PK\x03\x04")) {
+            return $body;
+        }
+
+        $file = tempnam(sys_get_temp_dir(), 'mc-xlsx-');
+        file_put_contents($file, $body);
+        $zip = new \ZipArchive();
+        $text = '';
+        if (true === $zip->open($file)) {
+            for ($index = 0; $index < $zip->numFiles; $index++) {
+                $text .= (string)$zip->getFromIndex($index);
+            }
+            $zip->close();
+        } else {
+            $text = 'Fatal error: unreadable XLSX export';
+        }
+        unlink($file);
+
+        return $text;
     }
 
     /** @return string[] */
@@ -247,6 +410,13 @@ final class NativeControllerAuditHttpTest extends TestCase
         // MC_AUDIT_ONLY=EditFamilia,ListCuenta walks only those pages while debugging
         $only = array_filter(explode(',', (string)getenv('MC_AUDIT_ONLY')));
         return empty($only) ? $names : array_values(array_intersect($names, $only));
+    }
+
+    /** @return string[] */
+    private function foreignCodes(string $controller): array
+    {
+        $model = substr($controller, 4);
+        return isset($this->codes['foreign'][$model]) ? [$this->codes['foreign'][$model]] : [];
     }
 
     /**
@@ -332,7 +502,7 @@ final class NativeControllerAuditHttpTest extends TestCase
 
         $dataBase = new DataBase();
         $note = $dataBase->var2str($marker . ' document');
-        $invoice = $this->createDocument('FacturaCliente', $companyId, [123.45], '', false);
+        $invoice = $this->createDocument('FacturaCliente', $companyId, [self::AMOUNTS[$key]], '', false);
         $invoiceId = (int)$invoice->idfactura;
         $dataBase->exec('UPDATE facturascli SET observaciones = ' . $note . ' WHERE idfactura = ' . $invoiceId);
         $dataBase->exec('UPDATE recibospagoscli SET observaciones = ' . $note . ' WHERE idfactura = ' . $invoiceId);
@@ -342,7 +512,7 @@ final class NativeControllerAuditHttpTest extends TestCase
             'PedidoProveedor' => ['pedidosprov', 'idpedido'],
         ];
         foreach ($documents as $model => [$table, $id]) {
-            $document = $this->createDocument($model, $companyId, [67.89], '', false);
+            $document = $this->createDocument($model, $companyId, [self::AMOUNTS[$key]], '', false);
             $dataBase->exec(
                 'UPDATE ' . $table . ' SET observaciones = ' . $note . ' WHERE ' . $id . ' = ' . (int)$document->id()
             );
