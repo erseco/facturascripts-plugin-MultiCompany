@@ -18,6 +18,7 @@ use FacturaScripts\Dinamic\Model\Contacto;
 use FacturaScripts\Dinamic\Model\EstadoDocumento;
 use FacturaScripts\Dinamic\Model\FacturaCliente;
 use FacturaScripts\Dinamic\Model\Serie;
+use FacturaScripts\Plugins\MultiCompany\Lib\ActionPolicy;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyContext;
 use FacturaScripts\Plugins\MultiCompany\Lib\DemoData;
 use PHPUnit\Framework\TestCase;
@@ -134,8 +135,15 @@ final class NativeActionScopeHttpTest extends TestCase
         self::assertEmpty(FacturaCliente::find($foreignInvoice->idfactura)->idasiento);
         self::assertEmpty(FacturaCliente::find($ownInvoice->idfactura)->idasiento, 'partly run');
 
+        // the check itself: only the invoices of the active tab, only this action
+        $tab = ['activetab' => 'ListFacturaCliente'];
+        self::assertTrue(ActionPolicy::spansOtherCompanies('generate-accounting-entries', $tab, $own));
+        self::assertFalse(ActionPolicy::spansOtherCompanies('generate-accounting-entries', ['activetab' => 'X'], $own));
+        self::assertFalse(ActionPolicy::spansOtherCompanies('export', $tab, $own));
+
         // with nothing pending elsewhere it runs as in the core
         $this->assertTrue(FacturaCliente::find($foreignInvoice->idfactura)->delete());
+        self::assertFalse(ActionPolicy::spansOtherCompanies('generate-accounting-entries', $tab, $own));
         $form = $this->pageToken('/ListFacturaCliente');
         $response = $this->request('POST', '/ListFacturaCliente', [
             'action' => 'generate-accounting-entries', 'activetab' => 'ListFacturaCliente',
@@ -175,6 +183,8 @@ final class NativeActionScopeHttpTest extends TestCase
         self::assertTrue($contact->save());
         $this->setInvoiceContact([$ownInvoice, $foreignInvoice], (int)$contact->idcontacto);
         $data['idcontacto'] = (string)$contact->idcontacto;
+        self::assertTrue(ActionPolicy::spansOtherCompanies('update-docs-address', $data, $own));
+        self::assertFalse(ActionPolicy::spansOtherCompanies('update-docs-address', ['idcontacto' => '0'] + $data, $own));
         $this->login('admin', 'admin');
         $this->selectCompany($own);
         $form = $this->pageToken($url);
