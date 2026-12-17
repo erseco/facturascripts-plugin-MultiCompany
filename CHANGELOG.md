@@ -4,7 +4,7 @@ Todas las novedades relevantes de este proyecto se documentan aquí. El formato
 sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto
 usa versiones compatibles con FacturaScripts (enteras o con un decimal).
 
-## [0.6] - Sin publicar
+## [0.6] - 2026-12-18
 
 Integración con el ecosistema de plugins, consolidación de seguridad y
 compatibilidad nativa.
@@ -48,6 +48,13 @@ compatibilidad nativa.
 - El cron llamado desde un navegador con una empresa seleccionada se ejecutaba
   dentro de esa empresa. Ahora se ejecuta siempre sin empresa, como desde la
   línea de órdenes.
+- `multicompany.json`: una lista vacía (`[]`) ya no se acepta donde el
+  contrato pide un objeto, `1.0` es la versión 1 como en el JSON Schema, y dos
+  plugins que declaran el mismo padre con las propiedades en otro orden ya no
+  se anulan entre sí.
+- El workflow de release se detiene sin publicar nada si no puede saber si la
+  release existe, si `facturascripts.ini` no lleva la versión de la etiqueta,
+  si el commit no pasó la CI o si faltan las credenciales de la forja.
 
 ## [0.5] - 2026-12-17
 
