@@ -512,6 +512,12 @@ explícito: no se crean datos de demostración automáticamente. El Playground
 carga el archivo del repositorio, que sí incluye el código de demo; el ZIP de
 producción no lo incluye.
 
+Un segundo blueprint, [blueprint-ecosystem.json](blueprint-ecosystem.json),
+carga además ServiceRenewals, ModelosIGIC, QuickCreate y CommandPalette desde
+sus ramas `main`, para comprobar con los mismos datos de demostración que cada
+plugin se ciñe a la empresa activa:
+[probar con los plugins hermanos](https://erseco.github.io/facturascripts-playground/?blueprint=https%3A%2F%2Fraw.githubusercontent.com%2Ferseco%2Ffacturascripts-plugin-MultiCompany%2Frefs%2Fheads%2Fmain%2Fblueprint-ecosystem.json).
+
 ## Limitaciones conocidas
 
 - La API del núcleo no tiene parámetro de contexto de empresa: las claves API

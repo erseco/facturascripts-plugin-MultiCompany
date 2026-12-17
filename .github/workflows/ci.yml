@@ -465,9 +465,9 @@ jobs:
           python3 - <<'EOF'
           import json, jsonschema
           schema = json.load(open('/tmp/blueprint-schema.json'))
-          blueprint = json.load(open('blueprint.json'))
-          jsonschema.validate(blueprint, schema)
-          print('blueprint.json is valid')
+          for name in ('blueprint.json', 'blueprint-ecosystem.json'):
+              jsonschema.validate(json.load(open(name)), schema)
+          print('blueprints are valid')
           EOF
 
       - name: Validate multicompany.json against the integration contract
