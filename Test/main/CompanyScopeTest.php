@@ -308,6 +308,26 @@ final class CompanyScopeTest extends TestCase
         CompanyScope::prepareViews(['MadeUpTab' => $stub], 'MadeUpTab');
     }
 
+    public function testAdministrativeListsAreHiddenFromRestrictedUser(): void
+    {
+        $company = $this->createCompany('MJA');
+        $this->useCompanyContext((int)$company->idempresa, 'tester', false);
+
+        // emails sent to a shared customer can be about another company's documents
+        $emails = new ListView('ListEmailSent', 'emails', 'FacturaScripts\\Dinamic\\Model\\EmailSent', '');
+        $log = new ListView('ListLogMessage', 'log', 'FacturaScripts\\Dinamic\\Model\\LogMessage', '');
+        self::assertFalse(CompanyScope::prepareView($emails));
+        self::assertFalse(CompanyScope::prepareView($log));
+
+        // the user's own profile form stays available
+        $profile = new EditView('EditUser', 'user', 'FacturaScripts\\Dinamic\\Model\\User', '');
+        self::assertTrue(CompanyScope::prepareView($profile));
+
+        $this->useCompanyContext((int)$company->idempresa, 'admin', true);
+        $emails = new ListView('ListEmailSent', 'emails', 'FacturaScripts\\Dinamic\\Model\\EmailSent', '');
+        self::assertTrue(CompanyScope::prepareView($emails));
+    }
+
     public function testHiddenViewIsEmptiedAfterLoading(): void
     {
         $company = $this->createCompany('MJH');

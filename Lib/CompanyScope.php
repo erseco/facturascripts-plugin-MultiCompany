@@ -97,7 +97,7 @@ final class CompanyScope
         }
 
         $modelName = self::modelName($view->model);
-        if (self::isHidden($modelName)) {
+        if (self::isHidden($view, $modelName)) {
             return false;
         }
 
@@ -134,7 +134,7 @@ final class CompanyScope
         }
 
         $modelName = self::modelName($view->model);
-        if (self::isHidden($modelName)) {
+        if (self::isHidden($view, $modelName)) {
             $view->cursor = [];
             $view->count = 0;
             $view->settings['active'] = false;
@@ -250,12 +250,23 @@ final class CompanyScope
         }
     }
 
-    /** Models without a known owner are only shown to administrators. */
-    private static function isHidden(string $modelName): bool
+    /**
+     * Models without a known owner, and lists of administrative records (sent
+     * emails, logs), are only shown to administrators. The form of an
+     * administrative record stays: the controller policy already decided it
+     * (the user's own profile).
+     *
+     * @param mixed $view
+     */
+    private static function isHidden($view, string $modelName): bool
     {
-        return OwnershipRegistry::UNSUPPORTED === OwnershipRegistry::forModel($modelName)
-            && false === CompanyContext::isAdmin()
-            && false === in_array($modelName, self::PARENT_FILTERED, true);
+        if (CompanyContext::isAdmin() || in_array($modelName, self::PARENT_FILTERED, true)) {
+            return false;
+        }
+
+        $ownership = OwnershipRegistry::forModel($modelName);
+        return OwnershipRegistry::UNSUPPORTED === $ownership
+            || (OwnershipRegistry::ADMIN === $ownership && false === $view instanceof EditView);
     }
 
     private static function isPrepared($view): bool
