@@ -1,6 +1,13 @@
 # Aviso de seguridad de MultiCompany 0.6
 
-**Estado:** corregido en la rama de desarrollo de la 0.6, todavía sin publicar.
+**Estado:** corregido en la 0.6.
+
+**Versiones distribuidas.** Las versiones afectadas son las *prereleases* de
+GitHub 0.1, 0.2, 0.4 y 0.5 (la 0.3 nunca se publicó). También se subieron a la
+forja de FacturaScripts como builds *beta*; el 17 de diciembre de 2026 la forja
+aún muestra el plugin pendiente de revisión, no disponible para descargar. Las
+ramas de desarrollo no cuentan como versiones publicadas.
+
 **Publicado por:** Ernesto Serrano
 
 La 0.6 recorrió con un usuario restringido todos los controladores nativos de
@@ -81,9 +88,14 @@ empresa (su título, el texto del pie y el logotipo).
 
 ## Recomendación
 
-Actualiza a la 0.6 cuando se publique. Mientras tanto, quitar de los roles de
-los usuarios restringidos las fichas compartidas con un campo de subcuenta
-elimina el problema 1.
+Actualiza a la 0.6. Requiere FacturaScripts 2026.7 o superior: antes de la
+2026.7 el núcleo no firma los autocompletados ni los desplegables, y cualquier
+usuario que pueda abrir una ficha puede consultar con ellos cualquier tabla,
+también datos de otras empresas. Actualiza antes el núcleo.
+
+Si todavía no puedes actualizar, quitar de los roles de los usuarios
+restringidos las fichas compartidas con un campo de subcuenta elimina el
+problema 1.
 
 ## Notificación
 

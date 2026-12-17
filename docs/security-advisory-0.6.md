@@ -1,6 +1,13 @@
 # MultiCompany security advisory 0.6
 
-**Status:** fixed on the 0.6 development branch, not released yet.
+**Status:** fixed in 0.6.
+
+**Distributed versions.** The affected versions are the GitHub prereleases
+0.1, 0.2, 0.4 and 0.5 (0.3 was never released). They were also uploaded to
+the FacturaScripts forja as beta builds; on 2026-12-17 the forja still lists
+the plugin as pending review, not as available for download. Development
+branches are not counted as releases.
+
 **Published by:** Ernesto Serrano
 
 0.6 walked every native FacturaScripts controller as a restricted user, with
@@ -77,8 +84,13 @@ shared record (its title, footer text and logo).
 
 ## Recommendation
 
-Upgrade to 0.6 when it is released. Until then, removing the shared pages that
-have a sub-account field from the roles of restricted users removes issue 1.
+Upgrade to 0.6. It requires FacturaScripts 2026.7 or later: before 2026.7 the
+core does not sign autocomplete and select requests, and any user who can open
+a record page can query any table with them, other companies' data included.
+Upgrade the core first.
+
+If you cannot upgrade yet, removing the shared pages that have a sub-account
+field from the roles of restricted users removes issue 1.
 
 ## Reporting
 
