@@ -109,14 +109,7 @@ final class OwnershipRegistry
         }
         if ('company' === $declared) {
             // a plugin model is owned through its company or its fiscal year, nothing else
-            $columns = self::columns($table);
-            if (empty($columns)) {
-                // FacturaScripts creates a plugin table the first time its model is used
-                $class = '\\FacturaScripts\\Dinamic\\Model\\' . $modelName;
-                new $class();
-                unset(self::$columns[$table]);
-                $columns = self::columns($table);
-            }
+            $columns = self::modelColumns($modelName);
             return isset($columns['idempresa']) ? self::DIRECT
                 : (isset($columns['codejercicio']) ? self::INDIRECT : self::UNSUPPORTED);
         }
@@ -175,7 +168,15 @@ final class OwnershipRegistry
                 return [];
 
             case self::DIRECT:
-                return [Where::eq('idempresa', $companyId)];
+                $where = [Where::eq('idempresa', $companyId)];
+                if (
+                    'company' === (self::declaredModels()[$modelName] ?? null)
+                    && isset(self::modelColumns($modelName)['codejercicio'])
+                ) {
+                    // a plugin record also carries its fiscal year: both must be of the company
+                    $where[] = Where::in('codejercicio', self::exerciseSubquery($companyId));
+                }
+                return $where;
 
             case self::INDIRECT:
                 if (in_array($modelName, self::INDIRECT_EXERCISE_MODELS, true)) {
@@ -212,7 +213,10 @@ final class OwnershipRegistry
         }
 
         $declared = self::declaredModels()[$modelName] ?? null;
-        if (is_array($declared) && self::ownsDirectly($declared['parent'])) {
+        if (
+            is_array($declared) && self::ownsDirectly($declared['parent'])
+            && isset(self::modelColumns($modelName)[$declared['key']])
+        ) {
             return [$declared['parent'], $declared['key']];
         }
 
@@ -230,13 +234,36 @@ final class OwnershipRegistry
             return false;
         }
 
-        $table = self::tableForModel($parentModel);
-        if (null === $table || false === in_array(self::forModel($parentModel), [self::DIRECT, self::INDIRECT], true)) {
+        if (false === in_array(self::forModel($parentModel), [self::DIRECT, self::INDIRECT], true)) {
             return false;
         }
 
-        $columns = self::columns($table);
+        $columns = self::modelColumns($parentModel);
         return isset($columns['idempresa']) || isset($columns['codejercicio']);
+    }
+
+    /**
+     * Columns of a model's table. FacturaScripts creates a plugin table the
+     * first time its model is used, so a missing table is created first.
+     *
+     * @return array<string, array>
+     */
+    private static function modelColumns(string $modelName): array
+    {
+        $table = self::tableForModel($modelName);
+        if (null === $table) {
+            return [];
+        }
+
+        $columns = self::columns($table);
+        if (empty($columns)) {
+            $class = '\\FacturaScripts\\Dinamic\\Model\\' . $modelName;
+            new $class();
+            unset(self::$columns[$table]);
+            $columns = self::columns($table);
+        }
+
+        return $columns;
     }
 
     /** @return array<string, array> */

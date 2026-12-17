@@ -145,14 +145,22 @@ final class ControllerPolicy
         self::$registered[self::normalize($controller)] = $policy;
     }
 
-    /** @return array<string, string> */
+    /**
+     * Policies that plugins declare for their own controllers. An invalid or
+     * contradicting declaration makes the page unsupported: it never falls back
+     * to the inference from its name. Core controllers keep their policy.
+     *
+     * @return array<string, string>
+     */
     private static function declarations(): array
     {
         $declared = [];
         foreach (PluginDeclarations::get('controllers') as $controller => $policy) {
-            if (is_string($controller) && is_string($policy) && self::isValidPolicy($policy)) {
-                $declared[self::normalize($controller)] = $policy;
+            if (false === is_string($controller) || is_file(FS_FOLDER . '/Core/Controller/' . $controller . '.php')) {
+                continue;
             }
+            $declared[self::normalize($controller)] = is_string($policy) && self::isValidPolicy($policy)
+                ? $policy : self::UNSUPPORTED;
         }
 
         return $declared;
