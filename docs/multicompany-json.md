@@ -167,7 +167,41 @@ llame un navegador con una empresa seleccionada.
   Comprueba antes que la clase exista (`class_exists`): así el plugin sigue
   funcionando sin MultiCompany.
 
+`runFor()` es una herramienta **privilegiada y solo de servidor**:
+
+- Ejecuta la tarea como administrador de esa empresa, sin comprobar ningún
+  usuario. Úsala solo en código de confianza (un trabajo de `Cron`, un
+  *worker*), con un identificador de empresa que salga de tus propios datos:
+  por ejemplo, el `idempresa` del registro que procesa la tarea.
+- **Nunca** le pases un identificador que llegue de una petición (`$_GET`,
+  `$_POST`, un parámetro de la API) ni la llames desde un controlador web: un
+  usuario restringido saltaría así sus asignaciones de empresa.
+- No acota lecturas: `Model::all()`, `DbQuery`, `DataBase::select()` y el SQL
+  directo devuelven datos de todas las empresas también dentro de `runFor()`.
+  Tampoco cubre lo que otros plugins hagan por su cuenta. Lo que aplica son los
+  valores por defecto de la empresa al crear registros y las guardas de
+  escritura de la persistencia nativa (`save()`, `delete()`).
+- Quitar la empresa del navegador en `/cron` no cambia cómo se autentica ni
+  autoriza el cron nativo.
+
 ## Declaraciones inválidas y conflictos
+
+Qué invalida cada error, en tiempo de ejecución:
+
+| Error | Qué se ignora |
+|---|---|
+| El archivo no es JSON, o no es un objeto (`[]`, un número…) | Todo el archivo |
+| `version` distinta de `1` (`"1"`, `2`, `true`…) | Todo el archivo |
+| Una sección que no es un objeto (`"models": []`) | Esa sección |
+| Una sección desconocida (`"extra": {}`) | Solo esa sección; las demás valen |
+| Una entrada con nombre o valor inválido | Solo esa entrada |
+
+El JSON Schema es más estricto: rechaza el archivo entero ante cualquiera de
+estos errores. Sirve para validar el archivo en la CI del plugin; MultiCompany,
+al cargarlo, conserva lo que sí es válido y avisa del resto. Un objeto vacío
+(`{}`) es válido como archivo y como sección. `1` y `1.0` son la misma versión,
+como en JSON Schema. Dos declaraciones `{"parent", "key"}` con las mismas
+propiedades en otro orden son la misma declaración.
 
 - **Entrada inválida:** si el nombre o el valor no son válidos (estructura,
   valor desconocido, `parent` sin `key`, columna inexistente…), la entrada se

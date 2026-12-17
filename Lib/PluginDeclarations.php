@@ -45,7 +45,8 @@ final class PluginDeclarations
     {
         if (null === self::$sections) {
             self::$sections = [];
-            foreach (self::files() as $data) {
+            foreach (self::files() as $json) {
+                $data = json_decode($json, true);
                 self::$sections = self::merge(self::$sections, self::trusted(is_array($data) ? $data : []));
             }
         }
@@ -62,7 +63,7 @@ final class PluginDeclarations
     {
         $report = [];
         foreach (self::files() as $plugin => $data) {
-            $problems = null === $data ? ['not valid JSON'] : self::problems($data);
+            $problems = self::problemsInJson($data);
             if (!empty($problems)) {
                 $report[$plugin] = $problems;
             }
@@ -84,7 +85,7 @@ final class PluginDeclarations
         }
 
         $problems = [];
-        if (array_key_exists('version', $data) && self::VERSION !== $data['version']) {
+        if (array_key_exists('version', $data) && false === self::supportedVersion($data['version'])) {
             $problems[] = 'unsupported version ' . json_encode($data['version']) . ' (this MultiCompany reads version '
                 . self::VERSION . '): every declaration of the file is ignored';
         }
@@ -122,11 +123,15 @@ final class PluginDeclarations
      */
     public static function trusted(array $data): array
     {
-        $supported = false === array_key_exists('version', $data) || self::VERSION === $data['version'];
+        $supported = false === array_key_exists('version', $data) || self::supportedVersion($data['version']);
         $trusted = [];
         foreach (self::SECTIONS as $section) {
             foreach (is_array($data[$section] ?? null) ? $data[$section] : [] as $name => $value) {
                 $valid = $supported && null === self::entryProblem($section, $name, $value);
+                if ($valid && is_array($value) && false === array_is_list($value)) {
+                    // {"parent", "key"} in any property order is the same declaration
+                    ksort($value);
+                }
                 $trusted[$section][$name] = $valid ? $value : null;
             }
         }
@@ -161,10 +166,44 @@ final class PluginDeclarations
         return $sections;
     }
 
+    /**
+     * Checks a file as written. Decoded to PHP arrays, an empty object and an
+     * empty list look the same; the contract (and the JSON Schema) only take
+     * objects for the file and its sections.
+     *
+     * @return string[] empty when the file is valid
+     */
+    public static function problemsInJson(string $json): array
+    {
+        $data = json_decode($json, true);
+        if (JSON_ERROR_NONE !== json_last_error()) {
+            return ['not valid JSON'];
+        }
+
+        $shape = json_decode($json);
+        if (false === is_object($shape)) {
+            return ['the file must hold a JSON object'];
+        }
+        $problems = self::problems($data);
+        foreach (self::SECTIONS as $section) {
+            if (isset($shape->{$section}) && [] === $shape->{$section}) {
+                $problems[] = '"' . $section . '" must be a JSON object';
+            }
+        }
+
+        return $problems;
+    }
+
     /** @param array<string, array>|null $sections null reads the plugins again */
     public static function setForTesting(?array $sections): void
     {
         self::$sections = $sections;
+    }
+
+    /** @param mixed $version */
+    private static function supportedVersion($version): bool
+    {
+        return (is_int($version) || is_float($version)) && self::VERSION == $version;
     }
 
     /**
@@ -203,15 +242,14 @@ final class PluginDeclarations
             . ' or {"parent": Model, "key": column}';
     }
 
-    /** @return array<string, mixed> plugin => decoded file (null when it is not valid JSON) */
+    /** @return array<string, string> plugin => its multicompany.json as written */
     private static function files(): array
     {
         $files = [];
         foreach (Plugins::enabled() as $pluginName) {
             $file = FS_FOLDER . '/Plugins/' . $pluginName . '/multicompany.json';
             if (is_file($file)) {
-                $data = json_decode((string)file_get_contents($file), true);
-                $files[$pluginName] = JSON_ERROR_NONE === json_last_error() ? $data : null;
+                $files[$pluginName] = (string)file_get_contents($file);
             }
         }
 

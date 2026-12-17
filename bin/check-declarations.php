@@ -17,9 +17,8 @@ use FacturaScripts\Plugins\MultiCompany\Lib\PluginDeclarations;
 
 $status = count($argv) > 1 ? 0 : 2;
 foreach (array_slice($argv, 1) as $file) {
-    $data = is_file($file) ? json_decode((string)file_get_contents($file), true) : null;
-    $problems = JSON_ERROR_NONE !== json_last_error() || !is_file($file)
-        ? ['not a readable JSON file'] : PluginDeclarations::problems($data);
+    $problems = is_file($file)
+        ? PluginDeclarations::problemsInJson((string)file_get_contents($file)) : ['not a readable file'];
     foreach ($problems as $problem) {
         fwrite(STDERR, $file . ': ' . $problem . PHP_EOL);
     }
