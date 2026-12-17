@@ -64,6 +64,11 @@
 - API solo para administradores.
 - Plugins de terceros deben declarar sus modelos y acciones propias; sin
   declaración sus páginas no se muestran a usuarios restringidos.
+- Las acciones globales nativas (contabilizar en bloque, actualizar la
+  dirección de los documentos) se comprueban antes de ejecutarse, pero el
+  núcleo no las ejecuta en una transacción: un documento creado entre la
+  comprobación y la ejecución no se vuelve a comprobar. La propuesta al núcleo
+  es ejecutarlas en una transacción.
 - El rotulado de datos comunes y globales es una ayuda visual; la protección
   está en los filtros previos a la consulta y en las guardas de escritura.
 

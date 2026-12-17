@@ -30,8 +30,16 @@ un usuario de con cuál está trabajando (ADR 0009).
   quedarse a medias: un administrador actualizaba los documentos de su empresa
   y la acción se detenía en los de otra. Esa acción y contabilizar en bloque se
   detienen ahora antes de empezar si tocarían otra empresa, con una explicación.
+- La pestaña de correos enviados de las fichas de clientes, proveedores, agentes
+  y contactos mostraba a los usuarios restringidos correos que podían ser de
+  documentos de otra empresa. Los listados de datos de administración (correos,
+  registros) solo los ven los administradores.
+- Las declaraciones de `multicompany.json` se validan: el modelo padre debe
+  tener él mismo la empresa o el ejercicio, una declaración repetida en dos
+  plugins ya no se pierde, y las páginas `EditFoo`/`ListFoo` solo toman la
+  política de su modelo si usan los controladores nativos de listado y edición.
 
-## [0.4] - En desarrollo
+## [0.4] - 2026-12-16
 
 Resuelve la [issue #1](https://github.com/erseco/facturascripts-plugin-MultiCompany/issues/1):
 se recupera el funcionamiento nativo y se simplifica el plugin.

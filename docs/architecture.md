@@ -122,8 +122,13 @@ Los plugins compatibles pueden añadir `multicompany.json` en su raíz:
 `PluginDeclarations` las lee de los plugins activos. `OwnershipRegistry`
 clasifica los modelos declarados igual que los del núcleo (filtro antes de
 consultar y guarda de escritura), y `ControllerPolicy` deduce la política de
-`EditFoo` y `ListFoo` a partir de la de `Foo`. Un modelo, un controlador o una
-acción sin declarar se consideran no soportados para usuarios restringidos.
+`EditFoo` y `ListFoo` a partir de la de `Foo` cuando son páginas del núcleo o
+usan los controladores nativos de listado y edición, que acotan cada vista. Un
+padre declarado debe tener él mismo `idempresa` o `codejercicio`, de modo que
+lectura y escritura siguen la misma relación de un nivel. Un modelo, un
+controlador o una acción sin declarar, o con una declaración inválida o
+contradictoria entre plugins, se consideran no soportados para usuarios
+restringidos.
 
 ## Ciclo de vida
 

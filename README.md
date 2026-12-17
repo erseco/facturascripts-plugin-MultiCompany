@@ -154,16 +154,23 @@ raíz de su plugin:
 
 - `models`: de quién son los datos. `company` exige una columna `idempresa` o
   `codejercicio` en la tabla; `{"parent", "key"}` hereda la empresa del registro
-  padre; `shared` son datos comunes a todas las empresas y `admin`, datos de
-  administración. Los listados de esos modelos se filtran por la empresa activa
+  padre, que debe tener él mismo `idempresa` o `codejercicio` (un solo nivel:
+  sin cadenas ni ciclos); `shared` son datos comunes a todas las empresas y
+  `admin`, datos de administración, que solo ven los administradores. Los listados de esos modelos se filtran por la empresa activa
   y sus escrituras pasan por las mismas comprobaciones que los del núcleo. Un
   modelo sin declarar no se muestra a los usuarios restringidos: nunca se
   adivina su empresa por el nombre de una columna, y un plugin no puede
   reclasificar un modelo del núcleo.
 - `controllers`: solo hace falta para las páginas que no siguen la convención
-  `EditFoo` / `ListFoo`; esas toman la política de su modelo.
+  `EditFoo` / `ListFoo` sobre los controladores nativos de listado y edición;
+  esas toman la política de su modelo. Una página con consultas propias se
+  declara siempre.
 - `actions`: las acciones propias que no sean las genéricas de los controladores
   base.
+
+Una declaración inválida deja el modelo o la página sin soporte: nunca produce
+una consulta sin filtro. Si dos plugins declaran lo mismo, vale; si se
+contradicen, la entrada se ignora.
 
 Una declaración de compatibilidad expresa lo que afirma el autor del plugin.
 Revisa sus consultas y permisos antes de confiar en ella. Las escrituras SQL
