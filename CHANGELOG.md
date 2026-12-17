@@ -4,6 +4,42 @@ Todas las novedades relevantes de este proyecto se documentan aquí. El formato
 sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto
 usa versiones compatibles con FacturaScripts (enteras o con un decimal).
 
+## [0.6] - Sin publicar
+
+Integración con el ecosistema de plugins, consolidación de seguridad y
+compatibilidad nativa.
+
+### Seguridad
+
+- Un usuario restringido podía consultar, con el buscador de subcuentas de las
+  fichas compartidas (familias, productos, impuestos, retenciones), las
+  subcuentas y sus saldos de un ejercicio de otra empresa. Afecta a la 0.4 y la
+  0.5. Las páginas compartidas comprueban ahora el ejercicio, el formato y los
+  demás registros de empresa de la petición, y el selector de subcuentas solo
+  ofrece y busca en los ejercicios de la empresa activa.
+- Los filtros de los listados (almacén, forma de pago, ejercicio, empresa), el
+  selector de ejercicios de las subcuentas y el de formatos de impresión
+  mostraban los nombres de esos registros de todas las empresas, también de las
+  no asignadas. Ahora solo ofrecen los de la empresa activa, y un formato de
+  otra empresa no se aplica al imprimir.
+
+### Añadido
+
+- Contrato de integración `multicompany.json` versionado (versión 1), con
+  especificación, JSON Schema, comprobación en la CI y diagnóstico para el
+  administrador de las declaraciones que no se pueden aceptar
+  ([docs/multicompany-json.md](docs/multicompany-json.md)).
+- `CompanyContext::runFor()`: las tareas programadas pueden ejecutarse en una
+  empresa concreta, con las guardas de la web.
+- Auditoría automatizada de todos los controladores nativos con un usuario
+  restringido.
+
+### Corregido
+
+- El cron llamado desde un navegador con una empresa seleccionada se ejecutaba
+  dentro de esa empresa. Ahora se ejecuta siempre sin empresa, como desde la
+  línea de órdenes.
+
 ## [0.5] - 2026-12-17
 
 MultiCompany se plantea como un plugin de contexto de empresa para personas de

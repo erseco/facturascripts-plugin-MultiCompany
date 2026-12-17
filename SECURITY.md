@@ -11,6 +11,11 @@
 
 Avisos de seguridad:
 
+- 0.6 (sin publicar), subcuentas y saldos de otra empresa en el selector de
+  subcuentas, y nombres de registros de otras empresas en las listas de
+  opciones: `docs/security-advisory-0.6.md` (inglés) y
+  `docs/security-advisory-0.6.es.md` (español).
+
 - 0.5, correos enviados visibles en las fichas de contactos:
   `docs/security-advisory-0.5.md` (inglés) y `docs/security-advisory-0.5.es.md`
   (español).

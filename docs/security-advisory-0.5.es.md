@@ -3,7 +3,10 @@
 **Publicado por:** Ernesto Serrano
 **Versiones afectadas:** 0.1, 0.2 y 0.4
 **Versión corregida:** 0.5
-**Gravedad:** Baja (exposición limitada de metadatos de correos a usuarios autenticados)
+**Gravedad:** media, puntuación base CVSS 3.1 de 4,3
+(`CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N`). Se publicó como «baja» y se
+revisó en la 0.6 (consulta [Gravedad](#gravedad)).
+**Debilidad:** CWE-863 (autorización incorrecta)
 
 ## Resumen
 
@@ -33,6 +36,27 @@ empresa que lo envía. No se exponían importes, líneas ni adjuntos.
 Requisitos: un usuario autenticado, no administrador, cuyo rol nativo le
 permita abrir fichas de clientes, proveedores, agentes o contactos. Los
 administradores no están afectados: ven todas las empresas por diseño.
+
+## Gravedad
+
+La puntuación sigue el impacto demostrado:
+
+- **Vector y complejidad (AV:N/AC:L):** una petición web normal a una página
+  que el rol del usuario ya permite.
+- **Privilegios e interacción (PR:L/UI:N):** un usuario autenticado con un rol
+  de pocos privilegios; no hace falta que nadie más haga nada.
+- **Alcance (S:U):** los datos son de la misma instalación de FacturaScripts en
+  la que entra el usuario.
+- **Confidencialidad (C:L):** el asunto y el destinatario de un correo pueden
+  contener información confidencial de negocio o personal (un número de
+  documento y el nombre de una empresa, la dirección de correo de una persona).
+  El atacante no elige qué correos existen, y no se exponen el cuerpo, los
+  adjuntos ni los importes: la exposición es limitada, no total.
+- **Integridad y disponibilidad (I:N/A:N):** ninguna.
+
+La 0.5 lo publicó como «baja» al leerlo como «solo metadatos». Como el asunto y
+el destinatario pueden ser confidenciales por sí mismos, la 0.6 lo revisa con
+CVSS como media. La corrección y las versiones afectadas no cambian.
 
 ## Corrección
 
