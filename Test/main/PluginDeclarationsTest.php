@@ -95,8 +95,13 @@ final class PluginDeclarationsTest extends TestCase
         }
 
         // plugin pages: built on the native list and edit controllers, or on their own
-        foreach (['ListMcTestThing' => McTestListPage::class, 'ListMcTestShared' => McTestListPage::class,
-            'EditMcTestLine' => McTestEditPage::class, 'ListMcTestLine' => McTestOwnPage::class] as $page => $class) {
+        $pages = [
+            'ListMcTestThing' => \FacturaScripts\Core\Controller\ListCliente::class,
+            'ListMcTestShared' => \FacturaScripts\Core\Controller\ListCliente::class,
+            'EditMcTestLine' => \FacturaScripts\Core\Controller\EditCliente::class,
+            'ListMcTestLine' => \FacturaScripts\Core\Controller\Dashboard::class,
+        ];
+        foreach ($pages as $page => $class) {
             if (false === class_exists('FacturaScripts\\Dinamic\\Controller\\' . $page, false)) {
                 class_alias($class, 'FacturaScripts\\Dinamic\\Controller\\' . $page);
             }
@@ -262,16 +267,4 @@ final class PluginDeclarationsTest extends TestCase
 
         return $exercise->codejercicio;
     }
-}
-
-abstract class McTestListPage extends \FacturaScripts\Core\Lib\ExtendedController\ListController
-{
-}
-
-abstract class McTestEditPage extends \FacturaScripts\Core\Lib\ExtendedController\EditController
-{
-}
-
-abstract class McTestOwnPage extends \FacturaScripts\Core\Template\Controller
-{
 }
