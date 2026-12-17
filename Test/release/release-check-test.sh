@@ -11,12 +11,20 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 failures=0
 
-# the fake gh answers from $FAKE_RELEASE (JSON) and $FAKE_ASSET (file path)
+# the fake gh answers from $FAKE_RELEASE (JSON; unset: not found), $FAKE_GH_ERROR
+# (any other failure of release view), $FAKE_CI (JSON runs), $FAKE_CI_ERROR and
+# $FAKE_ASSET (file path)
 mkdir -p "$WORK/bin"
 cat > "$WORK/bin/gh" << 'EOF'
 #!/usr/bin/env bash
 case "$1 $2" in
-    "release view") [[ -n "${FAKE_RELEASE:-}" ]] || exit 1; echo "$FAKE_RELEASE" ;;
+    "release view")
+        if [[ -n "${FAKE_GH_ERROR:-}" ]]; then echo "$FAKE_GH_ERROR" >&2; exit 1; fi
+        if [[ -z "${FAKE_RELEASE:-}" ]]; then echo "release not found" >&2; exit 1; fi
+        echo "$FAKE_RELEASE" ;;
+    "run list")
+        if [[ -n "${FAKE_CI_ERROR:-}" ]]; then echo "$FAKE_CI_ERROR" >&2; exit 1; fi
+        if [[ -n "${FAKE_CI:-}" ]]; then echo "$FAKE_CI"; else echo '[{"status":"completed","conclusion":"success"}]'; fi ;;
     "release download")
         [[ -n "${FAKE_ASSET:-}" ]] || exit 1
         while [[ $# -gt 0 ]]; do [[ "$1" == "--dir" ]] && dir="$2"; shift; done
@@ -27,12 +35,16 @@ EOF
 chmod +x "$WORK/bin/gh"
 export PATH="$WORK/bin:$PATH"
 
-# a repository with main, a tag on main and a tag off main
+# a repository with main, a tag on main, a tag off main and a tag on main whose
+# facturascripts.ini still says the previous version
 git init -q -b main "$WORK/repo"
 cd "$WORK/repo"
-git -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m one
+printf "name = 'MultiCompany'\nversion = 0.6\nmin_version = 2026.7\n" > facturascripts.ini
+git add facturascripts.ini
+git -c user.name=t -c user.email=t@example.invalid commit -q -m one
 git tag 0.6
 git -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m two
+git tag 0.8
 git update-ref refs/remotes/origin/main HEAD
 git switch -q -c side
 git -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m side
@@ -63,6 +75,30 @@ git checkout -q 0.7
 check fail "preflight: tag is not on main" preflight 0.7
 git checkout -q 0.6
 check fail "preflight: unknown tag" preflight 9.9
+git checkout -q 0.8
+check fail "preflight: facturascripts.ini has another version" preflight 0.8
+git checkout -q 0.6
+
+export FAKE_CI='[]'
+check fail "preflight: no CI run for the commit" preflight 0.6
+export FAKE_CI='[{"status":"completed","conclusion":"failure"}]'
+check fail "preflight: CI failed" preflight 0.6
+export FAKE_CI='[{"status":"in_progress","conclusion":""}]'
+check fail "preflight: CI still running" preflight 0.6
+unset FAKE_CI
+export FAKE_CI_ERROR='HTTP 403: Resource not accessible by integration'
+check fail "preflight: CI runs cannot be read" preflight 0.6
+unset FAKE_CI_ERROR
+
+export FAKE_GH_ERROR='HTTP 401: Bad credentials'
+check fail "preflight: authentication failure is not a missing release" preflight 0.6
+export FAKE_GH_ERROR='HTTP 403: Resource not accessible by integration'
+check fail "preflight: permission failure is not a missing release" preflight 0.6
+export FAKE_GH_ERROR='error connecting to api.github.com'
+check fail "preflight: network failure is not a missing release" preflight 0.6
+export FAKE_GH_ERROR='HTTP 502: Bad Gateway'
+check fail "preflight: API failure is not a missing release" preflight 0.6
+unset FAKE_GH_ERROR
 
 export FAKE_RELEASE='{"isDraft":false,"isPrerelease":true,"assets":[]}'
 check pass "preflight: partial release with expected metadata and no ZIP" preflight 0.6

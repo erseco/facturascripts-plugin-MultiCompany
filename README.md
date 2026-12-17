@@ -497,13 +497,20 @@ principal upstream.
 
 `make package VERSION=0.2` genera un ZIP con un directorio superior
 `MultiCompany/` y sin archivos de desarrollo. Las etiquetas de versión válidas
-para FacturaScripts son enteras o con un decimal (`1`, `1.2`): el workflow de
-release valida la etiqueta, actualiza `facturascripts.ini` dentro del artefacto,
-crea la release de GitHub y adjunta `MultiCompany-VERSION.zip`.
+para FacturaScripts son enteras o con un decimal (`1`, `1.2`). Antes de
+publicar nada, el workflow de release comprueba:
 
-Al subir una etiqueta válida, el workflow publica el ZIP de producción en la
-forja si existen `FS_FORJA_USER` y `FS_FORJA_PASSWORD`. Los fallos de subida
-hacen fallar el workflow. Un push a `main` solo ejecuta las comprobaciones.
+- que la etiqueta está en `main`;
+- que `facturascripts.ini` ya lleva esa versión (no la corrige);
+- que el commit pasó la CI;
+- que existen las credenciales de la forja;
+- que no hay ya un ZIP publicado para esa etiqueta.
+
+Después crea la release de GitHub con `MultiCompany-VERSION.zip`, publica el
+mismo ZIP en la forja y comprueba ambos destinos. El resumen del workflow dice
+qué paso se completó. El procedimiento completo, y qué hacer si una publicación
+queda a medias, está en [CONTRIBUTING.md](CONTRIBUTING.md#publicar-una-versión).
+Un push a `main` solo ejecuta las comprobaciones.
 
 ## Playground
 
@@ -518,11 +525,14 @@ explícito: no se crean datos de demostración automáticamente. El Playground
 carga el archivo del repositorio, que sí incluye el código de demo; el ZIP de
 producción no lo incluye.
 
-Un segundo blueprint, [blueprint-ecosystem.json](blueprint-ecosystem.json),
-carga además ServiceRenewals, ModelosIGIC, QuickCreate y CommandPalette desde
-sus ramas `main`, para comprobar con los mismos datos de demostración que cada
-plugin se ciñe a la empresa activa:
-[probar con los plugins hermanos](https://erseco.github.io/facturascripts-playground/?blueprint=https%3A%2F%2Fraw.githubusercontent.com%2Ferseco%2Ffacturascripts-plugin-MultiCompany%2Frefs%2Fheads%2Fmain%2Fblueprint-ecosystem.json).
+Un segundo blueprint, **experimental**,
+[blueprint-ecosystem.json](blueprint-ecosystem.json), carga además
+ServiceRenewals, ModelosIGIC, QuickCreate y CommandPalette desde sus ramas
+`main`. No es un entorno integrado validado: esas ramas aún no incluyen su
+integración con MultiCompany, y ServiceRenewals, ModelosIGIC y QuickCreate
+todavía no se ciñen a la empresa activa. Sirve para explorar, no como
+demostración de una versión:
+[probar con los plugins hermanos (experimental)](https://erseco.github.io/facturascripts-playground/?blueprint=https%3A%2F%2Fraw.githubusercontent.com%2Ferseco%2Ffacturascripts-plugin-MultiCompany%2Frefs%2Fheads%2Fmain%2Fblueprint-ecosystem.json).
 
 ## Limitaciones conocidas
 

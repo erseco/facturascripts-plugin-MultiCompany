@@ -12,6 +12,8 @@ on:
 
 permissions:
   contents: write
+  # to check that the tagged commit passed CI
+  actions: read
 
 jobs:
   release:
@@ -39,15 +41,24 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           cat /tmp/release-status.txt
 
-      # The checkout is the tagged commit on main, and an existing release of
+      # Without the forja credentials the release would be published only
+      # half: stop before anything is published.
+      - name: Check the forja credentials
+        id: credentials
+        run: |
+          if [ -z "$FS_FORJA_USER" ] || [ -z "$FS_FORJA_PASSWORD" ]; then
+            echo "::error::FS_FORJA_USER or FS_FORJA_PASSWORD is missing: nothing has been published. Add the secrets and run the workflow again."
+            exit 1
+          fi
+
+      # The checkout is the tagged commit on main, with the tag's version in
+      # facturascripts.ini and a successful CI run, and an existing release of
       # this tag has the expected metadata and no ZIP: nothing is replaced.
       - name: Check the commit and any existing release
+        id: preflight
         env:
           GH_TOKEN: ${{ github.token }}
         run: bin/release-check.sh preflight "$GITHUB_REF_NAME"
-
-      - name: Update version in facturascripts.ini
-        run: sed -i "s/^version.*/version = ${{ steps.version.outputs.VERSION }}/" facturascripts.ini
 
       # make package also runs bin/check-package.sh on the ZIP
       - name: Build and check the production ZIP
@@ -67,9 +78,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bin/release-check.sh verify "$GITHUB_REF_NAME" "dist/MultiCompany-${{ steps.version.outputs.VERSION }}.zip"
 
+      # Reached only right after this run uploaded the ZIP to GitHub: a rerun
+      # of a tag whose ZIP is already published stops at the preflight, so the
+      # forja never gets a second build of the same version.
       - name: Publish to FacturaScripts forja
         id: forja
-        if: ${{ env.FS_FORJA_USER != '' && env.FS_FORJA_PASSWORD != '' }}
         uses: erseco/action-facturascripts-publicar-forja@v1
         with:
           plugin-slug: multicompany
@@ -80,6 +93,7 @@ jobs:
           forja-password: ${{ env.FS_FORJA_PASSWORD }}
 
       - name: Verify the forja build
+        id: forja_verify
         if: ${{ steps.forja.outcome == 'success' }}
         run: >-
           bin/release-check.sh forja "${{ steps.version.outputs.VERSION }}"
@@ -96,10 +110,13 @@ jobs:
             echo ""
             echo "| Step | Result |"
             echo "|---|---|"
+            echo "| Forja credentials | ${{ steps.credentials.outcome || 'not run' }} |"
+            echo "| Commit, version, CI and existing release | ${{ steps.preflight.outcome || 'not run' }} |"
             echo "| GitHub release | ${{ steps.github_release.outcome || 'not run' }} |"
-            echo "| GitHub release verified | ${{ steps.github_verify.outcome || 'not run' }} |"
+            echo "| GitHub release verified (prerelease flag, ZIP) | ${{ steps.github_verify.outcome || 'not run' }} |"
             echo "| Forja build | ${{ steps.forja.outcome || 'not run' }} ${{ steps.forja.outputs.build-url }} |"
+            echo "| Forja build verified (version ${{ steps.forja.outputs.build-version }}, status ${{ steps.forja.outputs.build-status }}) | ${{ steps.forja_verify.outcome || 'not run' }} |"
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "${{ steps.github_release.outcome }}" = "success" ] && [ "${{ job.status }}" != "success" ]; then
-            echo "::error::Partial publication: the GitHub release of ${GITHUB_REF_NAME} exists but a later step failed. Check the summary."
+            echo "::error::Publication incomplete: the GitHub release of ${GITHUB_REF_NAME} exists but a later step failed. Follow the recovery procedure in CONTRIBUTING.md."
           fi
