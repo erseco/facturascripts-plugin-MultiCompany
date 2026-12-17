@@ -63,7 +63,10 @@
 - Informes contables globales bloqueados a no administradores.
 - API solo para administradores.
 - Plugins de terceros deben declarar sus modelos y acciones propias; sin
-  declaración sus páginas no se muestran a usuarios restringidos.
+  declaración sus páginas no se muestran a usuarios restringidos. La deducción
+  de `EditFoo`/`ListFoo` solo cubre las vistas estándar de los controladores
+  nativos: las consultas, acciones y datos propios de un plugin son
+  responsabilidad suya y deben revisarse.
 - Las acciones globales nativas (contabilizar en bloque, actualizar la
   dirección de los documentos) se comprueban antes de ejecutarse, pero el
   núcleo no las ejecuta en una transacción: un documento creado entre la

@@ -4,13 +4,18 @@
 
 | Versión | Soportada |
 |---|---|
-| 0.3 | En desarrollo |
-| 0.2 | Sí (beta) |
-| 0.1 | No: afectada por el aviso de seguridad; actualizar a 0.2 |
+| 0.5 | Sí (beta) |
+| 0.4, 0.2 | No: afectadas por el aviso de seguridad de 0.5; actualizar a 0.5 |
+| 0.1 | No: afectada por los avisos de seguridad de 0.2 y 0.5; actualizar a 0.5 |
 | 1.x | Todavía no publicada |
 
-Aviso de seguridad de 0.2: `docs/security-advisory-0.2.md` (inglés) y
-`docs/security-advisory-0.2.es.md` (español).
+Avisos de seguridad:
+
+- 0.5, correos enviados visibles en las fichas de contactos:
+  `docs/security-advisory-0.5.md` (inglés) y `docs/security-advisory-0.5.es.md`
+  (español).
+- 0.2, secreto de firma expuesto: `docs/security-advisory-0.2.md` (inglés) y
+  `docs/security-advisory-0.2.es.md` (español).
 
 ## Cómo informar de una vulnerabilidad
 

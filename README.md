@@ -16,11 +16,13 @@ Está pensado para asesorías, administradores y equipos de una misma
 organización. No es un sistema multi-inquilino: si las empresas no confían entre
 sí, usa una instalación de FacturaScripts para cada una.
 
-> **Versión 0.5 en desarrollo.** Si vienes de 0.1,
-> actualiza: el secreto de firma de 0.1 podía descargarse por HTTP. 0.2 lo
-> elimina, rota la clave y pide de nuevo la selección de empresa. Consulta
-> [`docs/security-advisory-0.2.es.md`](docs/security-advisory-0.2.es.md) y
-> [`docs/security-advisory-0.2.md`](docs/security-advisory-0.2.md).
+> **Actualiza a la 0.5.** Hasta la 0.4, un usuario restringido veía en las
+> fichas de clientes, proveedores, agentes y contactos el asunto de los correos
+> enviados, también los de otras empresas. Consulta
+> [`docs/security-advisory-0.5.es.md`](docs/security-advisory-0.5.es.md) y
+> [`docs/security-advisory-0.5.md`](docs/security-advisory-0.5.md). Si vienes
+> de 0.1, el secreto de firma podía descargarse por HTTP: ver
+> [`docs/security-advisory-0.2.es.md`](docs/security-advisory-0.2.es.md).
 
 <a href="https://erseco.github.io/facturascripts-playground/?blueprint=https%3A%2F%2Fraw.githubusercontent.com%2Ferseco%2Ffacturascripts-plugin-MultiCompany%2Frefs%2Fheads%2Fmain%2Fblueprint.json">
   <img src="https://raw.githubusercontent.com/erseco/facturascripts-playground/main/ogimage.png" alt="Probar MultiCompany en FacturaScripts Playground" width="220">
@@ -163,8 +165,15 @@ raíz de su plugin:
   reclasificar un modelo del núcleo.
 - `controllers`: solo hace falta para las páginas que no siguen la convención
   `EditFoo` / `ListFoo` sobre los controladores nativos de listado y edición;
-  esas toman la política de su modelo. Una página con consultas propias se
-  declara siempre.
+  esas toman la política de su modelo. Una declaración inválida o contradictoria
+  deja la página sin soporte y nunca se sustituye por esa deducción. Los
+  controladores del núcleo no se pueden redeclarar.
+
+La deducción solo cubre las vistas estándar de esos controladores, que
+MultiCompany acota por empresa. Las consultas propias, las acciones propias y
+cualquier dato adicional que muestre un plugin son responsabilidad de ese
+plugin y hay que revisarlos: MultiCompany no garantiza el aislamiento de
+cualquier plugin de terceros.
 - `actions`: las acciones propias que no sean las genéricas de los controladores
   base.
 

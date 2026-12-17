@@ -4,11 +4,21 @@ Todas las novedades relevantes de este proyecto se documentan aquí. El formato
 sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto
 usa versiones compatibles con FacturaScripts (enteras o con un decimal).
 
-## [0.5] - En desarrollo
+## [0.5] - 2026-12-17
 
 MultiCompany se plantea como un plugin de contexto de empresa para personas de
 confianza que trabajan con varias empresas: separa a qué empresas puede acceder
 un usuario de con cuál está trabajando (ADR 0009).
+
+### Seguridad
+
+- Hasta la 0.4, un usuario restringido que pudiera abrir las fichas de clientes,
+  proveedores, agentes o contactos veía y podía exportar el asunto, el
+  destinatario y la fecha de los correos enviados, también los de documentos de
+  otras empresas (nunca el cuerpo ni los adjuntos). Los listados de datos de
+  administración solo los ven ahora los administradores; el único formulario
+  de administración que abre un usuario restringido es su propio perfil.
+  Consulta `docs/security-advisory-0.5.md` y `docs/security-advisory-0.5.es.md`.
 
 ### Añadido
 
@@ -30,14 +40,14 @@ un usuario de con cuál está trabajando (ADR 0009).
   quedarse a medias: un administrador actualizaba los documentos de su empresa
   y la acción se detenía en los de otra. Esa acción y contabilizar en bloque se
   detienen ahora antes de empezar si tocarían otra empresa, con una explicación.
-- La pestaña de correos enviados de las fichas de clientes, proveedores, agentes
-  y contactos mostraba a los usuarios restringidos correos que podían ser de
-  documentos de otra empresa. Los listados de datos de administración (correos,
-  registros) solo los ven los administradores.
 - Las declaraciones de `multicompany.json` se validan: el modelo padre debe
   tener él mismo la empresa o el ejercicio, una declaración repetida en dos
   plugins ya no se pierde, y las páginas `EditFoo`/`ListFoo` solo toman la
   política de su modelo si usan los controladores nativos de listado y edición.
+  También se comprueba que existan el modelo hijo y su clave, un registro con
+  empresa y ejercicio debe ser de la empresa activa por ambos, una declaración
+  contradictoria de una página nunca se sustituye por la deducción a partir de
+  su nombre, y los controladores del núcleo no se pueden redeclarar.
 
 ## [0.4] - 2026-12-16
 
