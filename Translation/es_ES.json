@@ -58,6 +58,8 @@
     "multicompany-home": "Inicio de empresa",
     "multicompany-include-closing": "Incluir los asientos de regularización y de cierre",
     "multicompany-invalid-color": "El color debe ser hexadecimal de seis dígitos, por ejemplo #2563eb.",
+    "multicompany-invalid-declaration": "multicompany.json de %plugin%: %problem%",
+    "multicompany-invalid-declarations": "MultiCompany no confía en estas declaraciones del multicompany.json de %plugin% y las ignora: sus páginas y datos quedan sin soporte para los usuarios restringidos.",
     "multicompany-invalid-logo": "El logotipo debe ser una imagen PNG, JPEG, GIF o WebP existente.",
     "multicompany-no-companies": "No tienes ninguna empresa asignada. Pide a un administrador que te dé acceso al menos a una empresa.",
     "multicompany-not-allowed-manage-assignments": "Solo los administradores pueden cambiar las asignaciones de empresa de los usuarios.",

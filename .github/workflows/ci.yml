@@ -469,6 +469,25 @@ jobs:
           print('blueprint.json is valid')
           EOF
 
+      - name: Validate multicompany.json against the integration contract
+        run: |
+          php bin/check-declarations.php multicompany.json Test/declarations/valid/*.json
+          for file in Test/declarations/invalid/*.json; do
+            if php bin/check-declarations.php "$file" > /dev/null 2>&1; then
+              echo "$file must be rejected"
+              exit 1
+            fi
+          done
+          python3 - <<'EOF'
+          import glob, json, jsonschema
+          validator = jsonschema.Draft202012Validator(json.load(open('docs/multicompany.schema.json')))
+          for path in ['multicompany.json'] + sorted(glob.glob('Test/declarations/valid/*.json')):
+              validator.validate(json.load(open(path)))
+          for path in sorted(glob.glob('Test/declarations/invalid/*.json')):
+              assert not validator.is_valid(json.load(open(path))), path + ' must be rejected by the schema'
+          print('the schema and the PHP checker agree on every example')
+          EOF
+
       - name: Lint GitHub Actions workflows
         run: |
           curl -sSL https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz \

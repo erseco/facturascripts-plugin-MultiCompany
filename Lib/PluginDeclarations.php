@@ -15,15 +15,28 @@ namespace FacturaScripts\Plugins\MultiCompany\Lib;
 use FacturaScripts\Core\Plugins;
 
 /**
- * Reads the multicompany.json files of the enabled plugins:
+ * Reads the multicompany.json files of the enabled plugins (contract v1,
+ * docs/multicompany-json.md and docs/multicompany.schema.json):
  * {
- *   "controllers": {"Foo": "company"},
- *   "actions": {"EditFoo": ["my-action"], "*": ["shared-action"]},
- *   "models": {"Foo": "company", "FooLine": {"parent": "Foo", "key": "idfoo"}, "Bar": "shared"}
+ *   "version": 1,
+ *   "models": {"Foo": "company", "FooLine": {"parent": "Foo", "key": "idfoo"}, "Bar": "shared"},
+ *   "controllers": {"FooDashboard": "company"},
+ *   "actions": {"EditFoo": ["my-action"], "*": ["shared-action"]}
  * }
+ * A file without "version" is read as v1, as 0.5 did.
  */
 final class PluginDeclarations
 {
+    public const VERSION = 1;
+
+    private const CONTROLLER_POLICIES = ['admin', 'company', 'public', 'shared', 'unsupported'];
+
+    private const MODEL_OWNERSHIP = ['admin', 'company', 'shared'];
+
+    private const NAME = '/^[A-Za-z_][A-Za-z0-9_]*$/D';
+
+    private const SECTIONS = ['models', 'controllers', 'actions'];
+
     /** @var array<string, array>|null */
     private static $sections;
 
@@ -32,14 +45,93 @@ final class PluginDeclarations
     {
         if (null === self::$sections) {
             self::$sections = [];
-            foreach (Plugins::enabled() as $pluginName) {
-                $file = FS_FOLDER . '/Plugins/' . $pluginName . '/multicompany.json';
-                $data = is_file($file) ? json_decode((string)file_get_contents($file), true) : null;
-                self::$sections = self::merge(self::$sections, is_array($data) ? $data : []);
+            foreach (self::files() as $data) {
+                self::$sections = self::merge(self::$sections, self::trusted(is_array($data) ? $data : []));
             }
         }
 
         return self::$sections[$section] ?? [];
+    }
+
+    /**
+     * What is wrong in each enabled plugin's file, for the administrator.
+     *
+     * @return array<string, string[]> plugin => problems
+     */
+    public static function report(): array
+    {
+        $report = [];
+        foreach (self::files() as $plugin => $data) {
+            $problems = null === $data ? ['not valid JSON'] : self::problems($data);
+            if (!empty($problems)) {
+                $report[$plugin] = $problems;
+            }
+        }
+
+        return $report;
+    }
+
+    /**
+     * Checks one file against the contract.
+     *
+     * @param mixed $data the decoded file
+     * @return string[] empty when the file is valid
+     */
+    public static function problems($data): array
+    {
+        if (false === is_array($data) || (array_is_list($data) && [] !== $data)) {
+            return ['the file must hold a JSON object'];
+        }
+
+        $problems = [];
+        if (array_key_exists('version', $data) && self::VERSION !== $data['version']) {
+            $problems[] = 'unsupported version ' . json_encode($data['version']) . ' (this MultiCompany reads version '
+                . self::VERSION . '): every declaration of the file is ignored';
+        }
+        foreach (array_keys($data) as $key) {
+            if ('version' !== $key && false === in_array($key, self::SECTIONS, true)) {
+                $problems[] = 'unknown section "' . $key . '"';
+            }
+        }
+        foreach (self::SECTIONS as $section) {
+            if (false === array_key_exists($section, $data)) {
+                continue;
+            }
+            if (false === is_array($data[$section]) || (array_is_list($data[$section]) && [] !== $data[$section])) {
+                $problems[] = '"' . $section . '" must be a JSON object';
+                continue;
+            }
+            foreach ($data[$section] as $name => $value) {
+                $problem = self::entryProblem($section, $name, $value);
+                if (null !== $problem) {
+                    $problems[] = $section . '.' . $name . ': ' . $problem;
+                }
+            }
+        }
+
+        return $problems;
+    }
+
+    /**
+     * The declarations a file contributes. An invalid entry, and every entry
+     * of an unsupported version, is kept as null: it is not trusted, and it
+     * also voids a matching declaration of another plugin.
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, array>
+     */
+    public static function trusted(array $data): array
+    {
+        $supported = false === array_key_exists('version', $data) || self::VERSION === $data['version'];
+        $trusted = [];
+        foreach (self::SECTIONS as $section) {
+            foreach (is_array($data[$section] ?? null) ? $data[$section] : [] as $name => $value) {
+                $valid = $supported && null === self::entryProblem($section, $name, $value);
+                $trusted[$section][$name] = $valid ? $value : null;
+            }
+        }
+
+        return $trusted;
     }
 
     /**
@@ -73,5 +165,54 @@ final class PluginDeclarations
     public static function setForTesting(?array $sections): void
     {
         self::$sections = $sections;
+    }
+
+    /**
+     * @param int|string $name
+     * @param mixed $value
+     */
+    private static function entryProblem(string $section, $name, $value): ?string
+    {
+        if (false === is_string($name) || (1 !== preg_match(self::NAME, $name) && ('actions' !== $section || '*' !== $name))) {
+            return 'invalid name';
+        }
+
+        if ('controllers' === $section) {
+            return is_string($value) && in_array($value, self::CONTROLLER_POLICIES, true) ? null
+                : 'expected one of ' . implode(', ', self::CONTROLLER_POLICIES);
+        }
+
+        if ('actions' === $section) {
+            $valid = is_array($value) && array_is_list($value) && [] === array_filter($value, static function ($action) {
+                return false === is_string($action) || 1 !== preg_match('/^[A-Za-z0-9_-]+$/D', $action);
+            });
+            return $valid ? null : 'expected a list of action names';
+        }
+
+        if (is_string($value) && in_array($value, self::MODEL_OWNERSHIP, true)) {
+            return null;
+        }
+        $keys = is_array($value) ? array_keys($value) : [];
+        sort($keys);
+        $parent = ['key', 'parent'] === $keys && is_string($value['parent']) && is_string($value['key'])
+            && 1 === preg_match(self::NAME, $value['parent']) && 1 === preg_match(self::NAME, $value['key']);
+
+        return $parent ? null : 'expected one of ' . implode(', ', self::MODEL_OWNERSHIP)
+            . ' or {"parent": Model, "key": column}';
+    }
+
+    /** @return array<string, mixed> plugin => decoded file (null when it is not valid JSON) */
+    private static function files(): array
+    {
+        $files = [];
+        foreach (Plugins::enabled() as $pluginName) {
+            $file = FS_FOLDER . '/Plugins/' . $pluginName . '/multicompany.json';
+            if (is_file($file)) {
+                $data = json_decode((string)file_get_contents($file), true);
+                $files[$pluginName] = JSON_ERROR_NONE === json_last_error() ? $data : null;
+            }
+        }
+
+        return $files;
     }
 }

@@ -138,52 +138,45 @@ Las acciones de los controladores del núcleo y de MultiCompany quedan sujetas a
 los permisos nativos; en los controladores de empresa se comprueba además que
 la empresa, el ejercicio y el registro de la petición sean de la empresa
 activa. Los controladores de otros plugins tienen las acciones genéricas de los
-controladores base y las que declaren. Los plugins compatibles pueden declarar
-sus modelos, controladores y acciones en un archivo `multicompany.json` en la
-raíz de su plugin:
+controladores base y las que declaren.
+
+### Integración con otros plugins: `multicompany.json`
+
+Los plugins compatibles declaran en un archivo `multicompany.json`, en su raíz,
+de quién son sus datos, qué páginas funcionan dentro de una empresa y qué
+acciones propias tienen. El archivo no crea ninguna dependencia: sin
+MultiCompany se ignora.
 
 ```json
 {
-  "models": {
-    "Foo": "company",
-    "FooLine": { "parent": "Foo", "key": "idfoo" },
-    "Bar": "shared"
-  },
-  "controllers": { "FooDashboard": "company" },
-  "actions": { "EditFoo": ["custom-action"], "*": ["shared-action"] }
+    "version": 1,
+    "models": {
+        "Foo": "company",
+        "FooLine": { "parent": "Foo", "key": "idfoo" },
+        "Bar": "shared"
+    },
+    "controllers": { "FooDashboard": "company" },
+    "actions": { "EditFoo": ["custom-action"] }
 }
 ```
 
-- `models`: de quién son los datos. `company` exige una columna `idempresa` o
-  `codejercicio` en la tabla; `{"parent", "key"}` hereda la empresa del registro
-  padre, que debe tener él mismo `idempresa` o `codejercicio` (un solo nivel:
-  sin cadenas ni ciclos); `shared` son datos comunes a todas las empresas y
-  `admin`, datos de administración, que solo ven los administradores. Los listados de esos modelos se filtran por la empresa activa
-  y sus escrituras pasan por las mismas comprobaciones que los del núcleo. Un
-  modelo sin declarar no se muestra a los usuarios restringidos: nunca se
-  adivina su empresa por el nombre de una columna, y un plugin no puede
-  reclasificar un modelo del núcleo.
-- `controllers`: solo hace falta para las páginas que no siguen la convención
-  `EditFoo` / `ListFoo` sobre los controladores nativos de listado y edición;
-  esas toman la política de su modelo. Una declaración inválida o contradictoria
-  deja la página sin soporte y nunca se sustituye por esa deducción. Los
-  controladores del núcleo no se pueden redeclarar.
+La especificación completa (tipos de propiedad, deducción de controladores,
+acciones, consultas propias, tareas programadas, declaraciones inválidas y
+conflictos) está en [docs/multicompany-json.md](docs/multicompany-json.md), con
+su [JSON Schema](docs/multicompany.schema.json). Puntos clave:
 
-La deducción solo cubre las vistas estándar de esos controladores, que
-MultiCompany acota por empresa. Las consultas propias, las acciones propias y
-cualquier dato adicional que muestre un plugin son responsabilidad de ese
-plugin y hay que revisarlos: MultiCompany no garantiza el aislamiento de
-cualquier plugin de terceros.
-- `actions`: las acciones propias que no sean las genéricas de los controladores
-  base.
-
-Una declaración inválida deja el modelo o la página sin soporte: nunca produce
-una consulta sin filtro. Si dos plugins declaran lo mismo, vale; si se
-contradicen, la entrada se ignora.
-
-Una declaración de compatibilidad expresa lo que afirma el autor del plugin.
-Revisa sus consultas y permisos antes de confiar en ella. Las escrituras SQL
-directas y los procesos sin sesión no pasan por los controles de los formularios.
+- La deducción solo cubre las vistas estándar de las páginas `EditFoo`/`ListFoo`
+  nativas. Las consultas propias, las acciones propias y cualquier dato
+  adicional que muestre un plugin son responsabilidad de ese plugin:
+  MultiCompany no garantiza el aislamiento de cualquier plugin de terceros.
+- Una declaración inválida, contradictoria o de una versión desconocida deja el
+  modelo o la página sin soporte. Nunca produce una consulta sin filtro, y nunca
+  hace que gane la declaración más permisiva de otro plugin. Los administradores
+  ven el motivo en la página de inicio de MultiCompany.
+- Un plugin no puede reclasificar los modelos ni los controladores del núcleo.
+- Una declaración expresa lo que afirma el autor del plugin: revisa sus
+  consultas y permisos antes de confiar en ella. Las escrituras SQL directas no
+  pasan por los controles de los formularios.
 
 ## Datos de demostración
 

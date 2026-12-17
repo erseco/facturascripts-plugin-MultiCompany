@@ -289,6 +289,54 @@ final class PluginDeclarationsTest extends TestCase
         CompanyWritePolicy::check((self::DUAL)::find(2));
     }
 
+    /** The examples the CI also checks with the JSON Schema. */
+    public function testContractExamples(): void
+    {
+        $folder = FS_FOLDER . '/Plugins/MultiCompany/Test/declarations/';
+        foreach (glob($folder . 'valid/*.json') as $file) {
+            $data = json_decode((string)file_get_contents($file), true);
+            self::assertSame([], PluginDeclarations::problems($data), basename($file));
+        }
+        foreach (glob($folder . 'invalid/*.json') as $file) {
+            $data = json_decode((string)file_get_contents($file), true);
+            self::assertNotEmpty(PluginDeclarations::problems($data), basename($file));
+        }
+        self::assertGreaterThanOrEqual(10, count(glob($folder . 'invalid/*.json')));
+    }
+
+    /** What cannot be trusted is kept as null, so it also voids another plugin's declaration. */
+    public function testUntrustedDeclarationsFailClosed(): void
+    {
+        $valid = ['version' => 1, 'models' => ['McTestHeader' => 'shared'], 'controllers' => ['McTestPage' => 'company']];
+        $future = ['version' => 2, 'models' => ['McTestHeader' => 'shared'], 'controllers' => ['McTestOther' => 'public']];
+        self::assertSame(['models' => ['McTestHeader' => null], 'controllers' => ['McTestOther' => null]],
+            PluginDeclarations::trusted($future));
+        self::assertNotEmpty(PluginDeclarations::problems($future));
+
+        foreach ([[$valid, $future], [$future, $valid]] as [$first, $second]) {
+            $merged = PluginDeclarations::merge(
+                PluginDeclarations::merge([], PluginDeclarations::trusted($first)),
+                PluginDeclarations::trusted($second)
+            );
+            self::assertNull($merged['models']['McTestHeader']);
+            self::assertSame('company', $merged['controllers']['McTestPage']);
+        }
+
+        // one invalid entry does not void the valid ones of the same file
+        $mixed = PluginDeclarations::trusted([
+            'models' => ['McTestHeader' => 'company', 'McTestLine' => ['parent' => 'McTestHeader']],
+            'actions' => ['EditMcTest' => ['ok-action'], 'ListMcTest' => 'not-a-list'],
+        ]);
+        self::assertSame('company', $mixed['models']['McTestHeader']);
+        self::assertNull($mixed['models']['McTestLine']);
+        self::assertSame(['ok-action'], $mixed['actions']['EditMcTest']);
+        self::assertNull($mixed['actions']['ListMcTest']);
+
+        // the administrator learns why
+        PluginDeclarations::setForTesting(null);
+        self::assertSame([], PluginDeclarations::report()['MultiCompany'] ?? []);
+    }
+
     public function testDeclarationsOfSeveralPluginsAreMerged(): void
     {
         $merged = PluginDeclarations::merge([], [

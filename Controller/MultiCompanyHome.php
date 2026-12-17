@@ -20,6 +20,7 @@ use FacturaScripts\Plugins\MultiCompany\Lib\CompanyCatalog;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyContext;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyGate;
 use FacturaScripts\Plugins\MultiCompany\Lib\ControllerAccessTrait;
+use FacturaScripts\Plugins\MultiCompany\Lib\PluginDeclarations;
 
 /**
  * Company-aware landing page shown after selecting a company or switching.
@@ -33,6 +34,9 @@ class MultiCompanyHome extends Controller
 
     /** @var array */
     public $companies = [];
+
+    /** @var array<string, string[]> plugin => problems of its multicompany.json, for administrators */
+    public $declarationProblems = [];
 
     /** @var string */
     public $deniedAction = '';
@@ -81,6 +85,9 @@ class MultiCompanyHome extends Controller
         $this->deniedAction = preg_match('/^[a-zA-Z0-9_-]+$/', (string)$this->request->query('deniedAction', ''))
             ? (string)$this->request->query('deniedAction', '') : '';
         $this->exercises = Ejercicio::all([Where::eq('idempresa', $companyId)]);
+        if ($user->admin) {
+            $this->declarationProblems = PluginDeclarations::report();
+        }
 
         if ($this->user->can('ListFacturaCliente')) {
             $this->stats['customer-invoices'] = FacturaCliente::count([Where::eq('idempresa', $companyId)]);
