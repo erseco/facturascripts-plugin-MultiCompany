@@ -64,6 +64,19 @@ trait MultiCompanyFixtures
         return $assignment;
     }
 
+    /**
+     * A primary key nobody uses yet: saving a model with a taken key updates
+     * that record instead of creating a new one.
+     */
+    protected function freeCode(string $modelClass, string $prefix, int $digits): string
+    {
+        do {
+            $code = $prefix . random_int(10 ** ($digits - 1), 10 ** $digits - 1);
+        } while (null !== $modelClass::find($code));
+
+        return $code;
+    }
+
     protected function createAdminUser(): User
     {
         return $this->createUser(true);

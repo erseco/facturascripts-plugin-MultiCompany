@@ -159,11 +159,20 @@ final class CompanyGate
             }
         }
 
-        if (ControllerPolicy::COMPANY === ControllerPolicy::policyFor($controller)) {
+        $policy = ControllerPolicy::policyFor($controller);
+        // shared pages also read company records the browser names (a fiscal year to search);
+        // their own records have no company (a user's profile keeps its preferred one)
+        $input = array_merge($_GET, $_POST);
+        if (ControllerPolicy::SHARED === $policy) {
+            unset($input['idempresa']);
+        }
+        if (in_array($policy, [ControllerPolicy::COMPANY, ControllerPolicy::SHARED], true)
+            && !ActionPolicy::inputsBelongTo($input, (int)CompanyContext::companyId())) {
+            self::deny();
+        }
+
+        if (ControllerPolicy::COMPANY === $policy) {
             $companyId = (int)CompanyContext::companyId();
-            if (!ActionPolicy::inputsBelongTo(array_merge($_GET, $_POST), $companyId)) {
-                self::deny();
-            }
             $this->checkRecordOwnership($controller, $companyId);
             $this->checkSelectedRecords($controller, $companyId);
         }
