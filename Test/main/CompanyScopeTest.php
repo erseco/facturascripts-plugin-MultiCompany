@@ -319,9 +319,23 @@ final class CompanyScopeTest extends TestCase
         self::assertFalse(CompanyScope::prepareView($emails));
         self::assertFalse(CompanyScope::prepareView($log));
 
-        // the user's own profile form stays available
+        // the user's own profile form stays available, and only that one
         $profile = new EditView('EditUser', 'user', 'FacturaScripts\\Dinamic\\Model\\User', '');
         self::assertTrue(CompanyScope::prepareView($profile));
+        $profile->model->nick = 'tester';
+        CompanyScope::applyToView($profile);
+        $settings = new EditView('EditSettings', 'settings', 'FacturaScripts\\Dinamic\\Model\\Settings', '');
+        self::assertFalse(CompanyScope::prepareView($settings));
+        $email = new EditView('EditEmailSent', 'email', 'FacturaScripts\\Dinamic\\Model\\EmailSent', '');
+        self::assertFalse(CompanyScope::prepareView($email));
+        $someoneElse = new EditView('EditUser', 'user', 'FacturaScripts\\Dinamic\\Model\\User', '');
+        $someoneElse->model->nick = 'admin';
+        try {
+            CompanyScope::applyToView($someoneElse);
+            self::fail('another user\'s profile was shown');
+        } catch (KernelException $exception) {
+            $this->addToAssertionCount(1);
+        }
 
         $this->useCompanyContext((int)$company->idempresa, 'admin', true);
         $emails = new ListView('ListEmailSent', 'emails', 'FacturaScripts\\Dinamic\\Model\\EmailSent', '');

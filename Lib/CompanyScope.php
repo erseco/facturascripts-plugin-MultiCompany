@@ -135,6 +135,10 @@ final class CompanyScope
 
         $modelName = self::modelName($view->model);
         if (self::isHidden($view, $modelName)) {
+            if ($view instanceof EditView) {
+                // a form never shows a record it is not allowed to (another user's profile)
+                throw new KernelException('AccessDenied', Tools::trans('multicompany-cross-company-denied'));
+            }
             $view->cursor = [];
             $view->count = 0;
             $view->settings['active'] = false;
@@ -251,10 +255,9 @@ final class CompanyScope
     }
 
     /**
-     * Models without a known owner, and lists of administrative records (sent
-     * emails, logs), are only shown to administrators. The form of an
-     * administrative record stays: the controller policy already decided it
-     * (the user's own profile).
+     * Models without a known owner and administrative records (sent emails,
+     * logs, settings...) are only shown to administrators. The one exception is
+     * the user's own profile form, checked again once loaded (applyToView).
      *
      * @param mixed $view
      */
@@ -266,7 +269,19 @@ final class CompanyScope
 
         $ownership = OwnershipRegistry::forModel($modelName);
         return OwnershipRegistry::UNSUPPORTED === $ownership
-            || (OwnershipRegistry::ADMIN === $ownership && false === $view instanceof EditView);
+            || (OwnershipRegistry::ADMIN === $ownership && false === self::isOwnProfile($view, $modelName));
+    }
+
+    /** @param mixed $view */
+    private static function isOwnProfile($view, string $modelName): bool
+    {
+        if (false === $view instanceof EditView || 'User' !== $modelName) {
+            return false;
+        }
+
+        // before loading the form is empty; once loaded it must be the authenticated user
+        $nick = (string)($view->model->nick ?? '');
+        return '' === $nick || $nick === (string)CompanyContext::nick();
     }
 
     private static function isPrepared($view): bool
