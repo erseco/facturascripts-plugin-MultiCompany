@@ -8,10 +8,14 @@
 
 namespace FacturaScripts\Plugins\MultiCompany\Lib;
 
+use FacturaScripts\Core\DbQuery;
 use FacturaScripts\Core\KernelException;
 use FacturaScripts\Core\Lib\ExtendedController\EditListView;
 use FacturaScripts\Core\Lib\ExtendedController\EditView;
 use FacturaScripts\Core\Lib\ExtendedController\ListView;
+use FacturaScripts\Core\Lib\ListFilter\SelectFilter;
+use FacturaScripts\Core\Model\CodeModel;
+use FacturaScripts\Core\Session;
 use FacturaScripts\Core\Tools;
 use FacturaScripts\Core\Where;
 use FacturaScripts\Dinamic\Model\Ejercicio;
@@ -29,6 +33,14 @@ final class CompanyScope
 {
     /** Join models already filtered by their parent document or product. */
     private const PARENT_FILTERED = ['PartidaAsiento', 'TarifaProducto', 'VarianteProducto'];
+
+    /** List filter field => table of company-owned options (the column has the same name) */
+    private const OWNED_OPTIONS = [
+        'codalmacen' => 'almacenes',
+        'codejercicio' => 'ejercicios',
+        'codpago' => 'formaspago',
+        'idempresa' => 'empresas',
+    ];
 
     /** Global totals of shared master data: model => [columns, filters and order fields]. */
     private const GLOBAL_AGGREGATES = [
@@ -75,12 +87,53 @@ final class CompanyScope
             if (self::isEnabled() && false === CompanyContext::isAdmin()) {
                 self::removeButtons($view, ActionPolicy::ADMIN_ACTIONS);
             }
+            if (self::isEnabled()) {
+                self::scopeFilterOptions($view, (int)CompanyContext::companyId());
+            }
         }
     }
 
     public static function isEnabled(): bool
     {
         return null !== CompanyContext::companyId();
+    }
+
+    /**
+     * List filters take their options from the core's cached data sources,
+     * which hold every company's warehouses, payment methods and fiscal years.
+     * In a business page only the active company's options are offered:
+     * their names are that company's data. Administrative pages stay global.
+     *
+     * @param mixed $view
+     */
+    private static function scopeFilterOptions($view, int $companyId): void
+    {
+        $controller = (string)Session::get('controllerName', '');
+        if (empty($view->filters) || ('' !== $controller && ControllerPolicy::isAdministrativeUi($controller))) {
+            return;
+        }
+
+        foreach ($view->filters as $filter) {
+            // a field can carry its table: stocks.codalmacen
+            $column = substr((string)strrchr('.' . ($filter->field ?? ''), '.'), 1);
+            $table = self::OWNED_OPTIONS[$column] ?? null;
+            if (null === $table || false === $filter instanceof SelectFilter) {
+                continue;
+            }
+
+            $allowed = 'empresas' === $table ? [(string)$companyId] : array_map('strval', array_column(
+                DbQuery::table($table)->select($column)->whereEq('idempresa', $companyId)->get(),
+                $column
+            ));
+            $kept = [];
+            foreach ($filter->values as $key => $data) {
+                $code = $data instanceof CodeModel ? $data->code : (is_array($data) ? ($data['code'] ?? null) : $key);
+                if (null === $code || '' === (string)$code || in_array((string)$code, $allowed, true)) {
+                    $kept[$key] = $data;
+                }
+            }
+            $filter->values = $kept;
+        }
     }
 
     /**

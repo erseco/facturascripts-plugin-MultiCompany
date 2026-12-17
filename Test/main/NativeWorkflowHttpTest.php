@@ -314,7 +314,7 @@ final class NativeWorkflowHttpTest extends TestCase
     {
         $user = $this->createUser();
         $role = new Role();
-        $role->codrole = 'mcf' . random_int(1000, 9999);
+        $role->codrole = $this->freeCode(Role::class, 'mcf', 4);
         $role->descripcion = 'MultiCompany full access test';
         self::assertTrue($role->save());
         $this->cleanup[] = $role;

@@ -289,6 +289,71 @@ final class PluginDeclarationsTest extends TestCase
         CompanyWritePolicy::check((self::DUAL)::find(2));
     }
 
+    /** The examples the CI also checks with the JSON Schema. */
+    public function testContractExamples(): void
+    {
+        $folder = FS_FOLDER . '/Plugins/MultiCompany/Test/declarations/';
+        foreach (glob($folder . 'valid/*.json') as $file) {
+            self::assertSame([], PluginDeclarations::problemsInJson((string)file_get_contents($file)), basename($file));
+        }
+        foreach (glob($folder . 'invalid/*.json') as $file) {
+            self::assertNotEmpty(PluginDeclarations::problemsInJson((string)file_get_contents($file)), basename($file));
+        }
+        // an empty object is a valid file or section, an empty list is not (they decode alike)
+        self::assertSame([], PluginDeclarations::problemsInJson('{}'));
+        self::assertSame([], PluginDeclarations::problemsInJson('{"models": {}, "actions": {}}'));
+        self::assertNotEmpty(PluginDeclarations::problemsInJson('[]'));
+        self::assertNotEmpty(PluginDeclarations::problemsInJson('{"actions": []}'));
+        self::assertNotEmpty(PluginDeclarations::problemsInJson('{"models": '));
+        // JSON numbers compare by value, as in the schema; anything else is another version
+        self::assertSame([], PluginDeclarations::problemsInJson('{"version": 1.0}'));
+        foreach (['"1"', 'true', '2', '0.9'] as $version) {
+            self::assertNotEmpty(PluginDeclarations::problemsInJson('{"version": ' . $version . '}'), $version);
+        }
+        self::assertGreaterThanOrEqual(10, count(glob($folder . 'invalid/*.json')));
+    }
+
+    /** What cannot be trusted is kept as null, so it also voids another plugin's declaration. */
+    public function testUntrustedDeclarationsFailClosed(): void
+    {
+        $models = ['McTestHeader' => 'shared'];
+        $valid = ['version' => 1, 'models' => $models, 'controllers' => ['McTestPage' => 'company']];
+        $future = ['version' => 2, 'models' => $models, 'controllers' => ['McTestOther' => 'public']];
+        self::assertSame(
+            ['models' => ['McTestHeader' => null], 'controllers' => ['McTestOther' => null]],
+            PluginDeclarations::trusted($future)
+        );
+        self::assertNotEmpty(PluginDeclarations::problems($future));
+
+        foreach ([[$valid, $future], [$future, $valid]] as [$first, $second]) {
+            $merged = PluginDeclarations::merge(
+                PluginDeclarations::merge([], PluginDeclarations::trusted($first)),
+                PluginDeclarations::trusted($second)
+            );
+            self::assertNull($merged['models']['McTestHeader']);
+            self::assertSame('company', $merged['controllers']['McTestPage']);
+        }
+
+        // an unknown section is reported, and the known sections of the file still count
+        $extra = ['version' => 1, 'models' => ['McTestHeader' => 'company'], 'extra' => ['x' => 1]];
+        self::assertNotEmpty(PluginDeclarations::problems($extra));
+        self::assertSame(['models' => ['McTestHeader' => 'company']], PluginDeclarations::trusted($extra));
+
+        // one invalid entry does not void the valid ones of the same file
+        $mixed = PluginDeclarations::trusted([
+            'models' => ['McTestHeader' => 'company', 'McTestLine' => ['parent' => 'McTestHeader']],
+            'actions' => ['EditMcTest' => ['ok-action'], 'ListMcTest' => 'not-a-list'],
+        ]);
+        self::assertSame('company', $mixed['models']['McTestHeader']);
+        self::assertNull($mixed['models']['McTestLine']);
+        self::assertSame(['ok-action'], $mixed['actions']['EditMcTest']);
+        self::assertNull($mixed['actions']['ListMcTest']);
+
+        // the administrator learns why
+        PluginDeclarations::setForTesting(null);
+        self::assertSame([], PluginDeclarations::report()['MultiCompany'] ?? []);
+    }
+
     public function testDeclarationsOfSeveralPluginsAreMerged(): void
     {
         $merged = PluginDeclarations::merge([], [
@@ -307,6 +372,19 @@ final class PluginDeclarationsTest extends TestCase
         self::assertNull($merged['models']['McB']);
         self::assertSame('company', $merged['controllers']['McDash']);
         self::assertSame(['recount', 'print'], $merged['actions']['EditMcA']);
+
+        // the same parent declaration written in another property order is the same declaration
+        $merged = PluginDeclarations::merge(
+            PluginDeclarations::merge([], PluginDeclarations::trusted(
+                ['models' => ['McLine' => ['parent' => 'McA', 'key' => 'ida']]]
+            )),
+            PluginDeclarations::trusted(['models' => ['McLine' => ['key' => 'ida', 'parent' => 'McA']]])
+        );
+        self::assertSame(['key' => 'ida', 'parent' => 'McA'], $merged['models']['McLine']);
+        $merged = PluginDeclarations::merge($merged, PluginDeclarations::trusted(
+            ['models' => ['McLine' => ['key' => 'idb', 'parent' => 'McA']]]
+        ));
+        self::assertNull($merged['models']['McLine'], 'another key is another declaration');
 
         // a conflict stays denied whatever the loading order, and a third plugin cannot restore it
         $orders = [['company', 'shared', 'company'], ['shared', 'company', 'company'], ['company', 'company', 'admin']];

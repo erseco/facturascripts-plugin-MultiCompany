@@ -1,0 +1,51 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://raw.githubusercontent.com/erseco/facturascripts-plugin-MultiCompany/main/docs/multicompany.schema.json",
+    "title": "MultiCompany integration contract (multicompany.json)",
+    "description": "How a FacturaScripts plugin tells MultiCompany who owns its data, which of its pages work inside a company context and which custom actions they offer. See docs/multicompany-json.md.",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+        "version": {
+            "description": "Contract version. Files without it are read as version 1. A version this MultiCompany does not know voids every declaration of the file.",
+            "const": 1
+        },
+        "models": {
+            "description": "Model name => ownership of its records.",
+            "type": "object",
+            "propertyNames": {"$ref": "#/$defs/name"},
+            "additionalProperties": {
+                "oneOf": [
+                    {"enum": ["company", "shared", "admin"]},
+                    {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["parent", "key"],
+                        "properties": {
+                            "parent": {"$ref": "#/$defs/name"},
+                            "key": {"$ref": "#/$defs/name"}
+                        }
+                    }
+                ]
+            }
+        },
+        "controllers": {
+            "description": "Controller name => policy, for pages that do not follow the EditFoo/ListFoo convention on the native list and edit controllers.",
+            "type": "object",
+            "propertyNames": {"$ref": "#/$defs/name"},
+            "additionalProperties": {"enum": ["company", "shared", "admin", "public", "unsupported"]}
+        },
+        "actions": {
+            "description": "Controller name (or * for every controller) => custom actions beyond the native ones.",
+            "type": "object",
+            "propertyNames": {"anyOf": [{"$ref": "#/$defs/name"}, {"const": "*"}]},
+            "additionalProperties": {
+                "type": "array",
+                "items": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"}
+            }
+        }
+    },
+    "$defs": {
+        "name": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"}
+    }
+}

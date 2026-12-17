@@ -9,6 +9,7 @@
 ./.php-cs-fixer.cache
 ./bin
 ./blueprint.json
+./blueprint-ecosystem.json
 ./codecov.yml
 ./dist
 ./docker

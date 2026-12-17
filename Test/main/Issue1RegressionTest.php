@@ -203,7 +203,7 @@ final class Issue1RegressionTest extends TestCase
     private function createWarehouse($company): Almacen
     {
         $warehouse = new Almacen();
-        $warehouse->codalmacen = 'Z' . random_int(100, 999);
+        $warehouse->codalmacen = $this->freeCode(Almacen::class, 'Z', 3);
         $warehouse->nombre = 'Issue 1 warehouse';
         $warehouse->idempresa = $company->idempresa;
         self::assertTrue($warehouse->save());

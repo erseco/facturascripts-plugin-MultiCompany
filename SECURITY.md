@@ -4,12 +4,18 @@
 
 | Versión | Soportada |
 |---|---|
-| 0.5 | Sí (beta) |
-| 0.4, 0.2 | No: afectadas por el aviso de seguridad de 0.5; actualizar a 0.5 |
-| 0.1 | No: afectada por los avisos de seguridad de 0.2 y 0.5; actualizar a 0.5 |
+| 0.6 | Sí (beta). Requiere FacturaScripts 2026.7 o superior |
+| 0.5, 0.4 | No: afectadas por el aviso de seguridad de 0.6; actualizar a 0.6 |
+| 0.2 | No: afectada por los avisos de 0.5 y 0.6; actualizar a 0.6 |
+| 0.1 | No: afectada por los avisos de 0.2, 0.5 y 0.6; actualizar a 0.6 |
 | 1.x | Todavía no publicada |
 
 Avisos de seguridad:
+
+- 0.6, subcuentas y saldos de otra empresa en el selector de
+  subcuentas, y nombres de registros de otras empresas en las listas de
+  opciones: `docs/security-advisory-0.6.md` (inglés) y
+  `docs/security-advisory-0.6.es.md` (español).
 
 - 0.5, correos enviados visibles en las fichas de contactos:
   `docs/security-advisory-0.5.md` (inglés) y `docs/security-advisory-0.5.es.md`

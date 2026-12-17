@@ -33,6 +33,7 @@ use FacturaScripts\Plugins\MultiCompany\Lib\ControllerPolicy;
 use FacturaScripts\Plugins\MultiCompany\Lib\DemoData;
 use FacturaScripts\Plugins\MultiCompany\Lib\DocumentConversionGuard;
 use FacturaScripts\Plugins\MultiCompany\Lib\OwnershipRegistry;
+use FacturaScripts\Plugins\MultiCompany\Lib\PluginDeclarations;
 use FacturaScripts\Plugins\MultiCompany\Lib\PluginState;
 use FacturaScripts\Plugins\MultiCompany\Lib\SecurityMigration;
 use Twig\TwigFunction;
@@ -84,6 +85,16 @@ class Init extends InitClass
         $this->migrateLegacySecret();
         if (false === PluginState::isInstalled()) {
             return;
+        }
+
+        // a declaration that cannot be trusted is ignored: tell the administrator why
+        foreach (PluginDeclarations::report() as $plugin => $problems) {
+            foreach ($problems as $problem) {
+                Tools::log()->warning('multicompany-invalid-declaration', [
+                    '%plugin%' => $plugin,
+                    '%problem%' => $problem,
+                ]);
+            }
         }
 
         // idempotent backfill: assignments created by earlier versions may lack the timestamp

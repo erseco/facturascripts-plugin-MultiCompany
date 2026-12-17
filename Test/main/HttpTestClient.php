@@ -49,7 +49,9 @@ trait HttpTestClient
         self::assertTrue($company->load($this->demoCompanyId('atlantico')));
 
         $warehouse = new Almacen();
-        $warehouse->codalmacen = 'H' . random_int(100, 999);
+        do {
+            $warehouse->codalmacen = 'H' . random_int(100, 999);
+        } while (null !== Almacen::find($warehouse->codalmacen));
         $warehouse->nombre = 'Foreign warehouse ' . random_int(1000, 9999);
         $warehouse->idempresa = $company->idempresa;
         self::assertTrue($warehouse->save());

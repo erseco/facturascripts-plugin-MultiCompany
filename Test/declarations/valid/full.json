@@ -1,0 +1,11 @@
+{
+    "version": 1,
+    "models": {
+        "Example": "company",
+        "ExampleLine": {"parent": "Example", "key": "idexample"},
+        "ExampleCatalog": "shared",
+        "ExampleSettings": "admin"
+    },
+    "controllers": {"ExampleDashboard": "company", "ExampleHelp": "public"},
+    "actions": {"EditExample": ["custom-action", "export_xml"], "*": ["shared-action"]}
+}

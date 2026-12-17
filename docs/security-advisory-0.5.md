@@ -3,7 +3,10 @@
 **Published by:** Ernesto Serrano
 **Affected versions:** 0.1, 0.2 and 0.4
 **Fixed version:** 0.5
-**Severity:** Low (limited disclosure of email metadata to authenticated users)
+**Severity:** Medium, CVSS 3.1 base score 4.3
+(`CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N`). First published as "Low";
+re-rated in 0.6 (see [Severity](#severity)).
+**Weakness:** CWE-863 (incorrect authorization)
 
 ## Summary
 
@@ -31,6 +34,27 @@ sending company's name. No amounts, lines or attachments were exposed.
 Requirements: an authenticated, non-administrator user whose native role
 allows opening customer, supplier, agent or contact pages. Administrators are
 not affected: they can see every company by design.
+
+## Severity
+
+The score follows the impact demonstrated above:
+
+- **Attack vector and complexity (AV:N/AC:L):** a normal web request to a
+  page the user's role already allows.
+- **Privileges and interaction (PR:L/UI:N):** an authenticated user with a
+  low-privilege role; no other user has to do anything.
+- **Scope (S:U):** the data belongs to the same FacturaScripts installation
+  the user signs in to.
+- **Confidentiality (C:L):** the subject and recipient of an email can carry
+  confidential business or personal information (a document number and a
+  company's name, a person's email address). The attacker cannot choose which
+  emails exist, and body, attachments and amounts are not exposed, so the
+  disclosure is limited, not total.
+- **Integrity and availability (I:N/A:N):** none.
+
+0.5 published the issue as "Low" from the narrower reading of "metadata only".
+Because subjects and recipients can themselves be confidential, 0.6 re-rates it
+with CVSS as Medium. The fix and the affected versions do not change.
 
 ## Fix
 

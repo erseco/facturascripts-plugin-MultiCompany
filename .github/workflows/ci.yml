@@ -352,10 +352,11 @@ jobs:
 
       - name: Build and extract the package
         run: |
-          make package VERSION=0.4
+          VERSION="$(sed -n 's/^version = //p' facturascripts.ini)"
+          make package VERSION="$VERSION"
           rm -rf /tmp/mc-package
           mkdir -p /tmp/mc-package
-          unzip -q dist/MultiCompany-0.4.zip -d /tmp/mc-package
+          unzip -q "dist/MultiCompany-$VERSION.zip" -d /tmp/mc-package
 
       - name: Write an isolated compose file
         run: |
@@ -464,9 +465,28 @@ jobs:
           python3 - <<'EOF'
           import json, jsonschema
           schema = json.load(open('/tmp/blueprint-schema.json'))
-          blueprint = json.load(open('blueprint.json'))
-          jsonschema.validate(blueprint, schema)
-          print('blueprint.json is valid')
+          for name in ('blueprint.json', 'blueprint-ecosystem.json'):
+              jsonschema.validate(json.load(open(name)), schema)
+          print('blueprints are valid')
+          EOF
+
+      - name: Validate multicompany.json against the integration contract
+        run: |
+          php bin/check-declarations.php multicompany.json Test/declarations/valid/*.json
+          for file in Test/declarations/invalid/*.json; do
+            if php bin/check-declarations.php "$file" > /dev/null 2>&1; then
+              echo "$file must be rejected"
+              exit 1
+            fi
+          done
+          python3 - <<'EOF'
+          import glob, json, jsonschema
+          validator = jsonschema.Draft202012Validator(json.load(open('docs/multicompany.schema.json')))
+          for path in ['multicompany.json'] + sorted(glob.glob('Test/declarations/valid/*.json')):
+              validator.validate(json.load(open(path)))
+          for path in sorted(glob.glob('Test/declarations/invalid/*.json')):
+              assert not validator.is_valid(json.load(open(path))), path + ' must be rejected by the schema'
+          print('the schema and the PHP checker agree on every example')
           EOF
 
       - name: Lint GitHub Actions workflows
@@ -477,27 +497,31 @@ jobs:
 
       - name: Validate release status calculation
         run: |
-          bin/release-status.sh 0.2 | grep -qx 'prerelease=true'
-          bin/release-status.sh 0.2 | grep -qx 'forja_status=beta'
-          bin/release-status.sh 0.3 | grep -qx 'forja_status=beta'
-          bin/release-status.sh 1.0 | grep -qx 'prerelease=false'
-          bin/release-status.sh 1.0 | grep -qx 'forja_status=stable'
-          bin/release-status.sh 1.1 | grep -qx 'forja_status=stable'
+          grep -qx 'prerelease=true' <<< "$(bin/release-status.sh 0.2)"
+          grep -qx 'forja_status=beta' <<< "$(bin/release-status.sh 0.2)"
+          grep -qx 'forja_status=beta' <<< "$(bin/release-status.sh 0.3)"
+          grep -qx 'prerelease=false' <<< "$(bin/release-status.sh 1.0)"
+          grep -qx 'forja_status=stable' <<< "$(bin/release-status.sh 1.0)"
+          grep -qx 'forja_status=stable' <<< "$(bin/release-status.sh 1.1)"
           if bin/release-status.sh 0.2-beta > /dev/null 2>&1; then
             echo "0.2-beta must be rejected"
             exit 1
           fi
 
+      - name: Test the release checks without publishing
+        run: Test/release/release-check-test.sh
+
       # make package also runs bin/check-package.sh on the ZIP
       - name: Build and check the package
         run: |
-          make package VERSION=0.4
-          unzip -l dist/MultiCompany-0.4.zip
+          VERSION="$(sed -n 's/^version = //p' facturascripts.ini)"
+          make package VERSION="$VERSION"
+          unzip -l "dist/MultiCompany-$VERSION.zip"
           # the check must refuse a package that ships demo code
-          cp dist/MultiCompany-0.4.zip /tmp/bad.zip
+          cp "dist/MultiCompany-$VERSION.zip" /tmp/bad.zip
           mkdir -p /tmp/bad/MultiCompany/Controller && touch /tmp/bad/MultiCompany/Controller/DemoLogin.php
           (cd /tmp/bad && zip -q /tmp/bad.zip MultiCompany/Controller/DemoLogin.php)
-          if sh bin/check-package.sh /tmp/bad.zip 0.4; then
+          if sh bin/check-package.sh /tmp/bad.zip "$VERSION"; then
             echo "check-package.sh accepted demo code"
             exit 1
           fi
