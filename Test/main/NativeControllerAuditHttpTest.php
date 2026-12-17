@@ -53,6 +53,16 @@ final class NativeControllerAuditHttpTest extends TestCase
      */
     private const AMOUNTS = ['own' => 24680.13, 'foreign' => 97531.86];
 
+    /**
+     * Core bugs, not MultiCompany's: recorded in the matrix as known instead of
+     * failing the audit, only with this exact message and only without a record
+     * (code). Exporting a document page with no document to XLS passes the
+     * empty document's null description as a sheet name (XLSExport.php:78).
+     */
+    private const KNOWN_CORE_ERRORS = [
+        'XLSExport::getSheetName(): Argument #1 ($title) must be of type string, null given',
+    ];
+
     /** Output that means the request failed instead of being answered or refused. */
     private const ERRORS = [
         'Fatal error', 'Uncaught ', 'Stack trace:', 'SQLSTATE[', 'error in your SQL syntax',
@@ -216,7 +226,7 @@ final class NativeControllerAuditHttpTest extends TestCase
         }
         $row = [
             'policy' => $policy, 'status' => 0, 'own' => false, 'ownAmount' => false, 'ownExports' => [],
-            'requests' => 0, 'tabs' => [], 'leaks' => [], 'errors' => [], 'unexpected' => [],
+            'requests' => 0, 'tabs' => [], 'leaks' => [], 'errors' => [], 'unexpected' => [], 'knownCoreErrors' => [],
         ];
         $paths = ['/' . $controller];
         $foreign = [];
@@ -322,10 +332,18 @@ final class NativeControllerAuditHttpTest extends TestCase
         $request = $path . (empty($post) ? '' : ' ' . json_encode($post));
         $body = $this->readableBody($response['body']);
 
-        if ($response['status'] >= 500 || 0 === $response['status']) {
+        $known = false;
+        foreach (self::KNOWN_CORE_ERRORS as $message) {
+            if (false === str_contains($path, 'code=') && false !== strpos($body, $message)) {
+                $row['knownCoreErrors'][] = $response['status'] . ' ' . $request;
+                $known = true;
+            }
+        }
+        // a known core error is still searched for leaks below
+        if (false === $known && ($response['status'] >= 500 || 0 === $response['status'])) {
             $row['errors'][] = 'status ' . $response['status'] . ' in ' . $request;
         }
-        foreach (self::ERRORS as $error) {
+        foreach ($known ? [] : self::ERRORS as $error) {
             if (false !== stripos($body, $error)) {
                 $row['errors'][] = $error . ' in ' . $request . ' near ' . $this->near($body, stripos($body, $error));
             }

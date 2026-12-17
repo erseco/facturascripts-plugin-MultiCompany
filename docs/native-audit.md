@@ -53,6 +53,23 @@ debería recibir.
   empresa y a una compartida. Un valor de otra empresa en cualquiera de los dos
   se deniega (403); el propio en ambos abre.
 
+### Errores conocidos del núcleo
+
+La comprobación de errores encontró un fallo del núcleo, no de MultiCompany.
+Exportar a XLS una pestaña de `EditFacturaCliente` o `EditFacturaProveedor`
+sin documento (sin `code`) responde 500. El núcleo pasa la descripción del
+documento vacío, que es `null`, como nombre de hoja:
+
+```text
+TypeError: XLSExport::getSheetName(): Argument #1 ($title) must be of type string, null given
+(Core/Lib/Export/XLSExport.php:78)
+```
+
+La respuesta falla antes de enviar datos. La auditoría registra esas peticiones
+en `knownCoreErrors` en lugar de dar la prueba por fallida, pero solo con ese
+mensaje exacto y sin `code`. También busca fugas en ellas. Cualquier otro 500
+hace fallar la prueba.
+
 ### Qué no cubre
 
 - No se piden `Cron`, `Deploy`, `Installer`, `Login`, `Updater`, `Wizard` ni
