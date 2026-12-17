@@ -20,6 +20,7 @@ use FacturaScripts\Dinamic\Model\Subcuenta;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyContext;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyScope;
 use FacturaScripts\Plugins\MultiCompany\Lib\ExportManager;
+use FacturaScripts\Plugins\MultiCompany\Lib\MenuManager;
 use FacturaScripts\Plugins\MultiCompany\Lib\Widget\WidgetSubcuenta;
 use PHPUnit\Framework\TestCase;
 
@@ -29,6 +30,7 @@ use PHPUnit\Framework\TestCase;
  */
 final class CompanyOptionsTest extends TestCase
 {
+    use DocumentFixtures;
     use MultiCompanyFixtures;
 
     protected function setUp(): void
@@ -57,11 +59,16 @@ final class CompanyOptionsTest extends TestCase
             ['code' => (string)$other->idempresa, 'description' => $other->nombre],
         ]);
         $view->addFilterSelect('status', 'status', 'editable', ['1' => 'yes', '0' => 'no']);
+        // ListProducto filters stock by stocks.codalmacen
+        $view->addFilterSelect('stockalmacen', 'warehouse', 'stocks.codalmacen', Almacenes::codeModel());
         CompanyScope::prepareViews(['ListFacturaCliente' => $view], 'ListFacturaCliente');
 
         $warehouses = array_column(array_map('get_object_vars', $view->filters['codalmacen']->values), 'code');
         self::assertContains($ownWarehouse->codalmacen, $warehouses);
         self::assertNotContains($otherWarehouse->codalmacen, $warehouses);
+        $stock = array_column(array_map('get_object_vars', $view->filters['stockalmacen']->values), 'code');
+        self::assertContains($ownWarehouse->codalmacen, $stock);
+        self::assertNotContains($otherWarehouse->codalmacen, $stock);
         self::assertSame([(string)$own->idempresa], array_column($view->filters['idempresa']->values, 'code'));
         // filters on other fields are untouched
         self::assertCount(2, $view->filters['status']->values);
@@ -121,6 +128,29 @@ final class CompanyOptionsTest extends TestCase
         $formats = $ids($manager->getFormats($model));
         self::assertContains((int)$ownFormat->id, $formats);
         self::assertNotContains((int)$otherFormat->id, $formats);
+    }
+
+    /** The menu, and whatever reads it, leaves out the pages a restricted user would be denied. */
+    public function testMenuOffersOnlyPagesTheUserCanOpen(): void
+    {
+        $company = $this->createCompany('MOG');
+        $pages = ['ListFacturaCliente', 'ListCliente', 'ListUser', 'EditSettings', 'MegaSearch'];
+        $user = $this->createFullAccessUser([(int)$company->idempresa], $pages);
+        $access = new \ReflectionMethod(MenuManager::class, 'getUserAccess');
+
+        $offered = $access->invoke(new MenuManager(), $user);
+        self::assertContains('ListFacturaCliente', $offered);
+        self::assertContains('ListCliente', $offered);
+        foreach (['ListUser', 'EditSettings', 'MegaSearch'] as $page) {
+            self::assertNotContains($page, $offered, $page . ' is denied by MultiCompany');
+        }
+
+        $admin = $this->createAdminUser();
+        self::assertSame(
+            (new \ReflectionMethod(\FacturaScripts\Core\Lib\MenuManager::class, 'getUserAccess'))
+                ->invoke(new \FacturaScripts\Core\Lib\MenuManager(), $admin),
+            $access->invoke(new MenuManager(), $admin)
+        );
     }
 
     private function createExerciseWithSubaccount(Empresa $company, string $description): Ejercicio

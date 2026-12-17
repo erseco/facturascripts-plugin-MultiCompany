@@ -114,14 +114,16 @@ final class CompanyScope
         }
 
         foreach ($view->filters as $filter) {
-            $table = self::OWNED_OPTIONS[$filter->field ?? ''] ?? null;
+            // a field can carry its table: stocks.codalmacen
+            $column = substr((string)strrchr('.' . ($filter->field ?? ''), '.'), 1);
+            $table = self::OWNED_OPTIONS[$column] ?? null;
             if (null === $table || false === $filter instanceof SelectFilter) {
                 continue;
             }
 
             $allowed = 'empresas' === $table ? [(string)$companyId] : array_map('strval', array_column(
-                DbQuery::table($table)->select($filter->field)->whereEq('idempresa', $companyId)->get(),
-                $filter->field
+                DbQuery::table($table)->select($column)->whereEq('idempresa', $companyId)->get(),
+                $column
             ));
             $kept = [];
             foreach ($filter->values as $key => $data) {

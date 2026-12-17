@@ -119,7 +119,11 @@ final class ScheduledTaskContextTest extends TestCase
 
         CompanyContext::runFor($first, function () use ($foreign) {
             $foreign->observaciones = 'changed by a task of another company';
-            self::assertFalse($foreign->save());
+            try {
+                self::assertFalse($foreign->save());
+            } catch (\FacturaScripts\Core\KernelException $exception) {
+                // the guard refuses the write as it does in the web
+            }
         });
         self::assertNotSame('changed by a task of another company', FacturaCliente::find($foreign->idfactura)->observaciones);
     }
