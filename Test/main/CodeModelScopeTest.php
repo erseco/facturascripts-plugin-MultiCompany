@@ -111,7 +111,10 @@ final class CodeModelScopeTest extends TestCase
     private function createWarehouse(Empresa $company): Almacen
     {
         $warehouse = new Almacen();
-        $warehouse->codalmacen = 'K' . random_int(100, 999);
+        // a random code may already exist: saving it again would move that warehouse
+        do {
+            $warehouse->codalmacen = 'K' . random_int(100, 999);
+        } while (null !== Almacen::find($warehouse->codalmacen));
         $warehouse->nombre = 'CodeModel warehouse ' . $company->idempresa;
         $warehouse->idempresa = $company->idempresa;
         self::assertTrue($warehouse->save());

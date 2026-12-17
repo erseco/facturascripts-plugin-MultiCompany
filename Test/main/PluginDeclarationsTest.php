@@ -427,7 +427,9 @@ final class PluginDeclarationsTest extends TestCase
     private function exercise(int $companyId, int $year = 2090): string
     {
         $exercise = new Ejercicio();
-        $exercise->codejercicio = 'T' . random_int(100, 999);
+        do {
+            $exercise->codejercicio = 'T' . random_int(100, 999);
+        } while (null !== Ejercicio::find($exercise->codejercicio));
         $exercise->idempresa = $companyId;
         $exercise->nombre = 'MultiCompany test ' . $exercise->codejercicio;
         $exercise->fechainicio = '01-01-' . $year;
