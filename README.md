@@ -525,19 +525,13 @@ Un push a `main` solo ejecuta las comprobaciones.
 
 ![Playground de FacturaScripts con MultiCompany](.github/screenshot-playground.png)
 
-El [blueprint](blueprint.json) carga el archivo del repositorio, con el
-aprovisionador de demo. Tras iniciar sesión, el selector permite cambiar
-de empresa y probar distintas cuentas. El ZIP de producción excluye el
-aprovisionador.
-
-Un segundo blueprint, **experimental**,
-[blueprint-ecosystem.json](blueprint-ecosystem.json), carga además
-ServiceRenewals, ModelosIGIC, QuickCreate y CommandPalette desde sus ramas
-`main`. No es un entorno integrado validado: esas ramas aún no incluyen su
-integración con MultiCompany, y ServiceRenewals, ModelosIGIC y QuickCreate
-todavía no se ciñen a la empresa activa. Sirve para explorar, no como
-demostración de una versión:
-[probar con los plugins hermanos (experimental)](https://erseco.github.io/facturascripts-playground/?blueprint=https%3A%2F%2Fraw.githubusercontent.com%2Ferseco%2Ffacturascripts-plugin-MultiCompany%2Frefs%2Fheads%2Fmain%2Fblueprint-ecosystem.json).
+Elige [solo MultiCompany](blueprint.json) o
+[MultiCompany con cuatro complementos](blueprint-ecosystem.json).
+Ambas demos fijan por commit los ZIP de código fuente y preparan el mismo
+juego de datos ficticios. El ZIP de producción excluye el aprovisionamiento.
+Las revisiones incluidas son candidatas en evaluación. Comprueba los
+[enlaces de prueba y la matriz de compatibilidad](docs/demo.md) antes
+de combinar versiones publicadas por separado.
 
 ## Limitaciones conocidas
 
@@ -559,17 +553,15 @@ demostración de una versión:
   administración: muestra a los administradores resultados de todas las
   empresas, como el resto de la administración global, y no está disponible
   para los demás usuarios.
-- Las tareas programadas de otros plugins (por ejemplo, las renovaciones) se
-  ejecutan sin empresa seleccionada y crean sus documentos en la empresa
-  predeterminada, como en el núcleo.
 - Los controladores no incluidos en la política explícita se bloquean a no
   administradores. Los plugins de terceros pueden declarar sus modelos,
   controladores y acciones en un archivo `multicompany.json`.
 - Los controladores globales (por ejemplo el panel de inicio o los informes
   contables agregados) no están acotados por empresa; para usuarios no
   administradores se redirigen a una página segura.
-- Las tareas de cron y los procesos CLI no tienen sesión de navegador: operan
-  globalmente, como en el núcleo.
+- Cron y CLI se ejecutan sin sesión de navegador. Cada tarea debe determinar
+  la empresa con sus propios datos. La revisión de ServiceRenewals incluida
+  en la demo lo hace a partir de la renovación.
 - El núcleo mantiene una única `logkey` por usuario: iniciar sesión en otro
   navegador invalida la sesión anterior. MultiCompany respeta ese
   comportamiento y no comparte la selección entre sesiones.

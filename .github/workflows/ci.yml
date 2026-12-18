@@ -17,7 +17,9 @@ jobs:
 
     steps:
       - name: Checkout plugin
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Remove plugin mount and demo setup from docker-compose.yml
         run: |
@@ -100,12 +102,13 @@ jobs:
 
     steps:
       - name: Checkout plugin
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           path: plugin
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: ${{ matrix.php-version }}
           extensions: gd, mbstring, intl, curl, dom, json, pdo, mysql, xml, zip, soap, sqlite3
@@ -198,7 +201,7 @@ jobs:
 
       - name: Upload coverage to Codecov
         if: ${{ matrix.php-version == '8.3' }}
-        uses: codecov/codecov-action@v7
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
         with:
           use_oidc: true
           working-directory: plugin
@@ -216,12 +219,13 @@ jobs:
 
     steps:
       - name: Checkout plugin
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           path: plugin
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: '8.4'
           extensions: gd, mbstring, intl, curl, dom, json, pdo, pdo_sqlite, sqlite3, xml, zip, soap
@@ -298,10 +302,12 @@ jobs:
 
     steps:
       - name: Checkout plugin
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '20'
 
@@ -346,9 +352,19 @@ jobs:
           FS_BASE_URL: http://localhost:8080
         run: make test-e2e
 
+      - name: Run Playwright with the pinned sibling plugins
+        env:
+          FS_BASE_URL: http://localhost:8080
+          MC_E2E_SUITE: ecosystem
+        run: |
+          docker compose exec -T facturascripts sh -c \
+            'cd /var/www/html && php84 Plugins/MultiCompany/docker/setup-multicompany.php --ecosystem'
+          cd Test/e2e
+          npx playwright test
+
       - name: Upload Playwright artifacts on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: playwright-artifacts
           path: |
@@ -370,7 +386,9 @@ jobs:
 
     steps:
       - name: Checkout plugin
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Build and extract the package
         run: |
@@ -478,7 +496,9 @@ jobs:
 
     steps:
       - name: Checkout plugin
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Validate blueprint against the official schema
         run: |
@@ -486,10 +506,20 @@ jobs:
           curl -sSLo /tmp/blueprint-schema.json \
             https://raw.githubusercontent.com/erseco/facturascripts-playground/main/assets/blueprints/blueprint-schema.json
           python3 - <<'EOF'
-          import json, jsonschema
+          import json, jsonschema, re
           schema = json.load(open('/tmp/blueprint-schema.json'))
+          archive = r'https://github\.com/erseco/facturascripts-plugin-([A-Za-z]+)/archive/[0-9a-f]{40}\.zip'
           for name in ('blueprint.json', 'blueprint-ecosystem.json'):
-              jsonschema.validate(json.load(open(name)), schema)
+              blueprint = json.load(open(name))
+              jsonschema.validate(blueprint, schema)
+              plugins = blueprint['plugins']
+              assert all(re.fullmatch(archive, url) for url in plugins), name
+              assert plugins[0] == json.load(open('blueprint.json'))['plugins'][0]
+              assert 'seed' not in blueprint, 'DemoData owns the fixtures'
+              expected = ['MultiCompany']
+              if name == 'blueprint-ecosystem.json':
+                  expected.extend(['ServiceRenewals', 'ModelosIGIC', 'QuickCreate', 'CommandPalette'])
+              assert [re.fullmatch(archive, url)[1] for url in plugins] == expected, name
           print('blueprints are valid')
           EOF
 

@@ -217,6 +217,24 @@ independientes y se validaron las cuatro juntas sobre 2026.8 en Docker.
   Son propuestas independientes. Las pruebas habituales usan el núcleo
   oficial sin esos cambios.
 
+### Dos Playground con revisiones fijas
+
+La revisión `957c295` contiene los [dos enlaces y las instrucciones](demo.md).
+Con el [Playground 231](https://github.com/erseco/facturascripts-playground/pull/231)
+se restauran los complementos después de recargar una base persistida. Antes
+se conservaban sus datos, pero el selector respondía con 404. En el repositorio
+del Playground pasaron 634 pruebas, 99,58 % de líneas, 14 casos de navegador
+y la [CI](https://github.com/erseco/facturascripts-playground/actions/runs/50290908213).
+Chromium abrió las dos URL remotas de estos JSON en la vista previa y conservó
+una nueva asociación al reiniciar PHP y recargar la página (2 casos en 1 min
+18 s). Una recarga forzada inmediata puede adelantarse a la escritura diferida
+de IndexedDB. El reinicio con OPcache sí espera a que termine el guardado.
+
+En `bcf1acc` pasaron también las pruebas de navegador del 425 y de
+renovaciones. En Docker se comprobó en la base de datos que los ejercicios,
+los almacenes y los documentos son de la misma empresa y que guardar desde
+una pestaña antigua no genera otro borrador del 425.
+
 ## Decisiones y tareas pendientes
 
 El aviso del núcleo ya cubre los selectores anteriores a 2026.7. Véase la
@@ -224,6 +242,9 @@ El aviso del núcleo ya cubre los selectores anteriores a 2026.7. Véase la
 avisos del plugin figuran publicados sin identificador CVE en la API.
 La API consultada no acredita si hay solicitudes pendientes.
 
-1. Fijar revisiones de las dos demostraciones en el esquema de FacturaScripts.
-2. Probar ambas demos, instalaciones y actualizaciones antes de recomendar 1.0.
-   Registrar las pruebas y enlaces a PR a medida que se completen.
+1. La primera alta de producto de una instalación vacía en `bcf1acc` intenta
+   crear la tabla de atributos dentro de una transacción. Preparar las
+   dependencias nativas antes del alta y probar la actualización desde los
+   ZIP publicados de 0.5 y 0.6.
+2. Cerrar la revisión de compatibilidad y las instrucciones de publicación.
+3. Repetir ambas demos con el código final y las pruebas de aceptación.
