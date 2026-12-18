@@ -56,7 +56,8 @@ sigue siendo `multicompany.json` v1. El plugin no añade dependencias externas.
 | Preparación de dependencias de la primera alta | 66 | 6776 | 123 | 16 | 7 | 4 | 2 | 127 | 133861 |
 | Revisión estática y preparación de vistas | 66 | 6793 | 123 | 16 | 7 | 4 | 2 | 127 | 134147 |
 | Protección del inventario y primera verificación del flujo | 66 | 6846 | 123 | 16 | 7 | 4 | 2 | 129 | 134926 |
-| Candidata 1.0 con guía y selector móvil | 66 | 6846 | 123 | 16 | 7 | 4 | 2 | 129 | 129474 |
+| Candidata inicial con guía y selector móvil | 66 | 6846 | 123 | 16 | 7 | 4 | 2 | 129 | 129474 |
+| 1.0 con los pasos del asistente | 66 | 6846 | 123 | 16 | 7 | 4 | 2 | 129 | 129586 |
 
 SHA-256 del publicado `eee86514689ae80f955f4f3b7e853dbb731159ca8d37c8044ce4a0c8ed5b9d8d`.
 Dos compilaciones en husos distintos dieron el mismo ZIP. Comparados los 78
@@ -434,6 +435,47 @@ matriz de la guía. Se repitió la descarga del canal estable de FacturaScripts
 y se obtuvo el mismo ZIP 2026.8, con SHA-256
 `2f81209b39fba92eee5c64d17c07b5c5f3af8f0e2c462d96bc8f6b954a65da47`.
 
+### Instalación por un usuario y primera factura
+
+La [CI del PR 16](https://github.com/erseco/facturascripts-plugin-MultiCompany/actions/runs/50304492028)
+pasó con 254 casos y 9.667 aserciones HTTP en Docker (664 s), 23 + 6
+escenarios en Chromium (132 y 47 s), SQLite (77 s) y 92,73 % en PHP 8.3
+con MySQL y el desarrollo `5073ee9` (229 s).
+
+En la [primera ejecución del PR 17](https://github.com/erseco/facturascripts-plugin-MultiCompany/actions/runs/50306131607),
+`859b2ea`, el trabajo de cobertura ya incluye todo el directorio de modelos
+de producción. Se cubrieron 1.617 de 1.743 líneas (92,77 %, 328 s). Pasaron
+las 254 pruebas de Docker (9.667 aserciones, 460 s), 23 + 6 escenarios
+(99 y 32 s) y SQLite (89 s, 200 pruebas, 1.873 aserciones y 54 omisiones
+HTTP). El SHA-256 de Linux coincidió con el ZIP de 129.474 bytes.
+En la ejecución local de los 254 casos sobre MariaDB y `5073ee9` se
+verificaron 9.681 aserciones. La revisión de 95 controladores hizo 3.342
+peticiones y confirmó las cuatro excepciones de XLS ya documentadas.
+
+Al ensayar una primera venta en una base mínima por consola faltaba la
+tabla de secuencias. El último paso de `Wizard` prepara esos modelos. Se
+completó el asistente en Chromium con bases independientes en 2026.7,
+2026.8 y `5073ee9`. En las tres se instaló el ZIP sin datos de demo, se
+creó un rol de facturación y se guardó una primera venta y una compra.
+Se repitió la prueba de recuperación de vínculos en una actualización
+de 0.6 a 1.0 sobre 2026.8. Se conservaron los seis vínculos de la primera
+empresa y la segunda quedó con los tres elegidos. No había cuentas de demo.
+
+El ZIP revisado modifica solo `README.md` y `CHANGELOG.md` para indicar
+que se debe terminar el asistente. Ocupa 129.586 bytes y su SHA-256 es
+`46d4e3bbf2c497bc3853a8d856ca3e2ea0e881cbb311abdd5a12dc41a5ce21a4`.
+Se repitieron las 18 rutas de la matriz anterior. Se desplegó este ZIP en las
+tres instalaciones del asistente y se cotejaron los 92 archivos de cada una.
+Se emitieron las ventas, se registraron los cobros y pagos y se comprobaron
+los seis PDF. Las facturas, los recibos y los doce asientos son de la misma
+empresa en cada instalación. El debe y el haber se equilibran en 14,52 para
+la venta y su cobro y en 24,20 para la compra y su pago.
+
+Los [enlaces de la candidata](demo.md) se fijan en el JSON de `11a2527`
+con el plugin en `b425429470399967bd7e87e97f5320581d043ab4`. Las propuestas
+[2113, 2114 y 2115](upstream-proposals.md) se probaron aparte. Los paquetes
+oficiales no necesitan esos cambios.
+
 ## Decisiones y tareas pendientes
 
 El aviso del núcleo ya cubre los selectores anteriores a 2026.7. Véase la
@@ -441,7 +483,9 @@ El aviso del núcleo ya cubre los selectores anteriores a 2026.7. Véase la
 avisos del plugin figuran publicados sin identificador CVE en la API.
 La API consultada no acredita si hay solicitudes pendientes.
 
-1. Comprobar la CI del PR de integración y cotejar el SHA-256 de Linux.
+1. Cotejar la última ejecución del [PR 17](https://github.com/erseco/facturascripts-plugin-MultiCompany/pull/17),
+   el ZIP de Linux y los enlaces de las demos con la revisión de la guía.
+   El resultado de la comprobación del último commit se registra en el PR.
 2. Cuando el Playground incorpore el PR 231, volver a probar la persistencia
    en la dirección estable antes de retirar los enlaces de vista previa.
 3. Obtener autorización para integrar. Esperar a la CI de `main` y comprobar

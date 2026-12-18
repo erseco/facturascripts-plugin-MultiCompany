@@ -1,7 +1,7 @@
 # Prueba MultiCompany en el navegador
 
-- [Abrir solo MultiCompany](https://b656762d.facturascripts-playground.pages.dev/?blueprint=https%3A%2F%2Fraw.githubusercontent.com%2Ferseco%2Ffacturascripts-plugin-MultiCompany%2F6601c80d0166f76578cb4bf0fca478d8aad0a323%2Fblueprint.json)
-- [Abrir MultiCompany con cuatro complementos](https://b656762d.facturascripts-playground.pages.dev/?blueprint=https%3A%2F%2Fraw.githubusercontent.com%2Ferseco%2Ffacturascripts-plugin-MultiCompany%2F6601c80d0166f76578cb4bf0fca478d8aad0a323%2Fblueprint-ecosystem.json)
+- [Abrir solo MultiCompany](https://b656762d.facturascripts-playground.pages.dev/?blueprint=https%3A%2F%2Fraw.githubusercontent.com%2Ferseco%2Ffacturascripts-plugin-MultiCompany%2F11a2527221d2ff10a0a13446173beea45936b640%2Fblueprint.json)
+- [Abrir MultiCompany con cuatro complementos](https://b656762d.facturascripts-playground.pages.dev/?blueprint=https%3A%2F%2Fraw.githubusercontent.com%2Ferseco%2Ffacturascripts-plugin-MultiCompany%2F11a2527221d2ff10a0a13446173beea45936b640%2Fblueprint-ecosystem.json)
 
 Son vistas previas para evaluar estas revisiones antes de su publicación.
 Los dos enlaces usan el [Playground con restauración de complementos](https://github.com/erseco/facturascripts-playground/pull/231)
@@ -67,7 +67,7 @@ reinicia el entorno.
 
 | Complemento | Revisión | Comprobación |
 |---|---|---|
-| MultiCompany | [3c372db](https://github.com/erseco/facturascripts-plugin-MultiCompany/commit/3c372db091d4fbc6b7cfe86dca5c7b0fd166f866) | Cambiar de empresa, consultar y vincular fichas |
+| MultiCompany | [b425429](https://github.com/erseco/facturascripts-plugin-MultiCompany/commit/b425429470399967bd7e87e97f5320581d043ab4) | Cambiar de empresa, consultar y vincular fichas |
 | CommandPalette | [2a11377](https://github.com/erseco/facturascripts-plugin-CommandPalette/pull/18) | Mostrar «Nuevo Producto» y respetar los permisos del menú |
 | QuickCreate | [4d52229](https://github.com/erseco/facturascripts-plugin-QuickCreate/pull/24) | Crear un producto desde una factura y una subcuenta en el ejercicio seleccionado |
 | ServiceRenewals | [682ad68](https://github.com/erseco/facturascripts-plugin-ServiceRenewals/pull/16) | Crear una renovación y generar su presupuesto en la misma empresa |
