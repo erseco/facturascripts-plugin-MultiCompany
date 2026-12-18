@@ -1,4 +1,12 @@
 {
+    "multicompany-catalog-all": "Ver catálogo completo",
+    "multicompany-catalog-current": "Volver a mi empresa",
+    "multicompany-catalog-error": "No se pudo guardar la asociación con la empresa.",
+    "multicompany-catalog-in-use": "Otra empresa utiliza esta ficha. Puedes desvincularla de la empresa activa sin borrarla.",
+    "multicompany-catalog-link": "Vincular a esta empresa",
+    "multicompany-catalog-unlink": "Desvincular de esta empresa",
+    "multicompany-linked": "La ficha se ha añadido al catálogo de la empresa activa.",
+    "multicompany-unlinked": "La ficha se conserva en el catálogo completo.",
     "access": "Acceso",
     "accounting-report-note": "Resumen de gestión acotado a la empresa activa y al ejercicio. No son cuentas anuales oficiales ni una declaración fiscal.",
     "assign-all-companies": "Asignar todas las empresas",

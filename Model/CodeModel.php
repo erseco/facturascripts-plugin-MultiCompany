@@ -12,6 +12,7 @@ use FacturaScripts\Core\DbQuery;
 use FacturaScripts\Core\Model\CodeModel as CoreCodeModel;
 use FacturaScripts\Core\Session;
 use FacturaScripts\Core\Where;
+use FacturaScripts\Plugins\MultiCompany\Lib\Catalog;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyContext;
 use FacturaScripts\Plugins\MultiCompany\Lib\ControllerPolicy;
 
@@ -22,11 +23,15 @@ use FacturaScripts\Plugins\MultiCompany\Lib\ControllerPolicy;
  * Tables with an idempresa column are filtered directly; tables owned through
  * their fiscal year (accounts, subaccounts) through the company's exercises.
  * The company list of a business screen holds only the active company, so
- * new records start in it. Shared master data (customers, suppliers,
- * products) and administrative tables are left untouched.
+ * new records start in it. Catalog choices follow explicit associations.
  */
 class CodeModel extends CoreCodeModel
 {
+    private const CATALOG = [
+        'clientes' => 'codcliente', 'proveedores' => 'codproveedor',
+        'productos' => 'idproducto', 'variantes' => 'idproducto',
+    ];
+
     private const EXEMPT_TABLES = [
         'attached_files',
         'multicompany_user_company',
@@ -49,6 +54,14 @@ class CodeModel extends CoreCodeModel
         bool $addEmpty = true,
         array $where = []
     ): array {
+        // Core ignores $where when all() receives a model name. Use its table and native columns.
+        if (self::isCatalogModel($tableName) && null !== self::activeCompanyForScoping()) {
+            $class = self::MODEL_NAMESPACE . $tableName;
+            $model = new $class();
+            $tableName = $class::tableName();
+            $fieldCode = $fieldCode ?: $class::primaryColumn();
+            $fieldDescription = $model->primaryDescriptionColumn();
+        }
         return parent::all($tableName, $fieldCode, $fieldDescription, $addEmpty, self::scopeWhere($tableName, $where));
     }
 
@@ -59,25 +72,39 @@ class CodeModel extends CoreCodeModel
         string $query,
         array $where = []
     ): array {
-        return parent::search($tableName, $fieldCode, $fieldDescription, $query, self::scopeWhere($tableName, $where));
+        // Customer, supplier and variant searches go through their own codeModelSearch().
+        $source = 'Producto' === $tableName ? 'productos' : $tableName;
+        return parent::search($tableName, $fieldCode, $fieldDescription, $query, self::scopeWhere($source, $where));
     }
 
     public function get(string $tableName, string $fieldCode, $code, string $fieldDescription)
     {
         $companyId = self::activeCompanyForScoping();
+        $source = $tableName;
+        $field = $fieldCode;
+        if (null !== $companyId && self::isCatalogModel($tableName)) {
+            $class = self::MODEL_NAMESPACE . $tableName;
+            $source = $class::tableName();
+            $field = $fieldCode ?: $class::primaryColumn();
+        }
         if (
             null !== $companyId
             && is_scalar($code)
-            && '' !== self::companyColumn($tableName)
-            && 1 === preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $fieldCode)
+            && (isset(self::CATALOG[$source]) || '' !== self::companyColumn($source))
+            && 1 === preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $field)
         ) {
-            $where = self::scopeWhere($tableName, [Where::eq($fieldCode, $code)]);
-            if (0 === DbQuery::table($tableName)->where($where)->count()) {
+            $where = self::scopeWhere($source, [Where::eq($field, $code)]);
+            if (0 === DbQuery::table($source)->where($where)->count()) {
                 return new static();
             }
         }
 
         return parent::get($tableName, $fieldCode, $code, $fieldDescription);
+    }
+
+    private static function isCatalogModel(string $name): bool
+    {
+        return isset(Catalog::KEYS[$name]) || 'Variante' === $name;
     }
 
     private static function activeCompanyForScoping(): ?int
@@ -100,6 +127,10 @@ class CodeModel extends CoreCodeModel
     private static function scopeWhere(string $tableName, array $where): array
     {
         $companyId = self::activeCompanyForScoping();
+        if (null !== $companyId && isset(self::CATALOG[$tableName])) {
+            $where[] = Catalog::condition(self::CATALOG[$tableName], $companyId);
+            return $where;
+        }
         $column = self::companyColumn($tableName);
         if (null === $companyId || '' === $column) {
             return $where;

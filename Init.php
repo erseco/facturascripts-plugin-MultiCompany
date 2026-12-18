@@ -14,6 +14,7 @@ namespace FacturaScripts\Plugins\MultiCompany;
 
 use FacturaScripts\Core\Base\DataBase;
 use FacturaScripts\Core\Cache;
+use FacturaScripts\Core\DbUpdater;
 use FacturaScripts\Core\Html;
 use FacturaScripts\Core\Session;
 use FacturaScripts\Core\Template\InitClass;
@@ -23,6 +24,7 @@ use FacturaScripts\Plugins\MultiCompany\Extension\Controller\EditEmpresa as Edit
 use FacturaScripts\Plugins\MultiCompany\Extension\Controller\EditUser as EditUserExtension;
 use FacturaScripts\Plugins\MultiCompany\Extension\Controller\ListController as ListControllerExtension;
 use FacturaScripts\Plugins\MultiCompany\Extension\Model\Empresa as EmpresaExtension;
+use FacturaScripts\Plugins\MultiCompany\Lib\Catalog;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyBranding;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyCatalog;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyContext;
@@ -124,6 +126,14 @@ class Init extends InitClass
             $class = '\\FacturaScripts\\Dinamic\\Model\\MultiCompanyUserCompany';
             if (class_exists($class)) {
                 new $class();
+                // Create the referenced tables first, including on an empty installation.
+                new \FacturaScripts\Dinamic\Model\Cliente();
+                new \FacturaScripts\Dinamic\Model\Proveedor();
+                new \FacturaScripts\Dinamic\Model\Producto();
+                if (!DbUpdater::createOrUpdateTable(Catalog::TABLE)) {
+                    PluginState::markError('multicompany-catalog-error');
+                    return;
+                }
             }
         } catch (\Throwable $exception) {
             // do not hide the failure: the gate will fail closed below

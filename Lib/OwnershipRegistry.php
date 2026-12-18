@@ -123,7 +123,7 @@ final class OwnershipRegistry
             in_array($tableName, ['empresas', 'users', 'pages', 'pages_options', 'roles', 'roles_access',
             'roles_users', 'settings', 'api_keys', 'api_access', 'attached_files', 'cron_jobs',
             'email_notifications', 'emails_sent', 'log_messages', 'multicompany_user_company',
-            'multicompany_demo'], true)
+            'multicompany_demo', Catalog::TABLE], true)
         ) {
             return self::ADMIN;
         }

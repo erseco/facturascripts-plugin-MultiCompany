@@ -1,4 +1,12 @@
 {
+    "multicompany-catalog-all": "Show full catalog",
+    "multicompany-catalog-current": "Back to my company",
+    "multicompany-catalog-error": "Could not save the company association.",
+    "multicompany-catalog-in-use": "Another company uses this record. You can unlink it from the current company without deleting it.",
+    "multicompany-catalog-link": "Link to this company",
+    "multicompany-catalog-unlink": "Unlink from this company",
+    "multicompany-linked": "Added the record to the active company's catalog.",
+    "multicompany-unlinked": "The record remains available in the full catalog.",
     "access": "Access",
     "accounting-report-note": "Management summary scoped to the active company and fiscal year. It is not an official annual account or tax filing.",
     "assign-all-companies": "Assign all companies",

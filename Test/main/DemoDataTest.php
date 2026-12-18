@@ -8,12 +8,14 @@
 
 namespace FacturaScripts\Test\Plugins;
 
+use FacturaScripts\Core\DbQuery;
 use FacturaScripts\Dinamic\Model\AttachedFile;
 use FacturaScripts\Dinamic\Model\Empresa;
 use FacturaScripts\Dinamic\Model\MultiCompanyDemoRecord;
 use FacturaScripts\Dinamic\Model\Role;
 use FacturaScripts\Dinamic\Model\RoleAccess;
 use FacturaScripts\Dinamic\Model\User;
+use FacturaScripts\Plugins\MultiCompany\Lib\Catalog;
 use FacturaScripts\Plugins\MultiCompany\Lib\DemoData;
 use PHPUnit\Framework\TestCase;
 
@@ -88,6 +90,20 @@ final class DemoDataTest extends TestCase
             'assignments are not idempotent'
         );
         self::assertSame($registryEntries, MultiCompanyDemoRecord::count(), 'registry is not idempotent');
+
+        $catalog = ['customer' => 'codcliente', 'supplier' => 'codproveedor', 'product' => 'idproducto'];
+        foreach ($catalog as $type => $key) {
+            $shared = MultiCompanyDemoRecord::findRecord($type, 'demo');
+            self::assertSame(4, DbQuery::table(Catalog::TABLE)->whereEq($key, $shared->idrecord)->count());
+            foreach (['atlantico', 'base', 'norte', 'teide'] as $name) {
+                $company = MultiCompanyDemoRecord::findRecord('company', $name);
+                $record = MultiCompanyDemoRecord::findRecord($type, $name);
+                self::assertNotNull($record);
+                $links = DbQuery::table(Catalog::TABLE)->whereEq($key, $record->idrecord)->get();
+                self::assertCount(1, $links);
+                self::assertSame((int)$company->idrecord, (int)$links[0]['idempresa']);
+            }
+        }
 
         $realCompany = new Empresa();
         $realCompany->load((int)$companySnapshot['idempresa']);

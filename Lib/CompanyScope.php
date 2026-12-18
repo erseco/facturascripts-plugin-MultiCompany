@@ -71,10 +71,10 @@ final class CompanyScope
         return $shared ? ' · ' . Tools::trans('multicompany-shared-data') : '';
     }
 
-    public static function prepareViews(array $views, string $activeTab): void
+    public static function prepareViews(array $views, string $activeTab, bool $fullCatalog = false): void
     {
         foreach ($views as $name => $view) {
-            if (false === self::prepareView($view)) {
+            if (false === self::prepareView($view, $fullCatalog && $name === array_key_first($views))) {
                 $view->settings['active'] = false;
                 if ($name === $activeTab) {
                     throw new KernelException('AccessDenied', Tools::trans('multicompany-tab-unavailable'));
@@ -142,7 +142,7 @@ final class CompanyScope
      *
      * @param mixed $view
      */
-    public static function prepareView($view): bool
+    public static function prepareView($view, bool $fullCatalog = false): bool
     {
         $companyId = CompanyContext::companyId();
         if (null === $companyId || null === $view->model) {
@@ -159,6 +159,23 @@ final class CompanyScope
         }
 
         self::markPrepared($view);
+        $key = Catalog::KEYS[$modelName] ?? null;
+        if (null !== $key && !$fullCatalog) {
+            $view->where[] = Catalog::condition($key, $companyId);
+        }
+        if ('VarianteProducto' === $modelName) {
+            $view->where[] = Catalog::condition('idproducto', $companyId, 'variantes.');
+        }
+        if ('Variante' === $modelName) {
+            $view->where[] = Catalog::condition('idproducto', $companyId);
+        }
+        if (in_array($modelName, ['CuentaBancoCliente', 'CuentaBancoProveedor', 'Contacto'], true)) {
+            $controller = Session::get('controllerName');
+            if ('ListCliente' === $controller || 'ListProveedor' === $controller) {
+                $field = 'ListCliente' === $controller ? 'codcliente' : 'codproveedor';
+                $view->where[] = Catalog::condition($field, $companyId);
+            }
+        }
         if ($view->model instanceof \FacturaScripts\Dinamic\Model\Join\StockProducto) {
             $warehouses = 'SELECT codalmacen FROM almacenes WHERE idempresa = ' . $companyId;
             $view->where[] = Where::in('codalmacen', $warehouses);

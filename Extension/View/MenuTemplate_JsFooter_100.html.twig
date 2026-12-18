@@ -4,6 +4,11 @@
 #}
 {% set branding = multicompany_branding() %}
 {% if branding.companyId %}
+    {% for name in ['EditCliente', 'EditProveedor', 'EditProducto'] %}
+        {% if fsc.views[name] is defined %}
+            <input type="hidden" form="form{{ name }}" name="multicompany_form_company" value="{{ branding.companyId }}"/>
+        {% endif %}
+    {% endfor %}
     <script>
         window.mcTranslations = {
             confirmSwitch: {{ trans('multicompany-confirm-switch')|json_encode|raw }}

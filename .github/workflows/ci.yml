@@ -465,7 +465,8 @@ jobs:
 
           docker compose -f /tmp/mc-package/docker-compose.yml -p mc-package exec -T mariadb \
             mariadb -u facturascripts -pfacturascripts facturascripts \
-            -e "show tables like 'multicompany_user_company';" | grep multicompany_user_company
+            -e "SELECT nick, idempresa FROM multicompany_user_company LIMIT 0;
+                SELECT idempresa, codcliente, codproveedor, idproducto FROM multicompany_catalog LIMIT 0;"
 
       - name: Stop the package environment
         if: always()

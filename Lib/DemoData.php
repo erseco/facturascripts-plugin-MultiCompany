@@ -220,7 +220,6 @@ final class DemoData
                 $messages[] = 'Company ready: ' . $company->nombrecorto;
             }
 
-            self::ensureSupplier();
             $role = self::ensureRole();
             $accountantRole = self::ensureRole('accountant');
             foreach (self::USERS as $key => $definition) {
@@ -658,12 +657,26 @@ final class DemoData
     /** @return string[] */
     private static function ensureCommercialDocuments(array $companies, array $exercises): array
     {
-        $customer = self::ensureDemoCustomer();
-        $product = self::ensureDemoProduct();
+        $customer = self::ensurePartner('demo', 'Demo MultiCompany', false);
+        $supplier = self::ensurePartner('demo', 'Demo MultiCompany', true);
+        $product = self::ensureDemoProduct('demo', 'demo MultiCompany');
         $serie = Serie::all([], ['codserie' => 'ASC'], 0, 1)[0] ?? null;
 
         $messages = [];
         foreach ($companies as $key => $company) {
+            $label = $company->nombrecorto;
+            $records = [
+                $customer, $supplier, $product, self::ensurePartner($key, $label, false),
+                self::ensurePartner($key, $label, true), self::ensureDemoProduct($key, $label),
+            ];
+            CompanyContext::runFor((int)$company->idempresa, static function () use ($records) {
+                foreach ($records as $record) {
+                    if (!Catalog::assign($record, true)) {
+                        throw new \RuntimeException('multicompany-demo-catalog-failed');
+                    }
+                }
+            });
+
             if (null === $serie) {
                 $messages[] = 'No document series: invoices skipped';
                 break;
@@ -724,83 +737,59 @@ final class DemoData
         return $messages;
     }
 
-    private static function ensureSupplier(): void
+    private static function ensurePartner(string $key, string $label, bool $supplier): Cliente|Proveedor
     {
-        $record = MultiCompanyDemoRecord::findRecord('supplier', 'demo');
-        if ($record && Proveedor::find($record->idrecord)) {
-            return;
+        $type = $supplier ? 'supplier' : 'customer';
+        $record = MultiCompanyDemoRecord::findRecord($type, $key);
+        $partner = $supplier ? new Proveedor() : new Cliente();
+        if ($record && $partner->load($record->idrecord)) {
+            return $partner;
         }
 
-        $supplier = new Proveedor();
-        $supplier->nombre = self::uniqueName('Proveedor Demo MultiCompany', static function ($value) {
-            return Proveedor::findWhere([Where::eq('nombre', $value)]);
+        $name = ($supplier ? 'Proveedor ' : 'Cliente ') . $label;
+        $partner->nombre = self::uniqueName($name, static function ($value) use ($partner) {
+            return $partner::findWhere([Where::eq('nombre', $value)]);
         });
-        $supplier->razonsocial = $supplier->nombre . ', S.L.';
-        $supplier->codpais = 'ESP';
-        $supplier->cifnif = self::uniqueName('B38009998', static function ($value) {
-            return Proveedor::findWhere([Where::eq('cifnif', $value)]);
-        });
-        $supplier->tipoidfiscal = 'CIF';
-        if (!$supplier->save()) {
-            throw new \RuntimeException('multicompany-demo-supplier-save-failed');
+        $partner->razonsocial = $partner->nombre . ', S.L.';
+        $partner->codpais = 'ESP';
+        $partner->tipoidfiscal = 'CIF';
+        $partner->cifnif = '';
+        if ('demo' === $key) {
+            $taxId = $supplier ? 'B38009998' : 'B38009999';
+            $partner->cifnif = self::uniqueName($taxId, static function ($value) use ($partner) {
+                return $partner::findWhere([Where::eq('cifnif', $value)]);
+            });
         }
-        MultiCompanyDemoRecord::remember('supplier', 'demo', $supplier->codproveedor);
+        if (!$supplier) {
+            $partner->regimeniva = 'General';
+            $partner->email = $key . '-customer@example.com';
+        }
+        if (!$partner->save()) {
+            throw new \RuntimeException('multicompany-demo-' . $type . '-save-failed');
+        }
+        MultiCompanyDemoRecord::remember($type, $key, $partner->id());
+        return $partner;
     }
 
-    private static function ensureDemoCustomer(): Cliente
+    private static function ensureDemoProduct(string $key, string $label): Producto
     {
-        $registry = MultiCompanyDemoRecord::findRecord('customer', 'demo');
-        if (null !== $registry) {
-            $customer = new Cliente();
-            if ($customer->load($registry->idrecord)) {
-                return $customer;
-            }
-        }
-
-        $customer = new Cliente();
-        $customer->nombre = self::uniqueName('Cliente Demo MultiCompany', static function ($value) {
-            return Cliente::findWhere([Where::eq('nombre', $value)]);
-        });
-        $customer->razonsocial = $customer->nombre . ', S.L.';
-        $customer->cifnif = self::uniqueName('B38009999', static function ($value) {
-            return Cliente::findWhere([Where::eq('cifnif', $value)]);
-        });
-        $customer->tipoidfiscal = 'CIF';
-        $customer->regimeniva = 'General';
-        $customer->codpais = 'ESP';
-        $customer->email = 'demo-customer@example.com';
-        if (false === $customer->save()) {
-            throw new \RuntimeException('multicompany-demo-customer-save-failed');
-        }
-
-        MultiCompanyDemoRecord::remember('customer', 'demo', $customer->codcliente);
-
-        return $customer;
-    }
-
-    private static function ensureDemoProduct(): Producto
-    {
-        $registry = MultiCompanyDemoRecord::findRecord('product', 'demo');
-        if (null !== $registry) {
-            $product = new Producto();
-            if ($product->load($registry->idrecord)) {
-                return $product;
-            }
-        }
-
+        $registry = MultiCompanyDemoRecord::findRecord('product', $key);
         $product = new Producto();
-        $product->referencia = self::uniqueName('MC-DEMO-001', static function ($value) {
+        if ($registry && $product->load($registry->idrecord)) {
+            return $product;
+        }
+
+        $reference = 'demo' === $key ? 'MC-DEMO-001' : 'MC-' . strtoupper($key);
+        $product->referencia = self::uniqueName($reference, static function ($value) {
             return Producto::findWhere([Where::eq('referencia', $value)]);
         });
-        $product->descripcion = 'Producto demo MultiCompany';
+        $product->descripcion = 'Producto ' . $label;
         $product->precio = 100;
-        $product->nostock = true;
-        if (false === $product->save()) {
+        $product->nostock = 'demo' === $key;
+        if (!$product->save()) {
             throw new \RuntimeException('multicompany-demo-product-save-failed');
         }
-
-        MultiCompanyDemoRecord::remember('product', 'demo', $product->idproducto);
-
+        MultiCompanyDemoRecord::remember('product', $key, $product->idproducto);
         return $product;
     }
 

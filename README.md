@@ -124,8 +124,8 @@ autorización. Cada controlador se clasifica explícitamente como público,
 compartido, de empresa, administrativo o no soportado:
 
 - Un controlador de empresa se acota por la empresa activa.
-- Un controlador de datos maestros compartidos conserva el comportamiento
-  nativo del núcleo.
+- Las fichas compartidas conservan los permisos nativos. Los listados de
+  clientes, proveedores y productos muestran el catálogo de la empresa activa.
 - Un controlador administrativo queda sujeto a los permisos nativos; para no
   administradores se aplica mínimo privilegio (salvo las páginas de autoservicio
   del propio usuario).
@@ -321,6 +321,21 @@ correcta según el Plan General Contable español. La presentación de impuestos
 la conciliación bancaria avanzada y el cierre/apertura de ejercicios siguen
 fuera del flujo validado y documentados como limitaciones.
 
+## Clientes, proveedores y productos
+
+Las altas realizadas con una empresa activa se añaden a su catálogo. Para
+usar una ficha existente, abre **Ver catálogo completo** en el listado,
+busca la ficha y pulsa **Vincular a esta empresa**. Comprueba el nombre de
+la empresa en la barra superior antes de confirmar. La opción requiere
+permiso de edición sobre la ficha. **Volver a mi empresa** restaura el
+listado habitual.
+
+La ficha es única. Los cambios de nombre, dirección o descripción se ven en
+todas las empresas que la usan. **Desvincular de esta empresa** solo quita
+la asociación actual. La ficha y los documentos anteriores se conservan.
+Si otra empresa tiene la ficha vinculada, el plugin impide borrarla desde
+la empresa activa.
+
 ## Datos compartidos y aislamiento
 
 FacturaScripts no aísla todas las tablas por empresa. MultiCompany filtra lo
@@ -330,7 +345,8 @@ que el esquema del núcleo permite filtrar y documenta el resto:
 |---|---|---|
 | Propiedad directa de empresa | `facturascli`, `facturasprov`, `asientos`, `ejercicios`, `almacenes`, `cuentasbanco`, `recibospagos*` | Filtrar por `idempresa` y validar en escritura |
 | Propiedad indirecta | líneas de documentos, partidas, subcuentas | Validar por el padre (`idfactura`, `idasiento`, `codejercicio`) |
-| Datos maestros compartidos | `clientes`, `proveedores`, `productos`, `familias`, `impuestos`, `divisas`, `series` | Compartidos entre empresas, como en el núcleo |
+| Catálogo por empresa | `clientes`, `proveedores`, `productos` | Una ficha compartida con vínculos explícitos. El catálogo completo sigue disponible según los permisos nativos |
+| Datos comunes | `familias`, `impuestos`, `divisas`, `series` | Compartidos entre empresas, como en el núcleo |
 | Configuración global | `settings`, `pages`, `roles`, `attached_files` | Administrativa, no se filtra |
 | Archivos adjuntos | biblioteca global de archivos | Restringida para no administradores; ver limitaciones |
 
@@ -406,6 +422,13 @@ El detalle completo está en [`docs/data-isolation.md`](docs/data-isolation.md).
 5. Cierra sesión y comprueba el flujo completo con cada usuario.
 
 ## Migración, recuperación y copias de seguridad
+
+Al actualizar desde 0.6 o antes, la tabla de vínculos comienza vacía. Si
+faltan fichas en el listado, entra en **Ver catálogo completo** y vincula
+las que utilices en esa empresa. Repite el proceso en las demás. No se
+deducen asociaciones del historial de facturas ni de las existencias. Los
+documentos siguen apuntando a los mismos códigos. Incluye la tabla
+`multicompany_catalog` en la copia de seguridad.
 
 - **Actualización desde 0.1**: las asignaciones, el branding y los registros
   contables se conservan. La migración elimina `MyFiles/multicompany.secret`,
