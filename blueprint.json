@@ -19,7 +19,7 @@
         "password": "admin"
     },
     "plugins": [
-        "https://github.com/erseco/facturascripts-plugin-MultiCompany/archive/3c372db091d4fbc6b7cfe86dca5c7b0fd166f866.zip"
+        "https://github.com/erseco/facturascripts-plugin-MultiCompany/archive/b425429470399967bd7e87e97f5320581d043ab4.zip"
     ],
     "install": {
         "codpais": "ESP",
