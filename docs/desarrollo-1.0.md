@@ -55,6 +55,8 @@ sigue siendo `multicompany.json` v1. El plugin no añade dependencias externas.
 | Selector en controladores de plantilla | 66 | 6776 | 123 | 16 | 7 | 4 | 2 | 127 | 133968 |
 | Preparación de dependencias de la primera alta | 66 | 6776 | 123 | 16 | 7 | 4 | 2 | 127 | 133861 |
 | Revisión estática y preparación de vistas | 66 | 6793 | 123 | 16 | 7 | 4 | 2 | 127 | 134147 |
+| Protección del inventario y primera verificación del flujo | 66 | 6846 | 123 | 16 | 7 | 4 | 2 | 129 | 134926 |
+| Candidata 1.0 con guía y selector móvil | 66 | 6846 | 123 | 16 | 7 | 4 | 2 | 129 | 129474 |
 
 SHA-256 del publicado `eee86514689ae80f955f4f3b7e853dbb731159ca8d37c8044ce4a0c8ed5b9d8d`.
 Dos compilaciones en husos distintos dieron el mismo ZIP. Comparados los 78
@@ -385,6 +387,37 @@ navegador en 2 min 48 s y 6 con los complementos en 29,6 s en la instalación
 aislada con los cuatro activos. Esta iteración solo cambia CSS, pruebas y
 documentación. Se mantienen los recuentos de PHP y JavaScript de producción.
 
+### Candidata 1.0
+
+El [PR 16](https://github.com/erseco/facturascripts-plugin-MultiCompany/pull/16)
+incluye el ajuste de móvil. Se ha revisado la guía desde la perspectiva de
+una instalación vacía y de una actualización. La [arquitectura](architecture.md)
+explica qué prueba permite decidir si se puede retirar cada adaptación.
+Subir el mínimo a 2026.8 retiraría una diferencia en la búsqueda por palabras,
+pero seguiría siendo necesario acotar las consultas de los diálogos. Las
+versiones examinadas mantienen esa limitación. Se conserva 2026.7.
+
+Se probaron las cinco versiones publicadas, siempre con una base nueva para
+cada ruta y el ZIP original verificado. El instalador nativo recibió el ZIP
+de 1.0. Se conservan el usuario, su condición de cuenta restringida,
+su asignación y las tres fichas sin duplicados. Se verifica la recuperación. Un segundo despliegue conserva
+las nuevas asociaciones. Las huellas de las cinco versiones se fijaron
+en la [matriz de instalación de CI](../.github/workflows/ci.yml).
+
+| FacturaScripts con PHP 8.3 y MariaDB 12.3.4 | Vacía | 0.1 | 0.2 | 0.4 | 0.5 | 0.6 |
+|---|---|---|---|---|---|---|
+| ZIP oficial 2026.7 | Pasa | Pasa | Pasa | Pasa | Pasa | Pasa |
+| ZIP oficial 2026.8 | Pasa | Pasa | Pasa | Pasa | Pasa | Pasa |
+| 2026.91 en `5073ee9` | Pasa | Pasa | Pasa | Pasa | Pasa | Pasa |
+
+El paquete de 129.474 bytes se obtuvo dos veces en husos distintos.
+SHA-256 `3a69a5260ce0c899e32b60eb35bd2ab8401e10177329346a5b6714597a56efe2`.
+Pasaron las pruebas del flujo de publicación, ShellCheck y actionlint.
+Se amplió el recuento de cobertura a todo el directorio de modelos de
+producción. En la selección de pruebas con SQLite se ejecutaron las nueve
+líneas nuevas computables de producto, variante y su unión. De los 64 casos,
+55 pasaron con 565 aserciones y nueve quedan para HTTP.
+
 ## Decisiones y tareas pendientes
 
 El aviso del núcleo ya cubre los selectores anteriores a 2026.7. Véase la
@@ -392,6 +425,8 @@ El aviso del núcleo ya cubre los selectores anteriores a 2026.7. Véase la
 avisos del plugin figuran publicados sin identificador CVE en la API.
 La API consultada no acredita si hay solicitudes pendientes.
 
-1. Verificar de nuevo el conjunto completo con el núcleo oficial actual.
-2. Cerrar la revisión de compatibilidad y las instrucciones de publicación.
-3. Repetir ambas demos con el código final y las pruebas de aceptación.
+1. Verificar los dos Playground con el código de la candidata.
+2. Comprobar la CI del PR de integración y cotejar el SHA-256 de Linux.
+3. Obtener autorización para integrar. Esperar a la CI de `main` y comprobar
+   su ZIP antes de etiquetar y publicar. El procedimiento y la recuperación
+   se describen en [CONTRIBUTING.md](../CONTRIBUTING.md).

@@ -2,577 +2,200 @@
 
 [![codecov](https://codecov.io/gh/erseco/facturascripts-plugin-MultiCompany/branch/main/graph/badge.svg)](https://codecov.io/gh/erseco/facturascripts-plugin-MultiCompany)
 
-Un plugin de contexto de empresa y productividad para quienes trabajan con
-varias empresas en una sola instalación de FacturaScripts. Ayuda a no
-equivocarse de empresa:
+Trabaja con varias empresas en una misma instalación de FacturaScripts.
+Elige una al entrar y verás su nombre en la barra y en la pestaña del
+navegador. Al cambiar de empresa cambian los documentos, los almacenes,
+la contabilidad y las fichas que aparecen en los listados habituales.
 
-- deja siempre a la vista la empresa activa (nombre, color y logotipo);
-- filtra los datos de trabajo por esa empresa;
-- aplica los valores por defecto de cada empresa;
-- guía el cambio de empresa cuando abres un registro de otra;
-- impide escrituras cruzadas entre empresas por descuido.
+Está pensado para asesorías y equipos que comparten una instalación y
+confían entre sí. Si dos organizaciones necesitan confidencialidad total,
+usa instalaciones independientes.
 
-Está pensado para asesorías, administradores y equipos de una misma
-organización. No es un sistema multi-inquilino: si las empresas no confían entre
-sí, usa una instalación de FacturaScripts para cada una.
+[Probar las dos demos y consultar las versiones](https://github.com/erseco/facturascripts-plugin-MultiCompany/blob/main/docs/demo.md)
+· [Instalar y actualizar](#instalar-y-actualizar)
+· [Recuperar fichas existentes](#clientes-proveedores-y-productos)
+· [Seguridad](SECURITY.md)
 
-> **Si usas MultiCompany 0.5 o anterior**, actualiza primero FacturaScripts
-> a la última versión estable compatible, como mínimo 2026.7. Actualiza después
-> el plugin a 0.6 o posterior. Consulta la [matriz de versiones y medidas
-> de actualización](SECURITY.md).
+![Selección de empresa con las tarjetas de las empresas autorizadas](https://raw.githubusercontent.com/erseco/facturascripts-plugin-MultiCompany/main/.github/screenshot-select-company.png)
 
-<a href="https://erseco.github.io/facturascripts-playground/?blueprint=https%3A%2F%2Fraw.githubusercontent.com%2Ferseco%2Ffacturascripts-plugin-MultiCompany%2Frefs%2Fheads%2Fmain%2Fblueprint.json">
-  <img src="https://raw.githubusercontent.com/erseco/facturascripts-playground/main/ogimage.png" alt="Probar MultiCompany en FacturaScripts Playground" width="220">
-</a><br>
-<small><a href="https://erseco.github.io/facturascripts-playground/?blueprint=https%3A%2F%2Fraw.githubusercontent.com%2Ferseco%2Ffacturascripts-plugin-MultiCompany%2Frefs%2Fheads%2Fmain%2Fblueprint.json">Probar en FacturaScripts Playground</a></small>
+## Instalar y actualizar
 
-![Selección obligatoria de empresa](.github/screenshot-select-company.png)
+Se requiere **FacturaScripts 2026.7 o posterior** y **PHP 8.1 o posterior**.
+Se han probado los paquetes oficiales 2026.7 y 2026.8, la etiqueta 2026.9 y
+el desarrollo 2026.91. La CI incluye PHP 8.1 a 8.5, MySQL y MariaDB. El
+soporte de SQLite de las demos procede de una revisión experimental del núcleo.
 
-## Qué aporta
+1. Haz una copia de la base de datos, de `MyFiles` y de la configuración
+   privada. Si usas 0.5 o una versión anterior, actualiza primero el núcleo.
+   Consulta la [matriz de actualización](SECURITY.md#actualización-desde-un-núcleo-antiguo).
+2. Descarga el ZIP de la versión elegida de la forja o de la
+   [publicación de GitHub](https://github.com/erseco/facturascripts-plugin-MultiCompany/releases).
+   Comprueba su SHA-256 cuando esté disponible. Usa el archivo adjunto del
+   plugin, por ejemplo `MultiCompany-1.0.zip` para la versión 1.0. Los
+   archivos automáticos de código fuente contienen la demostración.
+3. En **Administración → Plugins**, sube el ZIP y activa o actualiza
+   **MultiCompany**. El despliegue prepara las asignaciones, los vínculos
+   de catálogo y los campos de identidad visual de cada empresa.
+4. En producción, usa HTTPS y configura la [clave de selección](SECURITY.md#secretos)
+   en el servidor. Todas las réplicas deben usar la misma clave.
+5. Comprueba las asignaciones y abre una empresa de prueba. Si vienes de
+   una versión sin catálogo, sigue el paso de recuperación que se explica
+   más abajo antes de introducir documentos.
 
-FacturaScripts ya permite tener varias empresas y asignar una empresa
-predeterminada a cada usuario. MultiCompany convierte esas piezas nativas en un
-flujo de trabajo seguro:
+**Al actualizar, las fichas anteriores siguen en la base de datos.** Si aún
+no tienen vínculos, el primer listado por empresa estará vacío. El plugin
+conserva los códigos y las referencias de los documentos históricos.
+No deduce la empresa de una ficha por el stock o las facturas antiguas.
 
-- **Selección obligatoria tras autenticarse**, incluso para administradores y
-  aunque el usuario solo tenga una empresa.
-- **Permisos explícitos usuario-empresa** con política de denegación por
-  defecto para los no administradores.
-- **Selector global de empresa** en la barra de navegación, sin cerrar sesión.
-- **Colores y logotipos por empresa**, aplicados de inmediato al cambiar.
-- **Contexto de empresa por sesión de navegador**, sin depender de la
-  preferencia guardada en el usuario.
-- **Filtrado y autorización en el servidor** de listados, fichas y escrituras.
-- **Cambio guiado**: al abrir un enlace a un registro de otra empresa asignada,
-  se pregunta si quieres cambiar a esa empresa y abrirlo.
-- **Empresa visible en los formularios** de ventas, compras y asientos, y en el
-  título de la pestaña del navegador.
+## Configurar empresas y usuarios
 
-## Selección obligatoria de empresa
+Un administrador puede abrir **Administración → Empresas** y **Usuarios**
+incluso antes de seleccionar una empresa. Comprueba que cada empresa tenga
+un almacén activo, forma de pago, ejercicio abierto y el plan contable que
+necesita.
 
-Después de cada autenticación, la primera pantalla es la selección de empresa:
+En **Administración → Usuarios → usuario → Empresas**, asigna las empresas
+que corresponden a cada persona. **Asignar todas** incluye solo las que
+existen en ese momento. Puedes revisar el conjunto en **Administración →
+Asignaciones usuario-empresa**.
 
-```
-Login → Seleccionar empresa → Aplicación FacturaScripts
-```
+| Quién entra | Empresas disponibles |
+|---|---|
+| Administrador | Todas, con selección obligatoria para trabajar |
+| Usuario con asignaciones | Las asignadas, con los permisos de página de su rol |
+| Usuario sin asignaciones | Ninguna. Puede cerrar sesión y pedir acceso |
 
-- Se muestra siempre tras una sesión nueva, también al administrador.
-- No se preselecciona la empresa anterior ni la predeterminada.
-- La selección se conserva durante la navegación normal de esa sesión.
-- Al cerrar sesión (o al caducar la sesión) se pierde: el token de selección se
-  firma con un secreto de instalación exclusivo del servidor y se vincula a la
-  `logkey` del usuario, que FacturaScripts renueva en cada login y logout.
-- La firma usa una clave privada fuera de la raíz web. Consulta la
-  [configuración y rotación de la clave](SECURITY.md#secretos).
-- La validez por defecto es de 30 días y se puede ajustar con
-  `FS_MULTICOMPANY_SELECTION_TTL` en `config.php`.
-- Un acceso directo por URL antes de seleccionar se redirige a la pantalla de
-  selección; el destino seguro se conserva.
-- Los usuarios sin ninguna empresa autorizada ven un mensaje claro y pueden
-  cerrar sesión. Nunca se les concede acceso a todas las empresas como
-  solución de emergencia.
+Los permisos se vuelven a comprobar en cada petición. Solo un administrador
+puede cambiar las asignaciones. Si retira una empresa, el usuario pierde el
+acceso aunque mantenga la sesión abierta.
 
-![Selector de empresa en la barra de navegación](.github/screenshot-switcher.png)
+En la ficha de empresa, **Identidad visual de la aplicación** permite
+cambiar el nombre, la etiqueta corta, el color y el logotipo. Admite PNG,
+JPEG, GIF o WebP de hasta 2 MiB y 2048 píxeles por lado. La aplicación
+muestra una copia pública en PNG. El logotipo de facturas y otros documentos
+se conserva por separado.
 
-## Permisos usuario-empresa
+## Cambiar de empresa
 
-La relación muchos-a-muchos se guarda en la tabla
-`multicompany_user_company` (clave única `nick + idempresa`, claves foráneas
-con borrado en cascada).
+Cada inicio de sesión exige elegir empresa, aunque solo tengas una asignada.
+Usa el menú de la barra superior para cambiar, volver a la pantalla de
+selección o ir al inicio de la empresa. El cambio conserva las preferencias
+guardadas en tu perfil.
 
-| Usuario | Atlántico | Teide | Norte |
-|---|---|---|---|
-| Administrador | Sí | Sí | Sí |
-| Contable | Sí | Sí | No |
-| Usuario restringido | No | No | Sí |
-| Usuario sin empresa | No | No | No |
+- Si has escrito en un formulario, puedes cancelar el cambio para conservar
+  lo que llevas hecho. Guarda antes de abandonar la página.
+- Las pestañas comparten la selección. Si cambias en una y vuelves a la
+  otra, recarga la página antes de seguir trabajando. Un envío que conserva
+  la empresa anterior se rechaza. Revisa los datos en su empresa de origen.
+- Si abres un enlace a un documento de otra empresa autorizada, confirma
+  el cambio para verlo. El cambio nunca repite un guardado ni un borrado.
+- Al iniciar sesión en otro navegador, FacturaScripts puede invalidar la
+  sesión anterior. La selección caduca también al cerrar sesión.
 
-- Los administradores conservan el privilegio global nativo.
-- Los demás usuarios solo ven las empresas asignadas explícitamente.
-- Una asignación no concede permisos de rol adicionales: los permisos de
-  página de FacturaScripts siguen aplicándose.
-- Los permisos se revalidan en cada petición: una revocación surte efecto sin
-  que el usuario tenga que volver a iniciar sesión.
-- Solo los administradores pueden crear, modificar o eliminar asignaciones.
+## Clientes, proveedores y productos
 
-Desde **Administración → Usuarios → (usuario)** se añade la pestaña
-**Empresas**, con las asignaciones actuales y un botón para asignar todas las
-empresas existentes en ese momento. Las empresas creadas después no se asignan
-automáticamente. **Administración → Asignaciones usuario-empresa** ofrece la
-visión centralizada.
+| Quieres… | Qué hacer |
+|---|---|
+| Crear una ficha | Créala con la empresa activa. Se añade a su catálogo. |
+| Recuperar una ficha anterior o usar una de otra empresa | Abre **Ver catálogo completo**, búscala y abre la ficha. Pulsa **Vincular a esta empresa** y confirma el nombre en la barra. Repite en cada empresa que la use. |
+| Dejar de verla en una empresa | Pulsa **Desvincular de esta empresa**. El registro, sus documentos y sus vínculos con otras empresas se conservan. |
+| Volver a la lista habitual | Pulsa **Volver a mi empresa**. |
 
-![Asignaciones usuario-empresa](.github/screenshot-user-companies.png)
+**Catálogo de esta empresa** es la vista habitual. Sus búsquedas y
+exportaciones usan los vínculos. **Catálogo completo** permite recuperar
+fichas según los permisos nativos. Se necesita permiso de edición para
+vincular y desvincular. Si una ficha falta en un selector de venta o compra,
+vincúlala desde el listado antes de volver al documento.
 
-## Selector global de empresa
+**Ficha compartida** significa que existe un solo registro. Los cambios
+de nombre, dirección, precio de ficha o cuenta bancaria del titular se
+reflejan en todas las empresas que lo usan. Los documentos siguen siendo
+de su empresa. La consulta del último precio de venta a un cliente toma
+las facturas de la empresa activa.
 
-Una vez seleccionada, la empresa activa aparece en la barra de navegación con
-su logotipo (o inicial y color), su etiqueta y un punto de color. El desplegable
-permite:
-
-- Cambiar a otra empresa autorizada.
-- Volver a la pantalla completa de selección.
-- Ir al inicio de la empresa activa.
-
-El cambio se hace mediante una petición POST autenticada y protegida con el
-token CSRF nativo. El identificador de empresa enviado por el navegador se
-valida siempre en el servidor.
-
-## Política de controladores y acciones
-
-No se usa el prefijo del nombre (`Edit*`, `List*`) como frontera de
-autorización. Cada controlador se clasifica explícitamente como público,
-compartido, de empresa, administrativo o no soportado:
-
-- Un controlador de empresa se acota por la empresa activa.
-- Las fichas compartidas conservan los permisos nativos. Los listados de
-  clientes, proveedores y productos muestran el catálogo de la empresa activa.
-- Un controlador administrativo queda sujeto a los permisos nativos; para no
-  administradores se aplica mínimo privilegio (salvo las páginas de autoservicio
-  del propio usuario).
-- Un controlador desconocido se deniega a usuarios no administradores.
-
-Las acciones de los controladores del núcleo y de MultiCompany quedan sujetas a
-los permisos nativos; en los controladores de empresa se comprueba además que
-la empresa, el ejercicio y el registro de la petición sean de la empresa
-activa. Los controladores de otros plugins tienen las acciones genéricas de los
-controladores base y las que declaren.
-
-### Integración con otros plugins: `multicompany.json`
-
-Los plugins compatibles declaran en un archivo `multicompany.json`, en su raíz,
-de quién son sus datos, qué páginas funcionan dentro de una empresa y qué
-acciones propias tienen. El archivo no crea ninguna dependencia: sin
-MultiCompany se ignora.
-
-```json
-{
-    "version": 1,
-    "models": {
-        "Foo": "company",
-        "FooLine": { "parent": "Foo", "key": "idfoo" },
-        "Bar": "shared"
-    },
-    "controllers": { "FooDashboard": "company" },
-    "actions": { "EditFoo": ["custom-action"] }
-}
-```
-
-La especificación completa (tipos de propiedad, deducción de controladores,
-acciones, consultas propias, tareas programadas, declaraciones inválidas y
-conflictos) está en [docs/multicompany-json.md](docs/multicompany-json.md), con
-su [JSON Schema](docs/multicompany.schema.json). Puntos clave:
-
-- La deducción solo cubre las vistas estándar de las páginas `EditFoo`/`ListFoo`
-  nativas. Las consultas propias, las acciones propias y cualquier dato
-  adicional que muestre un plugin son responsabilidad de ese plugin:
-  MultiCompany no garantiza el aislamiento de cualquier plugin de terceros.
-- Una declaración inválida, contradictoria o de una versión desconocida deja el
-  modelo o la página sin soporte. Nunca produce una consulta sin filtro, y nunca
-  hace que gane la declaración más permisiva de otro plugin. Los administradores
-  ven el motivo en la página de inicio de MultiCompany.
-- Un plugin no puede reclasificar los modelos ni los controladores del núcleo.
-- Una declaración expresa lo que afirma el autor del plugin: revisa sus
-  consultas y permisos antes de confiar en ella. Las escrituras SQL directas no
-  pasan por los controles de los formularios.
-
-## Datos de demostración
-
-Usa la demo únicamente en una instalación desechable. Incluye la empresa
-inicial como Base y crea Atlántico, Norte y Teide. Cada una tiene catálogo,
-almacén, existencias, presupuesto, pedido, facturas de compra y de venta,
-asientos, recibos y un pago. Hay fichas comunes y otras de cada empresa.
-Consulta las [cuentas y el recorrido de prueba](docs/demo.md).
-
-- Se excluye del ZIP de producción (controlador, vista, aprovisionador, modelo
-  de registro y tabla de demo).
-- Se habilita con `MultiCompany.demo_enabled`. En el Playground se ejecuta al
-  abrir el selector por primera vez con la cuenta de administración.
-- Se conserva la identidad legal de Base, pero se personaliza su aspecto y se
-  añaden documentos y apuntes a su ejercicio. La retirada de los registros de
-  prueba no sustituye a restaurar una copia de seguridad.
-- El registro `multicompany_demo` permite repetir la instalación sin duplicar
-  los datos. Si ya existe un usuario homónimo, se crea otro con sufijo.
-
-## Identidad visual por empresa
-
-En **Administración → Empresas → (empresa)** se añade la sección
-**Identidad visual de la aplicación**:
-
-- Nombre de aplicación y etiqueta corta opcionales.
-- Color primario (selector de color nativo, validado en el servidor).
-- Logotipo de aplicación público. Usa PNG, JPEG, GIF o WebP de hasta 2 MiB
-  y 2048 píxeles por lado. Se publica una copia PNG y se conserva el original.
-- Botón para restablecer la identidad.
-
-El color se aplica con variables CSS de Bootstrap (`--bs-primary`,
-`--bs-primary-rgb`), y el texto de la barra se ajusta según el contraste WCAG.
-Si no hay color configurado se usa el color por defecto; si no hay logotipo de
-aplicación se reutiliza el logotipo nativo de la empresa.
-
-![Identidad visual de empresa](.github/screenshot-branding.png)
-
-### Capturas del flujo
-
-<p>
-  <img src=".github/screenshot-company-atlantico.png" alt="Empresa Atlántico en azul" width="360">
-  <img src=".github/screenshot-company-teide.png" alt="Empresa Teide en verde" width="360">
-  <img src=".github/screenshot-company-list.png" alt="Listado acotado a la empresa activa" width="360">
-</p>
-
-El logotipo de aplicación usa una columna propia (`mc_idlogo`) y **no**
-sustituye a `Empresa::idlogo`, que es el que usan las facturas y documentos
-legales. Cambiar el branding no altera los PDF legales.
-
-## Empresas y contexto contable
-
-Cada empresa mantiene su propio contexto:
-
-- Ejercicios, asientos, cuentas, subcuentas y partidas.
-- Facturas, albaranes, pedidos y presupuestos de cliente y proveedor.
-- Pagos, recibos, cuentas bancarias, formas de pago y secuencias de documentos.
-- Almacenes, series documentales (globales en el esquema del núcleo) y
-  numeración por ejercicio/empresa.
+No se puede borrar una ficha vinculada a otra empresa. Si una operación
+de borrado o la opción **Sin stock** eliminaría existencias de otra empresa,
+se detiene. Desvincular el producto no mueve el inventario. Revisa el
+stock por almacén en **Productos → Stock**.
 
 ## Facturación y contabilidad
 
-El rol de contabilidad necesita permisos nativos para listar y editar facturas,
-recibos y asientos, además de consultar cuentas y exportar el mayor desde la
-subcuenta. Las asignaciones de empresa limitan esos permisos.
+1. Comprueba la empresa de la barra. En **Ventas → Facturas**, elige el
+   cliente, añade una línea y guarda el borrador. El núcleo puede generar
+   el asiento y el recibo al guardar. Cambia a **Emitida** y registra el cobro.
+2. En **Compras → Facturas**, registra la factura del proveedor y su pago.
+3. Revisa **Contabilidad → Asientos**. Para consultar el mayor, abre una
+   subcuenta con movimientos y elige **Imprimir → Archivo CSV**.
 
-1. Comprueba el ejercicio abierto, el plan contable, el almacén activo y la forma de pago.
-2. En **Ventas → Facturas**, elige el cliente, añade una línea y guarda el borrador.
-   El núcleo puede generar el asiento y el recibo al guardar. Cambia el estado a
-   **Emitida** y registra el cobro desde el botón de pago.
-3. En **Compras → Facturas**, registra la factura del proveedor y su pago.
-4. Consulta **Contabilidad → Asientos**. Para revisar el mayor, abre una subcuenta
-   con movimientos, pulsa **Imprimir** y selecciona **Archivo CSV**.
-
-Al crear documentos, el plugin usa los valores configurados para la empresa.
-Acepta la preferencia global solo si pertenece a esa empresa. Si solo existe
-una opción válida, la selecciona. Cuando haya varias, configura los códigos en
-`config.php`. Por ejemplo, para la empresa con identificador 2, sustituye los
-códigos de ejemplo por los reales y conserva las comillas.
+Al crear documentos se aplican los valores compatibles con la empresa.
+Si existe una única opción válida, se selecciona. Si hay varias, indica
+en `config.php` los códigos de cada empresa. Este ejemplo usa la empresa
+con identificador 2 y requiere sustituir los códigos por los reales.
 
 ```php
 define('FS_MULTICOMPANY_CODALMACEN_2', 'AL2');
 define('FS_MULTICOMPANY_CODPAGO_2', 'TR2');
 ```
 
-El almacén del usuario y la forma de pago del cliente o proveedor solo se
-aplican si son compatibles. El agente es un dato compartido. Si falta una
-opción válida o la selección resulta ambigua, el alta se detiene antes de
-guardar. Los cambios de empresa no escriben en los ajustes globales.
+La preferencia de almacén del usuario y la forma de pago del cliente o
+proveedor solo se aplican cuando pertenecen a la empresa activa. Si falta
+una opción válida, revisa la configuración antes de guardar. Las series
+son comunes. Las secuencias, ejercicios y almacenes pertenecen a la empresa.
 
-### Límites de esta versión
+### Informes de gestión
 
-El diario y el mayor de una subcuenta se han probado con facturas y cobros.
-La opción **Imprimir** de una factura genera el PDF con los datos fiscales de
-la empresa del documento. Los formatos avanzados no están habilitados.
-El balance de comprobación y el resumen de impuestos se describen en
-[Informes contables por empresa](#informes-contables-por-empresa).
-Las acciones nativas (borrar borradores, crear abonos, renumerar asientos,
-importar o exportar la contabilidad de un ejercicio, guardar filtros…) quedan
-sujetas a los permisos de rol del núcleo; MultiCompany solo comprueba que la
-empresa, el ejercicio y el registro de la petición sean de la empresa activa.
-Los informes añadidos por otros plugins requieren una revisión de sus
-consultas.
+En **Contabilidad**, elige un ejercicio y, si lo necesitas, un intervalo de
+fechas. Sin fechas se usa el ejercicio completo. El PDF y el CSV mantienen
+el periodo y las columnas de pantalla.
 
-Las fichas de cliente y producto y sus listados son accesibles a los usuarios
-restringidos. Las pestañas de datos de otras empresas que no se pueden acotar
-se ocultan y no se pueden abrir por URL. Los totales globales (riesgo del
-cliente y existencias del producto) se ocultan a los usuarios restringidos y a
-los administradores se les muestran rotulados como «todas las empresas». Los
-datos maestros, incluidas las cuentas bancarias de clientes y proveedores,
-siguen compartidos. Al crear un documento de compra o venta, el selector
-ofrece los almacenes activos de la empresa seleccionada. El servidor comprueba
-el almacén al guardar. Para trabajar en otra empresa, cambia primero desde la
-barra y abre un documento nuevo. Si envías un formulario anterior al cambio,
-se rechaza y debes revisarlo en su empresa de origen.
+- El **Balance de comprobación** muestra saldo inicial, debe, haber y saldo
+  final por subcuenta. Una casilla permite incluir los asientos de
+  regularización y cierre, excluidos por defecto.
+- El **Resumen de impuestos** muestra IVA o IGIC repercutido y soportado,
+  recargo, retenciones y diferencia. Conserva los totales guardados y usa el
+  cálculo nativo para el desglose. Si las líneas de una factura antigua ya
+  no cuadran, avisa y excluye esa factura del desglose.
 
-![Ventas de la empresa activa](.github/screenshot-sales.png)
+Estos informes sirven para revisar la gestión. Las cuentas anuales, la
+presentación de impuestos, la conciliación bancaria y la apertura y cierre
+de ejercicios quedan fuera de estos informes.
 
-![Diario con facturas y cobros](.github/screenshot-journal.png)
+## Alcance y límites
 
-## Informes contables por empresa
+| Capa | Alcance |
+|---|---|
+| Visibilidad | Listados, búsquedas, selectores y exportaciones compatibles se acotan a la empresa activa. Los administradores pueden ver totales globales identificados como tales. |
+| Prevención de errores | Los valores por defecto, la confirmación del cambio y las comprobaciones de formularios reducen los cruces accidentales. |
+| Autorización en el servidor | Se comprueban asignaciones, roles nativos, propiedad persistida y referencias de los modelos protegidos. |
+| Confidencialidad | El catálogo completo, las fichas compartidas y los recursos globales impiden ofrecer aislamiento estricto entre organizaciones. |
 
-En **Contabilidad** se añaden dos informes acotados a la empresa activa y
-al ejercicio seleccionado:
+La biblioteca de adjuntos y la API sin contexto de empresa se restringen
+a administradores. Los permisos del plugin no protegen por sí solos una URL
+de archivo ya conocida. La administración y la búsqueda global del núcleo
+pueden abarcar varias empresas. Si una operación masiva de dirección o
+contabilización alcanzaría documentos de otra empresa, trabaja documento
+a documento en su empresa.
 
-- **Balance de comprobación**: saldo inicial, debe, haber y saldo final por
-  subcuenta. Por defecto excluye los asientos de regularización y de cierre,
-  para ver los saldos antes del cierre del ejercicio; una casilla permite
-  incluirlos.
-- **Resumen de impuestos**: IVA/IGIC repercutido y soportado por empresa, con
-  recargo, retenciones y diferencia de gestión. Los totales son los guardados
-  en cada factura y el desglose por tipo lo calcula el `Calculator` nativo
-  (descuentos globales, suplidos y recargo incluidos). Si una factura antigua
-  ya no cuadra con sus líneas, se avisa y queda fuera del desglose.
+El cron y la consola carecen de selección de navegador. Cada tarea debe
+determinar su empresa. Los complementos de terceros pueden declarar
+`multicompany.json`, pero sus consultas y acciones personalizadas requieren
+revisión propia. Consulta [el contrato de integración](https://github.com/erseco/facturascripts-plugin-MultiCompany/blob/main/docs/multicompany-json.md)
+y la [matriz de propiedad de datos](https://github.com/erseco/facturascripts-plugin-MultiCompany/blob/main/docs/data-isolation.md).
 
-Cada informe permite elegir ejercicio y rango de fechas; sin fechas se usa el
-ejercicio completo. La exportación a PDF o CSV lleva las mismas columnas que la
-pantalla y el periodo en el título, y se rechaza si el periodo pedido no es
-válido. Los ejercicios de otra empresa no se pueden solicitar por URL: el
-servidor valida el ejercicio contra la empresa activa.
+## Recuperación
 
-Son **resúmenes de gestión**, no cuentas anuales oficiales ni declaraciones
-fiscales. Los informes de balance de situación y pérdidas y ganancias se han
-retirado porque la clasificación por el primer dígito de la cuenta no es
-correcta según el Plan General Contable español. La presentación de impuestos,
-la conciliación bancaria avanzada y el cierre/apertura de ejercicios siguen
-fuera del flujo validado y documentados como limitaciones.
+La copia de seguridad debe incluir `multicompany_user_company` y
+`multicompany_catalog`. Si el estado de autorización no puede consultarse,
+revisa los registros del servidor y vuelve a desplegar desde el panel de
+plugins. Si has cambiado de clave, cada usuario debe volver a elegir empresa.
 
-## Clientes, proveedores y productos
+**Desactivar MultiCompany suspende sus restricciones.** Las asignaciones,
+los vínculos y la identidad visual permanecen en la base de datos. Las
+reglas de acceso vuelven a ser las nativas de FacturaScripts.
 
-En **Catálogo de esta empresa** verás las fichas vinculadas a la empresa
-activa. Las altas que hagas aquí se añaden automáticamente. Para usar una
-ficha anterior a la instalación o que ya utiliza otra empresa, abre
-**Ver catálogo completo** en el listado,
-busca la ficha y pulsa **Vincular a esta empresa**. Comprueba el nombre de
-la empresa en la barra superior antes de confirmar. La opción requiere
-permiso de edición sobre la ficha. **Volver a mi empresa** restaura el
-listado habitual.
+## Desarrollo y licencia
 
-El título **Ficha compartida** recuerda que los cambios de nombre,
-dirección o descripción se ven en
-todas las empresas que la usan. **Desvincular de esta empresa** solo quita
-la asociación actual. La ficha y los documentos anteriores se conservan.
-Si otra empresa tiene la ficha vinculada, el plugin impide borrarla desde
-la empresa activa. Si hay stock registrado en almacenes de otra empresa,
-tampoco se puede marcar **Sin stock** ni borrar el producto o la variante
-que tiene esas existencias. Desvincular una ficha no mueve el inventario.
-
-Los selectores de venta y compra buscan en el catálogo activo. Si falta
-una ficha, vincúlala desde su listado antes de volver al documento.
-La consulta de artículos vendidos a un cliente muestra el último precio
-facturado por esa empresa. Los importes de compra asociados al proveedor
-y los datos de la ficha del producto siguen siendo compartidos.
-
-## Datos compartidos y aislamiento
-
-FacturaScripts no aísla todas las tablas por empresa. MultiCompany filtra lo
-que el esquema del núcleo permite filtrar y documenta el resto:
-
-| Tipo de dato | Ejemplos | Comportamiento |
-|---|---|---|
-| Propiedad directa de empresa | `facturascli`, `facturasprov`, `asientos`, `ejercicios`, `almacenes`, `cuentasbanco`, `recibospagos*` | Filtrar por `idempresa` y validar en escritura |
-| Propiedad indirecta | líneas de documentos, partidas, subcuentas | Validar por el padre (`idfactura`, `idasiento`, `codejercicio`) |
-| Catálogo por empresa | `clientes`, `proveedores`, `productos` | Una ficha compartida con vínculos explícitos. El catálogo completo sigue disponible según los permisos nativos |
-| Datos comunes | `familias`, `impuestos`, `divisas`, `series` | Compartidos entre empresas, como en el núcleo |
-| Configuración global | `settings`, `pages`, `roles`, `attached_files` | Administrativa, no se filtra |
-| Archivos adjuntos | biblioteca global de archivos | Restringida para no administradores; ver limitaciones |
-
-El detalle completo está en [`docs/data-isolation.md`](docs/data-isolation.md).
-
-### Qué garantiza cada capa
-
-| Capa | Qué hace | Qué no hace |
-|---|---|---|
-| Contexto de trabajo | La empresa activa filtra listados y fija valores por defecto | No limita por sí solo el acceso a otras empresas asignadas |
-| Asignaciones usuario-empresa | El servidor rechaza activar o abrir registros de empresas no asignadas | No decide qué acciones puede ejecutar cada usuario |
-| Permisos de rol nativos | Deciden qué páginas y acciones puede usar cada usuario | No saben de empresas |
-| Guardas de escritura | Impiden crear o mover registros a otra empresa y mezclar documentos, asientos, almacenes, formas de pago o ejercicios de empresas distintas | No sustituyen las reglas de negocio del núcleo |
-| Operaciones globales | Se detienen antes de empezar si tocarían otra empresa, o quedan para administradores | No se reescriben para una sola empresa |
-| Datos maestros comunes | Se comparten como en el núcleo y se rotulan como comunes | No se aíslan por empresa |
-| Rotulado y filtrado visual | Ayudan a no equivocarse | No son una barrera de seguridad por sí solos |
-
-### Nativo, MultiCompany y multi-tenant
-
-- **Nativo de FacturaScripts**: varias empresas, una empresa predeterminada por
-  usuario y datos con `idempresa` en las tablas que lo soportan. No hay
-  autorización por empresa ni selección obligatoria.
-- **MultiCompany**: añade autorización por empresa, contexto de sesión,
-  selección obligatoria, branding y filtrado/validación sobre los puntos de
-  extensión soportados.
-- **Multi-tenant completo**: exigiría aislar también datos maestros, archivos,
-  API, tareas de fondo y todas las consultas del núcleo. MultiCompany **no**
-  garantiza esa separación completa; para inquilinos que no confían entre sí
-  sigue siendo recomendable una instalación independiente por inquilino.
-
-## Aviso al desactivar el plugin
-
-> **Importante**: las restricciones de acceso por empresa las aporta
-> MultiCompany. Si desactivas el plugin, los usuarios vuelven al comportamiento
-> nativo de FacturaScripts y pueden ver los datos de todas las empresas que su
-> rol permita. Los datos de asignación y branding se conservan, pero dejan de
-> aplicarse. No desactives el plugin si dependes de sus restricciones en un
-> entorno con usuarios no confiables.
-
-## Requisitos
-
-- FacturaScripts 2026.7 o superior. Se comprueban versiones concretas en Docker y CI.
-  Desde la 2026.7 el núcleo firma las consultas de los autocompletados y
-  desplegables (`autocomplete`, `select`, `datalist`). En versiones anteriores,
-  cualquier usuario con acceso a una ficha puede consultar cualquier tabla con
-  ellas, también datos de otras empresas y de administración. MultiCompany no
-  puede impedirlo por su cuenta, así que desde la 0.6 no se activa en esas
-  versiones.
-- PHP 8.1 o superior (matriz de CI: 8.1, 8.2, 8.3, 8.4 y 8.5).
-- MySQL o MariaDB (verificado) y SQLite (verificado en CI contra la rama de
-  soporte SQLite del núcleo, que es la que usa el Playground).
-
-## Instalación
-
-1. Descarga el ZIP desde la forja de plugins de FacturaScripts o desde las
-   releases de GitHub.
-2. En FacturaScripts, ve a **Administración → Plugins**, sube el ZIP y activa
-   **MultiCompany**.
-3. El despliegue crea la tabla `multicompany_user_company` y añade las columnas
-   de branding a `empresas` de forma idempotente.
-
-## Configuración inicial
-
-1. Entra como administrador. La primera vez se te pedirá seleccionar empresa;
-   como administrador puedes seguir accediendo a **Empresas** y **Usuarios**
-   antes de seleccionar, para configurar el sistema. Puedes ir a
-   **Administración → Empresas** para crear las que necesites.
-2. Crea o revisa los usuarios en **Administración → Usuarios**.
-3. En la pestaña **Empresas** de cada usuario asigna las empresas permitidas.
-   Los administradores no necesitan asignaciones.
-4. En la ficha de cada empresa configura color, logotipo y nombre de
-   aplicación.
-5. Cierra sesión y comprueba el flujo completo con cada usuario.
-
-## Migración, recuperación y copias de seguridad
-
-Al actualizar desde 0.6 o antes, la tabla de vínculos comienza vacía. Si
-faltan fichas en el listado, entra en **Ver catálogo completo** y vincula
-las que utilices en esa empresa. Repite el proceso en las demás. No se
-deducen asociaciones del historial de facturas ni de las existencias. Los
-documentos siguen apuntando a los mismos códigos. Incluye la tabla
-`multicompany_catalog` en la copia de seguridad.
-
-- **Actualización desde 0.1**: las asignaciones, el branding y los registros
-  contables se conservan. La migración elimina `MyFiles/multicompany.secret`,
-  rota la clave de firma y rechaza los tokens emitidos con la clave expuesta:
-  cada usuario deberá elegir empresa una vez. Purga la caché del proxy para esa
-  URL y no copies la clave antigua a `FS_MULTICOMPANY_SECRET`. Ver el aviso de
-  seguridad de 0.2.
-- **Migración de permisos**: en una instalación existente, los no
-  administradores empiezan sin asignaciones (denegación por defecto). Un
-  administrador debe asignarles empresas. Los administradores conservan el
-  acceso global.
-- **Recuperación**: un administrador puede entrar en Empresas y Usuarios antes
-  de seleccionar empresa. Si la tabla de autorización no se puede consultar, el
-  plugin responde 503 en lugar de desactivar las restricciones; revisa el log,
-  ejecuta `make deploy` (o el despliegue desde el panel) y vuelve a intentarlo.
-- **Copias de seguridad**. Guarda la base de datos, los adjuntos de `MyFiles`
-  y, por separado, la configuración privada. Si cambia la clave, los usuarios
-  tendrán que volver a seleccionar empresa.
-- **Desactivar el plugin**: deja de aplicar sus restricciones y vuelve el
-  comportamiento nativo. No borres los datos si quieres recuperarlas al
-  reactivarlo.
-
-El Playground y el entorno de desarrollo muestran las
-[cuentas de demostración](https://github.com/erseco/facturascripts-plugin-MultiCompany/blob/main/docs/demo.md).
-Cada acceso inicia una sesión de FacturaScripts con los permisos de esa cuenta.
-El ZIP de producción excluye las credenciales y los datos de prueba.
-
-## Desarrollo
-
-```bash
-make up          # arranca FacturaScripts + MariaDB (http://localhost:8080)
-make upd         # igual, en segundo plano
-make down        # para los contenedores
-make clean       # para y elimina los volúmenes del entorno aislado
-make fresh       # limpia y vuelve a arrancar
-make shell       # shell dentro del contenedor
-make logs        # logs en directo
-make lint        # PHP CodeSniffer
-make format      # PHP CS Fixer
-make test        # PHPUnit dentro del contenedor
-make test-e2e    # Playwright contra el entorno en marcha
-make deploy      # redespliega plugins y reconstruye Dinamic
-make package VERSION=0.2   # genera dist/MultiCompany-0.2.zip
-```
-
-La compatibilidad con SQLite se comprueba en CI con un commit fijado de la rama
-de soporte SQLite del núcleo, hasta que esa funcionalidad esté en la rama
-principal upstream.
-
-## Pruebas
-
-- Pruebas unitarias de validación de color, contraste, tokens de selección,
-  secreto de instalación, política de controladores y redirecciones seguras.
-- Pruebas de integración contra una instalación real de FacturaScripts:
-  permisos, revocación, contexto de sesión, filtrado de listados, IDOR,
-  guardas de escritura de empresa cruzada, formularios obsoletos y
-  aprovisionamiento seguro de la demo.
-- Pruebas HTTP de seguridad con cookies y peticiones reales contra el servidor
-  en marcha (login, selección, manipulación de cookie, logout, denegaciones,
-  API, contexto de formulario).
-- Suite de navegador con Playwright (`make test-e2e`): autenticación, selección
-  obligatoria, tarjetas, branding, selector global, configuraciones de
-  administrador, formularios obsoletos entre pestañas, ventas, compras,
-  cobros, pagos, diario, mayor CSV, cierre de sesión y móvil.
-- Cobertura mínima aplicada en CI sobre la lógica de seguridad (`Lib`, `Model`
-  e `Init`), con un umbral del 90 %.
-
-## Empaquetado y release
-
-`make package VERSION=0.2` genera un ZIP con un directorio superior
-`MultiCompany/` y sin archivos de desarrollo. Las etiquetas de versión válidas
-para FacturaScripts son enteras o con un decimal (`1`, `1.2`). Antes de
-publicar nada, el workflow de release comprueba:
-
-- que la etiqueta está en `main`;
-- que `facturascripts.ini` ya lleva esa versión (no la corrige);
-- que el commit pasó la CI;
-- que existen las credenciales de la forja;
-- que no hay ya un ZIP publicado para esa etiqueta.
-
-Después crea la release de GitHub con `MultiCompany-VERSION.zip`, publica el
-mismo ZIP en la forja y comprueba ambos destinos. El resumen del workflow dice
-qué paso se completó. El procedimiento completo, y qué hacer si una publicación
-queda a medias, está en [CONTRIBUTING.md](CONTRIBUTING.md#publicar-una-versión).
-Un push a `main` solo ejecuta las comprobaciones.
-
-## Playground
-
-![Playground de FacturaScripts con MultiCompany](.github/screenshot-playground.png)
-
-Elige [solo MultiCompany](blueprint.json) o
-[MultiCompany con cuatro complementos](blueprint-ecosystem.json).
-Ambas demos fijan por commit los ZIP de código fuente y preparan el mismo
-juego de datos ficticios. El ZIP de producción excluye el aprovisionamiento.
-Las revisiones incluidas son candidatas en evaluación. Comprueba los
-[enlaces de prueba y la matriz de compatibilidad](docs/demo.md) antes
-de combinar versiones publicadas por separado.
-
-## Limitaciones conocidas
-
-- La API del núcleo no tiene parámetro de contexto de empresa: las claves API
-  de usuarios no administradores se rechazan mientras MultiCompany está activo.
-- La biblioteca global de archivos adjuntos no está aislada por empresa; se
-  restringe para no administradores. Los logotipos de branding se copian a una
-  carpeta pública propia y nunca se sirven con un token permanente de la
-  biblioteca, pero una URL de archivo de negocio ya conocida sigue siendo una
-  limitación del núcleo.
-- Buscar huecos en la numeración de facturas, contabilizar facturas en bloque
-  y actualizar la dirección de los documentos desde la ficha del cliente
-  trabajan en el núcleo sobre todas las empresas a la vez: quedan reservadas a
-  administradores y su botón se oculta al resto. Contabilizar en bloque y
-  actualizar direcciones se detienen además antes de empezar si tocarían
-  documentos de otra empresa; entonces hay que hacerlo documento a documento
-  desde la empresa de cada uno.
-- La búsqueda global del núcleo (`MegaSearch`) es una pantalla de
-  administración: muestra a los administradores resultados de todas las
-  empresas, como el resto de la administración global, y no está disponible
-  para los demás usuarios.
-- Los controladores no incluidos en la política explícita se bloquean a no
-  administradores. Los plugins de terceros pueden declarar sus modelos,
-  controladores y acciones en un archivo `multicompany.json`.
-- Los controladores globales (por ejemplo el panel de inicio o los informes
-  contables agregados) no están acotados por empresa; para usuarios no
-  administradores se redirigen a una página segura.
-- Cron y CLI se ejecutan sin sesión de navegador. Cada tarea debe determinar
-  la empresa con sus propios datos. La revisión de ServiceRenewals incluida
-  en la demo lo hace a partir de la renovación.
-- El núcleo mantiene una única `logkey` por usuario: iniciar sesión en otro
-  navegador invalida la sesión anterior. MultiCompany respeta ese
-  comportamiento y no comparte la selección entre sesiones.
-- No sustituye a una instalación independiente por inquilino cuando se
-  necesita aislamiento completo.
-
-## Licencia
-
-LGPL-3.0-or-later. Consulta [LICENSE](LICENSE).
+[Configuración, pruebas y publicación](https://github.com/erseco/facturascripts-plugin-MultiCompany/blob/main/CONTRIBUTING.md)
+· [Arquitectura](https://github.com/erseco/facturascripts-plugin-MultiCompany/blob/main/docs/architecture.md)
+· [Cambios](CHANGELOG.md)
+· [Licencia LGPL-3.0-or-later](LICENSE)

@@ -51,7 +51,9 @@ jobs:
               `- [Solo MultiCompany](${preview('blueprint.json')})`,
               `- [Con los cuatro complementos](${preview('blueprint-ecosystem.json')})`,
               '',
-              `Ambas demos cargan el commit \`${pullRequest.head.sha.slice(0, 12)}\` con datos ficticios en el navegador.`
+              `Ambas demos cargan el commit \`${pullRequest.head.sha.slice(0, 12)}\` con datos ficticios en el navegador.`,
+              '',
+              `Para probar la persistencia al reiniciar, usa el [Playground de las pruebas de aceptación](https://github.com/${owner}/${repo}/blob/${pullRequest.head.sha}/docs/demo.md). Esos enlaces tienen revisiones fijas.`
             ].join('\n');
 
             const comments = await github.paginate(github.rest.issues.listComments, {

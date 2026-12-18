@@ -13,14 +13,17 @@ columna `idempresa`.
 | Líneas de documentos | Indirecta (documento padre) | Filtro por padre | Guarda del padre y de la empresa | El padre debe existir y ser de la empresa |
 | Ejercicios | Directa | Filtro + ficha | Guarda de empresa | Series son globales en el núcleo |
 | Asientos | Directa | Filtro + ficha | Guarda de empresa + ejercicio | Datos contables heredados del ejercicio |
-| Partidas y pagos | Indirecta (`idasiento`) | Filtro por subconsulta al asiento | Guarda del asiento y su ejercicio | Sin `idempresa` propio |
+| Partidas | Indirecta (`idasiento`) | Filtro por asiento | Se comprueban el asiento y su ejercicio | Sin `idempresa` propio |
+| Pagos de cliente y proveedor | Indirecta (`idrecibo`) | Filtro por recibo | Se comprueban recibo y forma de pago | El recibo determina la empresa |
 | Cuentas y subcuentas | Indirecta (`codejercicio`) | Filtro por ejercicios de la empresa | Guarda del ejercicio | Plan contable por ejercicio |
 | Recibos | Directa | Filtro + ficha | Guarda + referencias | `idfactura` se valida |
 | Cuentas bancarias, formas de pago, formatos y secuencias | Directa | Filtro + ficha | Guarda de empresa | Configuración por empresa |
 | Almacenes | Directa | Filtro + ficha | Guarda de empresa | - |
 | Stock (`Join\StockProducto`) | Indirecta (almacén) | Limitado a almacenes de la empresa | Sin escritura desde la vista | El join no tiene `idempresa` |
-| Clientes, proveedores, contactos | Compartido | Sin filtro (núcleo) | Permisos nativos | Saldos e historiales globales |
-| Productos, variantes, familias, fabricantes, tarifas | Compartido | Sin filtro (núcleo) | Permisos nativos | Stock acotado en las vistas de empresa |
+| Clientes y proveedores | Ficha compartida | Catálogo de empresa en los listados ordinarios y sus selectores | Rol nativo y comprobación de la empresa al vincular | Una misma ficha puede figurar en varias empresas |
+| Contactos y cuentas de terceros | Compartido | Las pestañas de los listados de clientes y proveedores se acotan por el titular | Permisos nativos | Los cambios se reflejan en la ficha común |
+| Productos y variantes | Ficha compartida | Catálogo por producto. La variante sigue al producto | Se comprueban los vínculos al borrar la ficha y los almacenes antes de eliminar stock | Precio de ficha y referencias de compra comunes |
+| Familias, fabricantes, tarifas | Compartido | Catálogos nativos | Permisos nativos | Comunes a la instalación |
 | Impuestos, divisas, países, provincias, ciudades, series, diarios, estados | Compartido | Sin filtro (núcleo) | Permisos nativos | Configuración global |
 | Usuarios, empresas, roles, páginas, ajustes, API keys | Administración | Permisos nativos | Permisos nativos + mínimo privilegio | `EditUser` de otro usuario se deniega a restringidos |
 | Archivos adjuntos (`attached_files`) | Administración/global | Biblioteca restringida | Permisos nativos | Sin empresa asociada |
@@ -51,7 +54,8 @@ columna `idempresa`.
 | Recurso | Relación | Protección |
 |---|---|---|
 | Líneas de documentos | `idfactura`, `idalbaran`, `idpedido`, `idpresupuesto` | Guarda valida el documento padre |
-| Partidas y pagos | `idasiento` | Guarda valida el asiento y su ejercicio |
+| Partidas | `idasiento` | Se validan el asiento y su ejercicio |
+| Pagos | `idrecibo` | El recibo debe pertenecer a la empresa activa |
 | Cuentas y subcuentas | `codejercicio` | Guarda valida el ejercicio |
 | Facturas y asientos | `codejercicio` | Guarda valida el ejercicio |
 | Stock | `codalmacen` | Vistas limitadas a almacenes de la empresa |
@@ -60,15 +64,31 @@ columna `idempresa`.
 
 | Tabla | Motivo |
 |---|---|
-| `clientes`, `proveedores`, `contactos` | Sin `idempresa` en el esquema del núcleo |
-| `productos`, `variantes`, `familias`, `fabricantes` | Catálogo global |
+| `clientes`, `proveedores`, `productos` | Sin `idempresa` nativo. Las asociaciones explícitas deciden su visibilidad cotidiana |
+| `variantes`, `contactos` | Las fichas del titular son comunes |
+| `familias`, `fabricantes` | Catálogo global |
 | `impuestos`, `divisas`, `paises`, `provincias`, `ciudades` | Catálogo global |
 | `series`, `diarios` | Configuración global del núcleo |
 | `estados_documentos` | Catálogo global |
 | `roles`, `roles_access`, `roles_users` | Autorización nativa |
 
-Se muestran a todas las empresas. No se duplican registros ni se añade
-`idempresa` a tablas del núcleo.
+La visibilidad del catálogo es independiente de la propiedad. En los listados
+ordinarios, las búsquedas y las exportaciones se añade la condición antes de
+contar y paginar. En los diálogos de compra y venta se aplica también a los
+resultados de búsqueda. El listado de stock se determina por almacén, de modo
+que siguen visibles las unidades reales aunque se quite un vínculo.
+
+**Ver catálogo completo** permite localizar fichas sin vínculo o utilizadas por
+otra empresa. Su alcance es la lista principal solicitada. La búsqueda general
+y los nuevos documentos no heredan esa opción. Abrir la ficha no la vincula.
+Para asociar o desvincular hacen falta permiso nativo de edición, acceso a la
+ficha y confirmación con la empresa activa. Un vínculo no concede esos permisos.
+
+La migración conserva las fichas anteriores sin inventar relaciones. Eliminar
+el vínculo nunca borra la ficha ni el historial. No se puede borrar una ficha
+asociada a otra empresa. Las bajas de producto y variante y el cambio a
+**Sin stock** se detienen si retirarían existencias de otra empresa. Consulta
+el [motivo de esta decisión](adr/0010-catalogo-por-empresa.md).
 
 ## Archivos y branding
 
@@ -101,7 +121,7 @@ cuentas de la empresa (`cuentasbanco`).
 | Panel de inicio global (`Dashboard`) | Redirigido a la página segura de empresa |
 | Informes contables globales y búsqueda global | Redirigidos/bloqueados si no están acotados |
 | Biblioteca global de archivos | Bloqueada en controladores y widgets |
-| Tareas CLI/cron | Sin contexto de usuario; operan globalmente como en el núcleo |
+| Tareas CLI/cron | No heredan la selección del navegador. La tarea puede establecer la empresa de cada registro en el servidor |
 
 ## Nunca se hace
 

@@ -1,7 +1,7 @@
 # Propuestas para el núcleo de FacturaScripts
 
 Revisión del 18 de diciembre de 2026 sobre
-[`f45623a`](https://github.com/NeoRazorX/facturascripts/tree/f45623a4db67e77dddc99dab43361c71c48bfd8a).
+[`5073ee9`](https://github.com/NeoRazorX/facturascripts/tree/5073ee9d89385ad42649558cd465b500fdf58db7).
 Las cinco propuestas iniciales siguen sin estar disponibles en esta revisión.
 El plugin funciona con la distribución oficial desde 2026.7.
 
@@ -146,6 +146,24 @@ necesitará seguir acotando el historial de precios por empresa, las referencias
 de proveedores y la caché de clientes recientes. Las pruebas deben conservar
 los filtros de familia, fabricante, referencias, permisos de agente y almacén,
 tanto al abrir el documento como al buscar desde una ventana ya abierta.
+
+La propuesta se probó en la revisión `15a8afb` del fork, basada en
+`f45623a`. La ejecución completa del núcleo registró 1.759 pruebas,
+67.600 aserciones y cuatro omisiones. Pasaron también PHPCS y PHPStan.
+
+## 7. Exportación a XLS de un documento sin numerar
+
+Una factura nueva puede devolver una descripción nula. El exportador exige
+un título de texto, aunque ya dispone de un nombre por defecto para títulos
+vacíos. El [PR 2114](https://github.com/NeoRazorX/facturascripts/pull/2114)
+convierte ese valor a texto en la llamada existente y añade una prueba que
+comprueba la hoja del libro generado.
+
+La prueba falló en `bcf1acc`. Con `645101a` pasaron 23 casos y 230
+aserciones del núcleo, PHPCS y PHPStan. Se verificaron también las
+[vistas y exportaciones HTTP](native-audit.md#errores-conocidos-del-núcleo).
+La propuesta sigue independiente del plugin. Instalar MultiCompany no
+sustituye el exportador XLS de FacturaScripts.
 
 ## Métricas históricas de código de producción
 

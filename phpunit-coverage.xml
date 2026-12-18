@@ -8,10 +8,7 @@
     <coverage includeUncoveredFiles="true" processUncoveredFiles="true">
         <include>
             <directory suffix=".php">Plugins/MultiCompany/Lib</directory>
-            <file>Plugins/MultiCompany/Model/CodeModel.php</file>
-            <file>Plugins/MultiCompany/Model/MultiCompanyUserCompany.php</file>
-            <file>Plugins/MultiCompany/Model/Empresa.php</file>
-            <file>Plugins/MultiCompany/Model/User.php</file>
+            <directory suffix=".php">Plugins/MultiCompany/Model</directory>
             <file>Plugins/MultiCompany/Init.php</file>
         </include>
         <exclude>
@@ -23,6 +20,7 @@
             <file>Plugins/MultiCompany/Lib/AccountingReportController.php</file>
             <!-- Demo-only code, excluded from production packages -->
             <file>Plugins/MultiCompany/Lib/DemoData.php</file>
+            <file>Plugins/MultiCompany/Model/MultiCompanyDemoRecord.php</file>
         </exclude>
     </coverage>
 </phpunit>

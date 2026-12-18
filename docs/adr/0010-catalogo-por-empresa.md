@@ -30,6 +30,12 @@ vista principal. El usuario puede recuperar y vincular fichas con permiso de
 edición. Desvincular nunca elimina la ficha. El borrado nativo de una ficha
 vinculada a otra empresa se detiene mientras hay empresa activa.
 
+Las existencias pertenecen al almacén incluso si el producto ya no tiene
+un vínculo con su empresa. Antes de borrar un producto o variante o de
+desactivar su control de stock, se comprueban los almacenes afectados.
+El núcleo puede eliminar las filas en cascada o durante la validación del
+producto sin pasar por la extensión del modelo de stock.
+
 ## Consecuencias
 
 El catálogo es una ayuda para el trabajo diario. Los permisos del núcleo
@@ -41,4 +47,5 @@ mantenerse en instalaciones separadas.
 
 `CatalogTest` comprueba las altas, las fichas anteriores a la instalación,
 la selección por tabla y por modelo, dos empresas, la exportación, los
-permisos de acción y el cambio de empresa con una ficha abierta.
+permisos de acción, la conservación de existencias y el cambio de empresa
+con una ficha abierta.

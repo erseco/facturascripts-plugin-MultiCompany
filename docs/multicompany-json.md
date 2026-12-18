@@ -59,7 +59,22 @@ que necesite dos queda sin soporte en esa versión. La validación del JSON
 comprueba la forma de la declaración. La comprobación de las columnas se
 hace al cargar los modelos en FacturaScripts.
 
-Qué hace MultiCompany con un modelo de empresa
+### Fichas compartidas y visibilidad
+
+Declarar `shared` mantiene un modelo común. La declaración no crea una
+relación de catálogo. Los vínculos de MultiCompany se reservan a los
+modelos nativos `Cliente`, `Proveedor` y `Producto`. Las variantes siguen
+al producto. Al crear esas fichas mediante los modelos de `Dinamic` con
+empresa activa, el vínculo se guarda en la misma transacción de inserción.
+Si el complemento abrió la transacción, debe deshacerla al fallar el alta.
+
+Para ofrecer una ficha, usa las vistas y los selectores nativos compatibles.
+Las llamadas generales a `Model::all()` conservan su alcance original,
+necesario para localizar duplicados y recuperar fichas anteriores.
+No se deben duplicar registros para resolver una búsqueda vacía. La persona
+con permiso de edición puede vincular la ficha desde el catálogo completo.
+
+### Comprobaciones de los modelos de empresa
 
 - **Listados:** filtra por la empresa activa las vistas nativas de listado y de
   edición de los controladores `List*`/`Edit*`, también como pestañas de otras

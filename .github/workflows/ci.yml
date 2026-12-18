@@ -360,6 +360,12 @@ jobs:
       matrix:
         include:
           - from: fresh
+          - from: '0.1'
+            digest: f3c9316df3fe4a7bc3dfc8f2eaf0d7315cd7f402da372fb292d833ab8f892b49
+          - from: '0.2'
+            digest: 44ac8fdf5ddde4315f58a99a9e8c2c5e005e15b60f2ccbd23444b81fb5a81e1b
+          - from: '0.4'
+            digest: 7336d0f6925dfba7701264b860abea5875af5eaa2763d01ac469c9e0e2d44ad2
           - from: '0.5'
             digest: 166addb1eb0f5ef2aebf0d34c1c967485931ce13ab5fdb6b4da2c7dbdb838395
           - from: '0.6'

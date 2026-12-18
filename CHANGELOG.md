@@ -4,6 +4,45 @@ Todas las novedades relevantes de este proyecto se documentan aquí. El formato
 sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto
 usa versiones compatibles con FacturaScripts (enteras o con un decimal).
 
+## [1.0] - Pendiente de publicación
+
+### Antes de actualizar
+
+- Haz una copia de la base de datos, de `MyFiles` y de la configuración.
+  Se mantienen FacturaScripts 2026.7 y PHP 8.1 como mínimos. Si el núcleo es
+  anterior, actualízalo primero.
+- **Las fichas existentes se conservan sin asignarlas automáticamente.**
+  En cada empresa, abre **Ver catálogo completo** en los listados de clientes,
+  proveedores y productos. Abre cada ficha que necesites y pulsa **Vincular
+  a esta empresa**. Se requiere permiso de edición. Revisa los almacenes y
+  las formas de pago antes de empezar a facturar.
+
+### Trabajo diario
+
+- Cada empresa tiene su catálogo. Las altas se vinculan a la empresa activa.
+  Una misma ficha puede usarse en varias empresas. Desvincularla conserva
+  los documentos anteriores y las demás asociaciones.
+- Los listados, las búsquedas, las exportaciones y los selectores habituales
+  de ventas y compras toman en cuenta esos vínculos. La pestaña de existencias
+  muestra el stock de los almacenes de la empresa activa.
+- La barra muestra la empresa también en móvil. Si la cambias en otra pestaña,
+  vuelve a abrir las fichas antes de guardar. Se comprueba la empresa de
+  apertura en los formularios principales del catálogo.
+- Se impide que una baja o un cambio del control de stock elimine existencias
+  de otra empresa. Para retirar una ficha del catálogo usa **Desvincular de
+  esta empresa**.
+
+### Alcance e integración
+
+- Los datos de una ficha compartida se modifican para todas las empresas que
+  la usan. El catálogo completo respeta los permisos nativos. Para equipos
+  que exijan confidencialidad entre sí, usa instalaciones independientes.
+- Se conserva el contrato `multicompany.json` v1. Consulta las
+  [revisiones probadas con los cuatro complementos](https://github.com/erseco/facturascripts-plugin-MultiCompany/blob/main/docs/demo.md).
+  Los complementos son opcionales.
+- Instala el ZIP adjunto. El código de la demostración, sus cuentas, las
+  pruebas y las herramientas de desarrollo quedan fuera del paquete.
+
 ## [0.6] - 2026-12-18
 
 Integración con el ecosistema de plugins, consolidación de seguridad y
