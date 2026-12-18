@@ -2,9 +2,11 @@
 
 ## Instalación y actualización
 
-1. Haz una copia de la base de datos, de `MyFiles` y de la configuración privada.
-   Se necesitan FacturaScripts 2026.7 o posterior y PHP 8.1 o posterior.
-   Actualiza primero el núcleo si tu versión es anterior.
+1. Se necesitan FacturaScripts 2026.7 o posterior y PHP 8.1 o posterior.
+   En una instalación nueva, completa el asistente de FacturaScripts. Al
+   finalizar se preparan las tablas necesarias para numerar los documentos.
+   Si vas a actualizar, haz una copia de la base de datos, de `MyFiles` y
+   de la configuración privada. Actualiza primero el núcleo si es anterior.
 2. En **Administración → Plugins**, sube `MultiCompany-1.0.zip` y activa o
    actualiza MultiCompany. Usa el ZIP distribuido como plugin. El código
    fuente de la demostración incluye datos y cuentas de prueba.

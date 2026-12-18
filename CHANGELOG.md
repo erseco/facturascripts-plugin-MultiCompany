@@ -4,11 +4,13 @@ Todas las novedades relevantes de este proyecto se documentan aquí. El formato
 sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto
 usa versiones compatibles con FacturaScripts (enteras o con un decimal).
 
-## [1.0] - Pendiente de publicación
+## [1.0]
 
-### Antes de actualizar
+### Instalación y actualización
 
-- Haz una copia de la base de datos, de `MyFiles` y de la configuración.
+- En una instalación nueva, completa el asistente de FacturaScripts antes
+  de activar MultiCompany. Este paso prepara la numeración de documentos.
+- Si actualizas, haz una copia de la base de datos, de `MyFiles` y de la configuración.
   Se mantienen FacturaScripts 2026.7 y PHP 8.1 como mínimos. Si el núcleo es
   anterior, actualízalo primero.
 - **Las fichas existentes se conservan sin asignarlas automáticamente.**

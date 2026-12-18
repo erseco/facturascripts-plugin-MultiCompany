@@ -151,6 +151,11 @@ La propuesta se probó en la revisión `15a8afb` del fork, basada en
 `f45623a`. La ejecución completa del núcleo registró 1.759 pruebas,
 67.600 aserciones y cuatro omisiones. Pasaron también PHPCS y PHPStan.
 
+Se comprobó además la propuesta en `5073ee9` con un complemento de
+prueba que solo implementa `productFilters()`. El formulario inicial y la
+búsqueda de artículos de ambos tipos de presupuesto devolvieron dos
+referencias sin el complemento, una después de activarlo y dos al retirarlo.
+
 ## 7. Exportación a XLS de un documento sin numerar
 
 Una factura nueva puede devolver una descripción nula. El exportador exige
@@ -164,6 +169,24 @@ aserciones del núcleo, PHPCS y PHPStan. Se verificaron también las
 [vistas y exportaciones HTTP](native-audit.md#errores-conocidos-del-núcleo).
 La propuesta sigue independiente del plugin. Instalar MultiCompany no
 sustituye el exportador XLS de FacturaScripts.
+
+## 8. Adjuntos al borrar asientos dentro de una transacción
+
+El [PR 2115](https://github.com/NeoRazorX/facturascripts/pull/2115) resuelve
+un caso de inicialización diferida en el desarrollo 2026.91. En una base
+mínima sin complementos, al retirar una factura con asiento se intentaba
+crear la tabla de relaciones de adjuntos durante la transacción. También
+falló al borrar directamente un asiento dentro de la transacción del
+llamador. El asistente habitual prepara esa tabla al finalizar.
+
+La propuesta reutiliza una misma consulta en el borrado y la regeneración.
+Si la tabla todavía no existe, el asiento no puede tener vínculos. La
+operación respeta la transacción del llamador y conserva los archivos.
+Sobre `5073ee9`, con la corrección `0462449`, pasaron las pruebas del
+núcleo con 1.762 casos, 67.617 aserciones y cuatro omisiones, además de
+PHPCS y PHPStan. Se probaron juntos los tres cambios en una copia de ese
+núcleo, con 26 pruebas y 234 aserciones. Los ZIP oficiales y las pruebas
+del plugin se verificaron por separado sin las tres modificaciones.
 
 ## Métricas históricas de código de producción
 

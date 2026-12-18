@@ -25,8 +25,11 @@ Se han probado los paquetes oficiales 2026.7 y 2026.8, la etiqueta 2026.9 y
 el desarrollo 2026.91. La CI incluye PHP 8.1 a 8.5, MySQL y MariaDB. El
 soporte de SQLite de las demos procede de una revisión experimental del núcleo.
 
-1. Haz una copia de la base de datos, de `MyFiles` y de la configuración
-   privada. Si usas 0.5 o una versión anterior, actualiza primero el núcleo.
+1. En una instalación nueva, termina el asistente de FacturaScripts antes
+   de activar el plugin. Su último paso prepara las tablas que se usan al
+   guardar la primera factura. Si vas a actualizar, haz una copia de la base de
+   datos, de `MyFiles` y de la configuración privada. Si usas MultiCompany
+   0.5 o anterior, actualiza primero el núcleo.
    Consulta la [matriz de actualización](SECURITY.md#actualización-desde-un-núcleo-antiguo).
 2. Descarga el ZIP de la versión elegida de la forja o de la
    [publicación de GitHub](https://github.com/erseco/facturascripts-plugin-MultiCompany/releases).
