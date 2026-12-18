@@ -138,13 +138,6 @@ final class CompanyWritePolicy
         }
     }
 
-    private static function exerciseBelongsTo(string $code, int $companyId): bool
-    {
-        $exercise = new \FacturaScripts\Dinamic\Model\Ejercicio();
-
-        return $exercise->load($code) && (int)$exercise->idempresa === $companyId;
-    }
-
     /**
      * @param mixed $model
      */

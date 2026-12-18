@@ -107,7 +107,7 @@ final class ActionPolicy
 
         foreach (self::COMPANY_INPUTS as $name => $class) {
             $value = $input[$name] ?? '';
-            if ('' === $value || null === $value) {
+            if ('' === $value) {
                 continue;
             }
             if (false === is_scalar($value)) {

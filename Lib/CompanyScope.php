@@ -69,6 +69,12 @@ final class CompanyScope
 
     public static function prepareViews(array $views, string $activeTab, bool $fullCatalog = false): void
     {
+        $companyId = CompanyContext::companyId();
+        if (null === $companyId) {
+            return;
+        }
+
+        $admin = CompanyContext::isAdmin();
         foreach ($views as $name => $view) {
             if (false === self::prepareView($view, $fullCatalog && $name === array_key_first($views))) {
                 $view->settings['active'] = false;
@@ -77,15 +83,13 @@ final class CompanyScope
                 }
             }
 
-            if (self::isEnabled() && null !== $view->model) {
-                self::markGlobalAggregates($view, CompanyContext::isAdmin());
+            if (null !== $view->model) {
+                self::markGlobalAggregates($view, $admin);
             }
-            if (self::isEnabled() && false === CompanyContext::isAdmin()) {
+            if (!$admin) {
                 self::removeButtons($view, ActionPolicy::ADMIN_ACTIONS);
             }
-            if (self::isEnabled()) {
-                self::scopeFilterOptions($view, (int)CompanyContext::companyId());
-            }
+            self::scopeFilterOptions($view, $companyId);
         }
     }
 
@@ -104,7 +108,7 @@ final class CompanyScope
      */
     private static function scopeFilterOptions($view, int $companyId): void
     {
-        $controller = (string)Session::get('controllerName', '');
+        $controller = (string)Session::get('controllerName');
         if (empty($view->filters) || ('' !== $controller && ControllerPolicy::isAdministrativeUi($controller))) {
             return;
         }
@@ -312,9 +316,8 @@ final class CompanyScope
         foreach (['actions', 'footer'] as $type) {
             $row = method_exists($view, 'getRow') ? $view->getRow($type) : null;
             if (is_object($row) && property_exists($row, 'children')) {
-                \Closure::bind(function () use ($filter) {
-                    $this->children = $filter($this->children);
-                }, $row, get_class($row))();
+                $children = new \ReflectionProperty($row, 'children');
+                $children->setValue($row, $filter($children->getValue($row)));
             }
         }
     }

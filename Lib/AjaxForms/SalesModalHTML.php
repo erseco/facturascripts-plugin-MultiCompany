@@ -10,6 +10,7 @@
 namespace FacturaScripts\Plugins\MultiCompany\Lib\AjaxForms;
 
 use FacturaScripts\Core\Base\ControllerPermissions;
+use FacturaScripts\Core\Base\DataBase;
 use FacturaScripts\Core\Lib\AjaxForms\SalesModalHTML as CoreSalesModalHTML;
 use FacturaScripts\Core\Model\User;
 use FacturaScripts\Core\Where;
@@ -21,6 +22,22 @@ class SalesModalHTML extends CoreSalesModalHTML
     use CatalogProducts;
 
     private const PURCHASE = false;
+
+    private static function productSource(DataBase $db, int $company): array
+    {
+        $where = [Where::eq('p.sevende', true)];
+        $columns = '';
+        if (self::$vendido) {
+            // A shared customer can have a different last price in each company.
+            $history = ' FROM lineasfacturascli l INNER JOIN facturascli f ON f.idfactura = l.idfactura'
+                . ' WHERE f.idempresa = ' . $company . ' AND f.codcliente = ' . $db->var2str(self::$codcliente);
+            $where[] = Where::in('v.referencia', 'SELECT l.referencia' . $history);
+            $columns = ', (SELECT l.pvpunitario' . $history . ' AND l.referencia = v.referencia'
+                . ' ORDER BY f.fecha DESC, f.hora DESC, f.idfactura DESC, l.idlinea DESC LIMIT 1) AS ultimo_precio';
+        }
+
+        return [$columns, '', $where];
+    }
 
     /** The native recent list uses a user-only cache. Keep its owner rules without sharing cache across companies. */
     protected static function getClientes(User $user, ControllerPermissions $permissions): array

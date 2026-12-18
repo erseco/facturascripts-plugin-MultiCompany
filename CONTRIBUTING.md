@@ -12,6 +12,22 @@ make format
 El entorno Docker es aislado de otros proyectos. No ejecutes `make clean`
 sobre volúmenes que no pertenezcan a este repositorio.
 
+## Análisis estático
+
+Desde el directorio raíz de una copia de desarrollo de FacturaScripts, con
+las dependencias de desarrollo instaladas, el plugin en
+`Plugins/MultiCompany` y las clases de `Dinamic` ya desplegadas, ejecuta
+
+```bash
+vendor/bin/phpstan analyse -c Plugins/MultiCompany/Test/phpstan.neon --no-progress --memory-limit=512M
+```
+
+La CI usa el analizador del núcleo en nivel 3, sin fichero de excepciones.
+Incluye `Init.php`, los controladores, las bibliotecas y los modelos. Las
+extensiones se prueban en ejecución porque el núcleo enlaza sus cierres a
+una instancia distinta. Ejecuta `make test-e2e` para comprobar el resultado
+en Chromium con el entorno de demostración.
+
 ## Convenciones
 
 - PHP, identificadores, comentarios y docblocks en inglés.
@@ -26,7 +42,7 @@ sobre volúmenes que no pertenezcan a este repositorio.
 
 ## Pull requests
 
-1. Crea una rama desde `main`.
+1. Crea una rama desde `main` con nombre en inglés y prefijo `feature/` o `hotfix/`.
 2. Añade pruebas y ejecuta `make test` y `make lint`.
 3. Describe el motivo del cambio, el impacto de seguridad y las limitaciones.
 4. No incluyas credenciales, volcados de base de datos ni artefactos.

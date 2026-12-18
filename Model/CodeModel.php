@@ -24,6 +24,8 @@ use FacturaScripts\Plugins\MultiCompany\Lib\ControllerPolicy;
  * their fiscal year (accounts, subaccounts) through the company's exercises.
  * The company list of a business screen holds only the active company, so
  * new records start in it. Catalog choices follow explicit associations.
+ *
+ * @phpstan-consistent-constructor
  */
 class CodeModel extends CoreCodeModel
 {
@@ -116,7 +118,7 @@ class CodeModel extends CoreCodeModel
 
         // Administrative screens (companies, users, roles...) stay global.
         // Business screens are always scoped, administrators included.
-        $controller = (string)Session::get('controllerName', '');
+        $controller = (string)Session::get('controllerName');
         if ('' !== $controller && ControllerPolicy::isAdministrativeUi($controller)) {
             return null;
         }

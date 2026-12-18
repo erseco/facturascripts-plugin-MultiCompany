@@ -54,6 +54,7 @@ sigue siendo `multicompany.json` v1. El plugin no añade dependencias externas.
 | Registros relacionados por dos claves | 65 | 6750 | 123 | 16 | 7 | 4 | 2 | 126 | 133339 |
 | Selector en controladores de plantilla | 66 | 6776 | 123 | 16 | 7 | 4 | 2 | 127 | 133968 |
 | Preparación de dependencias de la primera alta | 66 | 6776 | 123 | 16 | 7 | 4 | 2 | 127 | 133861 |
+| Revisión estática y preparación de vistas | 66 | 6793 | 123 | 16 | 7 | 4 | 2 | 127 | 134147 |
 
 SHA-256 del publicado `eee86514689ae80f955f4f3b7e853dbb731159ca8d37c8044ce4a0c8ed5b9d8d`.
 Dos compilaciones en husos distintos dieron el mismo ZIP. Comparados los 78
@@ -268,6 +269,37 @@ procesos distintos. En `bcf1acc` pasaron 23 casos con 669 aserciones y HTTP.
 En SQLite se ejecutaron 20 de esos casos con 540 aserciones y se omitieron
 los 3 que requieren HTTP.
 
+### Análisis estático y revisión de las vistas
+
+En la [CI del PR 11](https://github.com/erseco/facturascripts-plugin-MultiCompany/actions/runs/50294208173)
+pasaron 252 casos en Docker con 9638 aserciones (656 s). Chromium completó 21
+escenarios en solitario (97 s) y 6 con los otros complementos (40 s incluyendo
+la instalación). Con PHP 8.3 y MySQL sobre `5073ee9` se cubrieron 1593 de
+1721 líneas (92,56 %, 348 s). Tanto en MySQL como en SQLite (`45cf43b`,
+65 s) pasaron 198 casos con 1847 aserciones y se omitieron los 54 que
+necesitan HTTP. El [PR 12](https://github.com/erseco/facturascripts-plugin-MultiCompany/pull/12)
+unifica el arranque en CI. Se corrigió la ruta de Compose para que funcione
+también desde el directorio de Playwright.
+
+Se probó PHPStan 2.4.0 en el núcleo desplegado `5073ee9`. El nivel 3 cubre
+el código de `Controller`, `Lib`, `Model` y `Init.php` sin excepciones ni
+lista de errores previos. Las extensiones dependen de la vinculación de
+cierres a otra clase mediante `ExtensionsTrait`, que da acceso a sus
+miembros protegidos. PHPStan evalúa esas referencias sobre la clase que
+devuelve el cierre. La CI comprueba esas extensiones con modelos, HTTP
+y Chromium. En el nivel 4 se dan también por imposibles ramas de compatibilidad
+con 2026.7 y la vista de existencias por los tipos declarados en el núcleo.
+
+Se retiraron una función privada de ejercicio sin llamadas, dos argumentos
+sobrantes de `Session::get()`, un campo que corresponde al contacto y una
+comparación redundante. Se separó la parte de la consulta que usa atributos
+exclusivos de ventas o de compras. El contexto se obtiene antes de recorrer
+las vistas y se comprueba la visibilidad de botones agrupados tanto al pie
+como en la cabecera con los dos componentes nativos. Pasaron 71 pruebas en
+2026.7 (874 aserciones) y en `f45623a` (888 aserciones), ambas con HTTP.
+En SQLite se ejecutaron 68 de los 71 casos, con 759 aserciones y las tres
+omisiones de HTTP. PHPCS validó los 116 archivos de la selección PHP.
+
 ## Decisiones y tareas pendientes
 
 El aviso del núcleo ya cubre los selectores anteriores a 2026.7. Véase la
@@ -275,6 +307,6 @@ El aviso del núcleo ya cubre los selectores anteriores a 2026.7. Véase la
 avisos del plugin figuran publicados sin identificador CVE en la API.
 La API consultada no acredita si hay solicitudes pendientes.
 
-1. Medir PHPStan sobre las clases dinámicas de la versión de desarrollo.
+1. Revisar la experiencia de una instalación con datos anteriores y de los flujos habituales.
 2. Cerrar la revisión de compatibilidad y las instrucciones de publicación.
 3. Repetir ambas demos con el código final y las pruebas de aceptación.

@@ -719,7 +719,6 @@ final class DemoData
             return $partner::findWhere([Where::eq('nombre', $value)]);
         });
         $partner->razonsocial = $partner->nombre . ', S.L.';
-        $partner->codpais = 'ESP';
         $partner->tipoidfiscal = 'CIF';
         $partner->cifnif = '';
         if ('demo' === $key) {

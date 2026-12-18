@@ -13,8 +13,8 @@ use FacturaScripts\Core\Contract\PurchasesModInterface;
 use FacturaScripts\Core\Contract\SalesModInterface;
 use FacturaScripts\Core\DataSrc\Almacenes;
 use FacturaScripts\Core\KernelException;
-use FacturaScripts\Core\Model\Base\BusinessDocument;
 use FacturaScripts\Core\Model\Base\SalesDocument;
+use FacturaScripts\Core\Model\Base\TransformerDocument;
 use FacturaScripts\Core\Tools;
 
 /**
@@ -70,7 +70,7 @@ final class CompanyFormBinding implements SalesModInterface, PurchasesModInterfa
             return null;
         }
         // Core already filters the warehouse on saved documents.
-        if ('codalmacen' === $field && $model instanceof BusinessDocument && !$model->exists()) {
+        if ('codalmacen' === $field && $model instanceof TransformerDocument && !$model->exists()) {
             return self::warehouseField($model, $company);
         }
         if (self::FIELD !== $field) {
@@ -91,7 +91,7 @@ final class CompanyFormBinding implements SalesModInterface, PurchasesModInterfa
             . '</div>';
     }
 
-    private static function warehouseField(BusinessDocument $model, int $company): string
+    private static function warehouseField(TransformerDocument $model, int $company): string
     {
         if (empty($model->subjectColumnValue()) || Almacenes::count() <= 1) {
             return '';

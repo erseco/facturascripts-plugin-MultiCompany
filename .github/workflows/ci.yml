@@ -172,6 +172,11 @@ jobs:
             php Test/install-plugins.php
           fi
 
+      - name: Check plugin types against the deployed core
+        if: matrix.php-version == '8.3' && matrix.core == 'master'
+        working-directory: facturascripts
+        run: vendor/bin/phpstan analyse -c Plugins/MultiCompany/Test/phpstan.neon --no-progress --memory-limit=512M
+
       - name: Run PHPUnit tests
         working-directory: facturascripts
         run: |

@@ -12,7 +12,7 @@ El plugin funciona con la distribución oficial desde 2026.7.
 usuario restringido las acciones que la puerta le denegaría (biblioteca de
 adjuntos, `generate-accounting-entries`, `look-for-gaps`,
 `update-docs-address`), `CompanyScope::removeButtons()` entra en la propiedad
-protegida `children` con `Closure::bind` y filtra el árbol a mano, también
+protegida `children` con `ReflectionProperty` y filtra el árbol a mano, también
 dentro de los grupos.
 
 El [PR 1883](https://github.com/NeoRazorX/facturascripts/pull/1883)

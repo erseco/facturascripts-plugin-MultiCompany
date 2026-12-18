@@ -37,29 +37,9 @@ trait CatalogProducts
 
         $db = new DataBase();
         $db->connect();
-        $columns = $join = '';
-        $where = [
-            Catalog::condition('idproducto', $company, 'v.'),
-            Where::eq(self::PURCHASE ? 'p.secompra' : 'p.sevende', true),
-            Where::eq('p.bloqueado', false),
-        ];
-        if (self::PURCHASE) {
-            $columns = ', pp.refproveedor, pp.neto';
-            $join = ' LEFT JOIN productosprov pp ON pp.referencia = v.referencia'
-                . ' AND pp.codproveedor = ' . $db->var2str(self::$codproveedor)
-                . ' AND pp.coddivisa = ' . $db->var2str(self::$coddivisa);
-            if (self::$comprado) {
-                $where[] = Where::eq('pp.codproveedor', self::$codproveedor);
-            }
-        } elseif (self::$vendido) {
-            // A shared customer can have a different last price in each company.
-            $history = ' FROM lineasfacturascli l INNER JOIN facturascli f ON f.idfactura = l.idfactura'
-                . ' WHERE f.idempresa = ' . $company . ' AND f.codcliente = ' . $db->var2str(self::$codcliente);
-            $where[] = Where::in('v.referencia', 'SELECT l.referencia' . $history);
-            $columns = ', (SELECT l.pvpunitario' . $history . ' AND l.referencia = v.referencia'
-                . ' ORDER BY f.fecha DESC, f.hora DESC, f.idfactura DESC, l.idlinea DESC LIMIT 1) AS ultimo_precio';
-        }
-
+        [$columns, $join, $where] = self::productSource($db, $company);
+        $where[] = Catalog::condition('idproducto', $company, 'v.');
+        $where[] = Where::eq('p.bloqueado', false);
         if (self::$codfabricante) {
             $where[] = Where::eq('p.codfabricante', self::$codfabricante);
         }

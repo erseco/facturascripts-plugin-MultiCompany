@@ -1,0 +1,9 @@
+parameters:
+    level: 3
+    paths:
+        - ../Controller
+        - ../Lib
+        - ../Model
+        - ../Init.php
+    scanFiles:
+        - ../../../index.php
