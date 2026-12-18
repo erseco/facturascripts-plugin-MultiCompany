@@ -2,8 +2,10 @@
 
 // Measure only the files distributed in a production package, including older releases.
 $zip = new ZipArchive();
-if ($argc !== 2 || true !== $zip->open($argv[1], ZipArchive::RDONLY)
-    || false === $zip->locateName('MultiCompany/facturascripts.ini')) {
+if (
+    $argc !== 2 || true !== $zip->open($argv[1], ZipArchive::RDONLY)
+    || false === $zip->locateName('MultiCompany/facturascripts.ini')
+) {
     fwrite(STDERR, "Usage: php bin/metrics.php dist/MultiCompany-X.zip\n");
     exit(1);
 }
