@@ -8,7 +8,10 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('CommandPalette requires both a visible list and permission to create', async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 900 });
     await page.goto('/ListProducto');
+    await expect(page.locator('#mcCompanySwitcher')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.command-palette-trigger')).toBeInViewport({ ratio: 1 });
     await page.locator('.command-palette-trigger').click();
     const results = page.locator('.command-palette-results');
     await expect(results).toContainText('Nuevo Producto');

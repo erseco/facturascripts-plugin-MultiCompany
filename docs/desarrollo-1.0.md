@@ -359,6 +359,32 @@ controlador ausente o versión incorrecta. Las reconstrucciones con hora
 de Honolulu y de Tokio coinciden. No se ha ejecutado una publicación real.
 Sin cambios de ejecución respecto a la iteración anterior.
 
+### Selección en móvil y altas nativas
+
+La [CI del PR 15](https://github.com/erseco/facturascripts-plugin-MultiCompany/actions/runs/50301371282)
+pasó en Docker (254 pruebas, 9.667 aserciones, 674 s), SQLite (101 s) y
+MySQL con PHP 8.3 y el núcleo `5073ee9` (162 s, 92,73 % de 1.734 líneas).
+Las dos últimas ejecuciones omiten las 54 pruebas HTTP que sí ejecuta
+Docker. Playwright pasó 21 y 6 pruebas (112 y 42 s). Los ZIP de ese
+commit generados en Linux y macOS coinciden en los 64 dígitos del SHA-256.
+La validación local con HTTP sobre ese núcleo y MariaDB pasó las 254
+pruebas, 9.681 aserciones, en 18 min 29 s (92,33 %). Los 95 controladores
+de la revisión nativa conservan las cuatro excepciones de Excel documentadas.
+
+Al revisar el menú con los complementos activos, el nombre se ocultaba en
+móvil y el selector quedaba fuera del área visible en una tableta. Se
+permite una segunda fila en la barra y el desplegable se ajusta al ancho.
+Se midieron 15 tamaños en Chromium. Las pruebas verifican el nombre activo
+y el menú a 320, 390 y 768 píxeles y el cambio de empresa a 320 píxeles.
+
+Se dio de alta un cliente, un proveedor y un producto en las fichas nativas
+y se comprobó su única asociación en la base de datos. Cancelar un cambio
+conservó el producto sin guardar. Al cambiar desde otra pestaña, la ficha
+anterior recibió un 403 y no se creó el producto. Pasaron 23 pruebas de
+navegador en 2 min 48 s y 6 con los complementos en 29,6 s en la instalación
+aislada con los cuatro activos. Esta iteración solo cambia CSS, pruebas y
+documentación. Se mantienen los recuentos de PHP y JavaScript de producción.
+
 ## Decisiones y tareas pendientes
 
 El aviso del núcleo ya cubre los selectores anteriores a 2026.7. Véase la

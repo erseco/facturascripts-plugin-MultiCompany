@@ -1,6 +1,57 @@
 // MultiCompany for FacturaScripts, LGPL-3.0-or-later.
 const { test, expect } = require('@playwright/test');
-const { login, selectCompany, switchCompany, DEMO_PASSWORD } = require('./helpers');
+const { companyIdFromCard, login, query, selectCompany, switchCompany, DEMO_PASSWORD } = require('./helpers');
+
+test('new native records belong only to the active catalog', async ({ page }) => {
+    await login(page, 'mc_demo_multiuser', DEMO_PASSWORD);
+    const company = await companyIdFromCard(page, 'Norte');
+    await selectCompany(page, 'Norte');
+    const label = 'MCFORM' + Date.now().toString(36).toUpperCase();
+    for (const [model, table, column, key] of [
+        ['Cliente', 'clientes', 'nombre', 'codcliente'],
+        ['Proveedor', 'proveedores', 'nombre', 'codproveedor'],
+        ['Producto', 'productos', 'descripcion', 'idproducto']
+    ]) {
+        await page.goto('/Edit' + model);
+        const form = page.locator('#formEdit' + model);
+        await form.locator('[name="' + column + '"]').fill(label);
+        if (model === 'Producto') {
+            await form.locator('[name="referencia"]').fill(label);
+        }
+        await form.locator('button[type="submit"]').click();
+        await expect(page.getByTitle('Desvincular de esta empresa').first()).toBeVisible();
+        expect(query(`SELECT c.idempresa FROM ${table} m LEFT JOIN multicompany_catalog c USING (${key})
+            WHERE m.${column}='${label}'`)).toBe(company);
+    }
+});
+
+test('an unsaved product stays on cancellation and cannot be saved from a stale tab', async ({ page }) => {
+    await login(page, 'mc_demo_multiuser', DEMO_PASSWORD);
+    await selectCompany(page, 'Atlántico');
+    await page.goto('/EditProducto');
+    const form = page.locator('#formEditProducto');
+    const reference = 'MCSTALE' + Date.now().toString(36).toUpperCase();
+    await form.locator('[name="referencia"]').fill(reference);
+    await form.locator('[name="descripcion"]').fill(reference);
+    let message;
+    page.once('dialog', async dialog => {
+        message = dialog.message();
+        await dialog.dismiss();
+    });
+    await switchCompany(page, 'Norte');
+    expect(message).toContain('cambios sin guardar');
+    await expect(page).toHaveTitle(/Atlántico/);
+    await expect(form.locator('[name="referencia"]')).toHaveValue(reference);
+
+    const second = await page.context().newPage();
+    await second.goto('/SelectCompany');
+    await selectCompany(second, 'Norte');
+    await page.bringToFront();
+    const saved = page.waitForResponse(r => r.url().includes('/EditProducto') && r.request().method() === 'POST');
+    await form.locator('button[type="submit"]').click();
+    expect((await saved).status()).toBe(403);
+    expect(query(`SELECT COUNT(*) FROM productos WHERE referencia='${reference}'`)).toBe('0');
+});
 
 for (const [model, dialog] of [['Cliente', 'Customer'], ['Proveedor', 'Supplier']]) {
     test(`${model} invoices offer the active warehouse and catalog`, async ({ page }) => {

@@ -3,6 +3,12 @@
  * Copyright (C) 2026 Ernesto Serrano <info@ernesto.es>
  */
 
+/* Keep both native menus accessible when plugin controls need a second row. */
+.navbar-expand .navbar-collapse:has(.mc-company-switcher) {
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
 .mc-company-switcher .mc-switcher-logo {
     width: 28px;
     height: 28px;
@@ -25,6 +31,7 @@
 
 .mc-company-switcher .mc-switcher-label {
     max-width: 9rem;
+    margin-inline-end: .375rem;
 }
 
 .mc-company-switcher .mc-switcher-dot,
@@ -46,7 +53,14 @@
 .mc-company-switcher .dropdown-menu {
     min-width: 16rem;
     max-height: 80vh;
+    max-height: min(80vh, 100dvh - 7rem);
     overflow-y: auto;
+}
+
+.mc-company-switcher .dropdown-header,
+.mc-company-switcher .dropdown-item {
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .mc-switch-form {
@@ -57,12 +71,6 @@
     width: 100%;
 }
 
-@media (max-width: 575.98px) {
-    .mc-company-switcher .dropdown-menu {
-        min-width: 12rem;
-    }
-}
-
 @media (max-width: 991.98px) {
     .mc-company-switcher .mc-switcher-label {
         max-width: 5rem;
@@ -70,7 +78,15 @@
 }
 
 @media (max-width: 575.98px) {
-    .mc-company-switcher .mc-switcher-label,
+    .mc-company-switcher {
+        position: static;
+    }
+
+    .mc-company-switcher .dropdown-menu {
+        right: .75rem;
+        width: min(17rem, 100% - 1.5rem);
+    }
+
     .mc-company-switcher .mc-switcher-dot {
         display: none;
     }

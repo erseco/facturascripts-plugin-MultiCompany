@@ -184,8 +184,19 @@ test.describe('Mobile navigation', () => {
         await expect(page.locator('.mc-company-card').first()).toBeVisible();
 
         await selectCompany(page, 'Atlántico');
-        await expect(page.locator('.mc-company-switcher')).toBeVisible();
-        const overflowAfter = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-        expect(overflowAfter).toBeFalsy();
+        const label = page.locator('.mc-company-switcher .mc-switcher-label');
+        for (const width of [390, 320, 768]) {
+            await page.setViewportSize({ width, height: 844 });
+            await expect(label).toBeInViewport({ ratio: 1 });
+            await expect(label).toHaveText('Atlántico');
+            await page.locator('#mcCompanySwitcher').click();
+            await expect(page.locator('.mc-company-switcher .dropdown-menu')).toBeInViewport({ ratio: 1 });
+            expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+            await page.keyboard.press('Escape');
+        }
+        await page.setViewportSize({ width: 320, height: 640 });
+        await switchCompany(page, 'Norte');
+        await expect(label).toHaveText('Norte');
+        await expect(label).toBeInViewport({ ratio: 1 });
     });
 });
