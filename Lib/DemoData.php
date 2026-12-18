@@ -12,6 +12,7 @@ use FacturaScripts\Core\Base\DataBase;
 use FacturaScripts\Core\DataSrc\Paises;
 use FacturaScripts\Core\Lib\Accounting\AccountingPlanImport;
 use FacturaScripts\Core\Lib\Calculator;
+use FacturaScripts\Core\Plugins;
 use FacturaScripts\Core\Tools;
 use FacturaScripts\Core\Where;
 use FacturaScripts\Dinamic\Model\Almacen;
@@ -438,6 +439,21 @@ final class DemoData
                 'ListPedidoCliente', 'EditPedidoCliente', 'ListPresupuestoCliente', 'EditPresupuestoCliente',
                 'ListReciboCliente', 'ListReciboProveedor', 'EditReciboCliente', 'EditReciboProveedor',
             ]);
+            if (Plugins::isEnabled('ModelosIGIC')) {
+                $pages[] = 'Modelo420';
+                $pages[] = 'Modelo425';
+                $pages[] = 'ListDeclaracionIGIC';
+                $pages[] = 'EditDeclaracionIGIC';
+            }
+            if (Plugins::isEnabled('QuickCreate')) {
+                $pages[] = 'EditCuenta';
+                $pages[] = 'QuickCreateAction';
+            }
+            if (Plugins::isEnabled('ServiceRenewals')) {
+                $pages[] = 'ListServiceRenewal';
+                $pages[] = 'EditServiceRenewal';
+                $pages[] = 'ServiceRenewalsDashboard';
+            }
         }
         foreach ($pages as $page) {
             $access = RoleAccess::findWhere([

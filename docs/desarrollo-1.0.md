@@ -24,6 +24,7 @@ autorización final del mantenedor.
 | 2026.85, prueba anterior de CI | `924d11727a500efd36c86b3810bcfac8dcf87b09` |
 | Última etiqueta 2026.9 | `330e8ce29065dcf7ff9b0a725581dfb866c89e07` |
 | Desarrollo 2026.91 | `f45623a4db67e77dddc99dab43361c71c48bfd8a` |
+| Desarrollo 2026.91 tras sincronizar la corrección de ReciboCliente | `bcf1acc56aae543f8cbe7a6c82aae8adc1f35b37` |
 | SQLite experimental del fork | `45cf43b521488674543dae0af719d1d55c2ec8a6` |
 
 El [canal estable](https://facturascripts.com/DownloadBuild/1/stable) entregó
@@ -50,6 +51,7 @@ sigue siendo `multicompany.json` v1. El plugin no añade dependencias externas.
 | Selección en documentos y almacén | 65 | 6741 | 123 | 16 | 7 | 4 | 2 | 126 | 133339 |
 | Existencias por almacén y demo comercial | 65 | 6743 | 123 | 16 | 7 | 4 | 2 | 126 | 133245 |
 | Registros relacionados por dos claves | 65 | 6750 | 123 | 16 | 7 | 4 | 2 | 126 | 133339 |
+| Selector en controladores de plantilla | 66 | 6776 | 123 | 16 | 7 | 4 | 2 | 127 | 133968 |
 
 SHA-256 del publicado `eee86514689ae80f955f4f3b7e853dbb731159ca8d37c8044ce4a0c8ed5b9d8d`.
 Dos compilaciones en husos distintos dieron el mismo ZIP. Comparados los 78
@@ -177,6 +179,44 @@ y un 92,64 % de cobertura de líneas (1586 de 1712) en 246 s.
   2026.7 y en SQLite pasaron 17 de 20 pruebas en cada motor, con 349 y
   363 aserciones. Las tres omitidas en ambos casos requieren HTTP.
 
+## Integración y compatibilidad del selector
+
+La [CI del PR 10](https://github.com/erseco/facturascripts-plugin-MultiCompany/actions/runs/50282648291)
+pasó con la relación de dos niveles. Se completaron otras dos integraciones
+independientes y se validaron las cuatro juntas sobre 2026.8 en Docker.
+
+- [ServiceRenewals 16](https://github.com/erseco/facturascripts-plugin-ServiceRenewals/pull/16),
+  `682ad68`. La renovación fija la empresa de los documentos y del cron.
+  La actualización conserva la suscripción y el ciclo. Solo se asigna
+  automáticamente si existe una única empresa. En las demás instalaciones
+  el administrador resuelve las pendientes. Pasaron 121 pruebas con 803
+  aserciones, 91,14 % de cobertura en `f45623a` y la
+  [CI](https://github.com/erseco/facturascripts-plugin-ServiceRenewals/actions/runs/50285329170).
+- [ModelosIGIC 16](https://github.com/erseco/facturascripts-plugin-ModelosIGIC/pull/16),
+  `e7b1446`. La prueba de dos empresas en un mismo trimestre contaba
+  cuatro facturas en vez de dos antes de acotar las operaciones por
+  ejercicio. En `bcf1acc` pasaron 160 pruebas con 1574 aserciones, incluido
+  el esquema XML, 95,44 % de cobertura y la
+  [CI](https://github.com/erseco/facturascripts-plugin-ModelosIGIC/actions/runs/50290726274).
+  Los importes de prueba no certifican el cumplimiento tributario.
+- El selector rechazaba cambios desde Modelo425 en 2026.8. Antes de
+  `f637dff19` los controladores de plantilla pueden dejar vacía la semilla
+  de usuario. Para el selector se crea el token con la clase nativa y la
+  sesión actual y se restaura la semilla al terminar. Las demás acciones
+  conservan sus propios tokens. Se eliminó una segunda bandera de carga de
+  los controles de escritura porque solo se registran desde `Init::init()`,
+  que ya impide una segunda carga. Pasaron 49 pruebas con 514 aserciones
+  tanto en 2026.7 como en `bcf1acc` y los seis escenarios Chromium del
+  conjunto en Docker 2026.8 (3 min 36 s).
+- El [PR 2113](https://github.com/NeoRazorX/facturascripts/pull/2113) pasó
+  la batería del núcleo sobre `f45623a` con 1759 casos, 4 omitidos y 67 600
+  aserciones. El [PR 2114](https://github.com/NeoRazorX/facturascripts/pull/2114)
+  prueba la hoja de cálculo de un documento nuevo sin código. Sobre
+  `bcf1acc` pasaron 23 pruebas con 230 aserciones y 210 peticiones HTTP
+  con 400 aserciones, sin permitir los cuatro errores de XLS conocidos.
+  Son propuestas independientes. Las pruebas habituales usan el núcleo
+  oficial sin esos cambios.
+
 ## Decisiones y tareas pendientes
 
 El aviso del núcleo ya cubre los selectores anteriores a 2026.7. Véase la
@@ -184,8 +224,6 @@ El aviso del núcleo ya cubre los selectores anteriores a 2026.7. Véase la
 avisos del plugin figuran publicados sin identificador CVE en la API.
 La API consultada no acredita si hay solicitudes pendientes.
 
-1. Comprobar los complementos con y sin MultiCompany y preparar los PR
-   independientes que requieran cambios.
-2. Fijar revisiones de las dos demostraciones en el esquema de FacturaScripts.
-3. Probar ambas demos, instalaciones y actualizaciones antes de recomendar 1.0.
+1. Fijar revisiones de las dos demostraciones en el esquema de FacturaScripts.
+2. Probar ambas demos, instalaciones y actualizaciones antes de recomendar 1.0.
    Registrar las pruebas y enlaces a PR a medida que se completen.

@@ -11,12 +11,14 @@ namespace FacturaScripts\Test\Plugins;
 use FacturaScripts\Core\KernelException;
 use FacturaScripts\Core\Lib\AjaxForms\PurchasesHeaderHTML;
 use FacturaScripts\Core\Lib\AjaxForms\SalesHeaderHTML;
+use FacturaScripts\Core\Lib\MultiRequestProtection;
 use FacturaScripts\Dinamic\Model\Almacen;
 use FacturaScripts\Dinamic\Model\FacturaCliente;
 use FacturaScripts\Dinamic\Model\FacturaProveedor;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyBranding;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyContext;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyFormBinding;
+use FacturaScripts\Plugins\MultiCompany\Lib\CompanySwitchForm;
 use PHPUnit\Framework\TestCase;
 
 final class CompanyFormBindingTest extends TestCase
@@ -31,6 +33,24 @@ final class CompanyFormBindingTest extends TestCase
     protected function tearDown(): void
     {
         $this->tearDownFixtures();
+    }
+
+    public function testCompanyMenuAndOriginatingPageKeepTheirNativeForms(): void
+    {
+        $user = $this->createAdminUser();
+        $this->loginAs($user);
+        $form = new MultiRequestProtection();
+        $form->clearSeed();
+        try {
+            $page = $form->newToken();
+            $switch = (new CompanySwitchForm())->token();
+            self::assertTrue($form->validate($page));
+            $form->addSeed($user->nick);
+            self::assertTrue($form->validate($switch));
+            self::assertTrue($form->validate((new CompanySwitchForm())->token()));
+        } finally {
+            $form->clearSeed();
+        }
     }
 
     public function testNewDocumentsOnlyOfferWarehousesOfTheActiveCompany(): void

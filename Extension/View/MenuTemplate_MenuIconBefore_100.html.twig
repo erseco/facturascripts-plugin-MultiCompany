@@ -37,7 +37,7 @@
                         </span>
                     {% else %}
                         <form method="post" action="{{ asset('SelectCompany') }}" class="mc-switch-form">
-                            {{ formToken() }}
+                            <input type="hidden" name="multireqtoken" value="{{ multicompany_switch_token() }}"/>
                             <input type="hidden" name="action" value="select"/>
                             <input type="hidden" name="idempresa" value="{{ company.companyId }}"/>
                             <input type="hidden" name="switch" value="1"/>

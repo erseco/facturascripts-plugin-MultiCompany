@@ -30,6 +30,7 @@ use FacturaScripts\Plugins\MultiCompany\Lib\CompanyCatalog;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyContext;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyFormBinding;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyGate;
+use FacturaScripts\Plugins\MultiCompany\Lib\CompanySwitchForm;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyWriteGuard;
 use FacturaScripts\Plugins\MultiCompany\Lib\ControllerPolicy;
 use FacturaScripts\Plugins\MultiCompany\Lib\DemoData;
@@ -45,9 +46,6 @@ use Twig\TwigFunction;
  */
 class Init extends InitClass
 {
-    /** @var bool */
-    private static $guardsLoaded = false;
-
     /** @var bool */
     private static $initialized = false;
 
@@ -170,11 +168,6 @@ class Init extends InitClass
 
     private function loadModelGuards(): void
     {
-        if (self::$guardsLoaded) {
-            return;
-        }
-
-        self::$guardsLoaded = true;
         $guard = new CompanyWriteGuard();
         foreach (OwnershipRegistry::guardedModels() as $modelName) {
             $class = '\\FacturaScripts\\Dinamic\\Model\\' . $modelName;
@@ -196,6 +189,8 @@ class Init extends InitClass
 
     private function registerTwigFunctions(): void
     {
+        Html::addFunction(new TwigFunction('multicompany_switch_token', [new CompanySwitchForm(), 'token']));
+
         Html::addFunction(new TwigFunction('multicompany_branding', static function () {
             return CompanyBranding::current()->toArray();
         }));

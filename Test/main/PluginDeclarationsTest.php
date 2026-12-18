@@ -451,9 +451,6 @@ final class PluginDeclarationsTest extends TestCase
         $dataBase->exec('INSERT INTO mc_test_lines (id, idthing) VALUES (20, 2)');
 
         $init = (new \ReflectionClass(Init::class))->newInstanceWithoutConstructor();
-        $loaded = new \ReflectionProperty(Init::class, 'guardsLoaded');
-        $loaded->setAccessible(true);
-        $loaded->setValue(null, false);
         $load = new \ReflectionMethod(Init::class, 'loadModelGuards');
         $load->setAccessible(true);
         $load->invoke($init);
