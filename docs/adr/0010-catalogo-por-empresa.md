@@ -20,7 +20,9 @@ En un alta con contexto, el guardado y la primera asociación comparten
 transacción. Si el llamador ya abrió la transacción, debe deshacerla al
 recibir un fallo de guardado, igual que con los modelos nativos. Un proceso
 sin contexto deja la ficha sin asociar. Al instalar o actualizar se conserva
-el catálogo existente sin inferir vínculos.
+el catálogo existente sin inferir vínculos. La instalación prepara `Contacto`
+y `Stock` con sus dependencias nativas. Así la primera alta de un contacto
+o una variante evita crear tablas dentro de la transacción de la ficha.
 
 Las listas normales, las búsquedas y el CSV se filtran antes del recuento y
 de la paginación. La opción explícita de catálogo completo solo afecta a la

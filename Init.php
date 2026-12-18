@@ -125,9 +125,9 @@ class Init extends InitClass
             if (class_exists($class)) {
                 new $class();
                 // Create the referenced tables first, including on an empty installation.
-                new \FacturaScripts\Dinamic\Model\Cliente();
-                new \FacturaScripts\Dinamic\Model\Proveedor();
-                new \FacturaScripts\Dinamic\Model\Producto();
+                // Native inserts create contacts and variants inside the catalog transaction.
+                new \FacturaScripts\Dinamic\Model\Contacto();
+                new \FacturaScripts\Dinamic\Model\Stock();
                 if (!DbUpdater::createOrUpdateTable(Catalog::TABLE)) {
                     PluginState::markError('multicompany-catalog-error');
                     return;

@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+env:
+  COMPOSE_FILE: docker-compose.ci.yml
+  COMPOSE_PROJECT_NAME: mc-ci
+
 jobs:
   docker-test:
     name: Docker Environment Test
@@ -21,26 +25,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Remove plugin mount and demo setup from docker-compose.yml
-        run: |
-          # In CI we copy the plugin into the running container instead of mounting it.
-          sed -i '/\.\/:/d' docker-compose.yml
-          sed -i '/POST_CONFIGURE_COMMANDS:/d' docker-compose.yml
-          sed -i '/setup-multicompany.php/d' docker-compose.yml
-
-      - name: Start services and wait until FacturaScripts responds
-        run: |
-          make upd
-
-          for i in $(seq 1 60); do
-            if curl -fsS http://localhost:8080/login > /dev/null 2>&1; then
-              echo "FacturaScripts is ready"
-              break
-            fi
-            echo "Waiting for FacturaScripts... ($i/60)"
-            sleep 3
-          done
-          curl -fsS http://localhost:8080/login > /dev/null
+      - name: Start an isolated installation
+        run: sh Test/ci-start.sh
 
       - name: Copy plugin files to container
         run: |
@@ -311,27 +297,8 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Remove plugin mount and demo setup from docker-compose.yml
-        run: |
-          # The plugin is copied into the container after it starts, and the
-          # demo is provisioned explicitly afterwards.
-          sed -i '/\.\/:/d' docker-compose.yml
-          sed -i '/POST_CONFIGURE_COMMANDS:/d' docker-compose.yml
-          sed -i '/setup-multicompany.php/d' docker-compose.yml
-
-      - name: Start services and wait until FacturaScripts responds
-        run: |
-          make upd
-
-          for i in $(seq 1 60); do
-            if curl -fsS http://localhost:8080/login > /dev/null 2>&1; then
-              echo "FacturaScripts is ready"
-              break
-            fi
-            echo "Waiting for FacturaScripts... ($i/60)"
-            sleep 3
-          done
-          curl -fsS http://localhost:8080/login > /dev/null
+      - name: Start an isolated installation
+        run: sh Test/ci-start.sh
 
       - name: Copy plugin and provision the demo dataset
         run: |
@@ -381,114 +348,55 @@ jobs:
         run: make clean
 
   package-install:
-    name: Install the production package
+    name: Install ZIP (${{ matrix.from }})
     runs-on: ubuntu-latest
-
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - from: fresh
+          - from: '0.5'
+            digest: 166addb1eb0f5ef2aebf0d34c1c967485931ce13ab5fdb6b4da2c7dbdb838395
+          - from: '0.6'
+            digest: eee86514689ae80f955f4f3b7e853dbb731159ca8d37c8044ce4a0c8ed5b9d8d
     steps:
       - name: Checkout plugin
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
-      - name: Build and extract the package
+      - name: Start an isolated installation
+        run: sh Test/ci-start.sh
+
+      - name: Install via FacturaScripts and verify the data
+        env:
+          FROM: ${{ matrix.from }}
+          DIGEST: ${{ matrix.digest }}
         run: |
           VERSION="$(sed -n 's/^version = //p' facturascripts.ini)"
           make package VERSION="$VERSION"
-          rm -rf /tmp/mc-package
-          mkdir -p /tmp/mc-package
-          unzip -q "dist/MultiCompany-$VERSION.zip" -d /tmp/mc-package
-
-      - name: Write an isolated compose file
-        run: |
-          cat > /tmp/mc-package/docker-compose.yml << 'EOF'
-          services:
-            mariadb:
-              image: mariadb:lts
-              environment:
-                MYSQL_ROOT_PASSWORD: facturascripts
-                MYSQL_DATABASE: facturascripts
-                MYSQL_USER: facturascripts
-                MYSQL_PASSWORD: facturascripts
-              healthcheck:
-                test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
-                interval: 10s
-                timeout: 5s
-                retries: 5
-
-            facturascripts:
-              image: erseco/alpine-facturascripts:main
-              ports:
-                - "8082:8080"
-              environment:
-                DB_HOST: mariadb
-                DB_NAME: facturascripts
-                DB_USER: facturascripts
-                DB_PASSWORD: facturascripts
-                FS_INITIAL_USER: admin
-                FS_INITIAL_PASS: admin
-                FS_LANG: es_ES
-                FS_TIMEZONE: Europe/Madrid
-                FS_DEBUG: "true"
-                RUN_CRON_TASKS: "false"
-                FS_COMPANY_NAME: "Package Test Company"
-              volumes:
-                - package_data:/var/www/html/volume
-              depends_on:
-                mariadb:
-                  condition: service_healthy
-
-          volumes:
-            package_data:
-          EOF
-
-      - name: Start the package environment
-        run: |
-          docker compose -f /tmp/mc-package/docker-compose.yml -p mc-package up -d
-
-          for i in $(seq 1 60); do
-            if curl -fsS http://localhost:8082/login > /dev/null 2>&1; then
-              echo "FacturaScripts from the package is ready"
-              break
-            fi
-            echo "Waiting for the package environment... ($i/60)"
-            sleep 3
-          done
-          curl -fsS http://localhost:8082/login > /dev/null
-
-      - name: Copy the packaged plugin into the container
-        run: |
-          docker compose -f /tmp/mc-package/docker-compose.yml -p mc-package exec -T facturascripts \
-            mkdir -p /var/www/html/Plugins/MultiCompany
-          docker compose -f /tmp/mc-package/docker-compose.yml -p mc-package cp \
-            /tmp/mc-package/MultiCompany/. facturascripts:/var/www/html/Plugins/MultiCompany/
-          docker compose -f /tmp/mc-package/docker-compose.yml -p mc-package exec -T -u root facturascripts \
-            chown -R nobody:nobody /var/www/html/Plugins/MultiCompany
-
-      - name: Enable the packaged plugin and verify it initializes
-        run: |
-          docker compose -f /tmp/mc-package/docker-compose.yml -p mc-package exec -T facturascripts sh -c '
-            cd /var/www/html && php84 -r "
-            define(\"FS_FOLDER\", \"/var/www/html\");
-            require \"vendor/autoload.php\";
-            require \"config.php\";
-            \FacturaScripts\Core\Kernel::init();
-            if (false === in_array(\"MultiCompany\", \FacturaScripts\Core\Plugins::enabled(), true)) {
-                \FacturaScripts\Core\Plugins::enable(\"MultiCompany\");
-            }
-            \FacturaScripts\Core\Plugins::deploy(true, true);
-            echo \"enabled and deployed\n\";
-            "'
-
-          curl -fsS http://localhost:8082/login > /dev/null
-
-          docker compose -f /tmp/mc-package/docker-compose.yml -p mc-package exec -T mariadb \
-            mariadb -u facturascripts -pfacturascripts facturascripts \
-            -e "SELECT nick, idempresa FROM multicompany_user_company LIMIT 0;
-                SELECT idempresa, codcliente, codproveedor, idproducto FROM multicompany_catalog LIMIT 0;"
+          docker compose cp Test/release/package-test.php facturascripts:/tmp/package-test.php
+          package_test() {
+            docker compose exec -T -w /var/www/html facturascripts php84 -r \
+              'define("FS_FOLDER", getcwd()); require "/tmp/package-test.php";' -- "$@"
+          }
+          mode=fresh
+          if [ "$FROM" != fresh ]; then
+            curl -fsSL "https://github.com/erseco/facturascripts-plugin-MultiCompany/releases/download/$FROM/MultiCompany-$FROM.zip" -o /tmp/prior.zip
+            echo "$DIGEST  /tmp/prior.zip" | sha256sum -c -
+            docker compose cp /tmp/prior.zip facturascripts:/tmp/prior.zip
+            package_test install /tmp/prior.zip
+            package_test seed
+            mode=upgrade
+          fi
+          docker compose cp "dist/MultiCompany-$VERSION.zip" facturascripts:/tmp/candidate.zip
+          package_test install /tmp/candidate.zip
+          curl -fsS http://localhost:8080/login > /dev/null
+          package_test "$mode"
 
       - name: Stop the package environment
         if: always()
-        run: docker compose -f /tmp/mc-package/docker-compose.yml -p mc-package down -v
+        run: docker compose down -v
 
   validate:
     name: Blueprint, workflows and package validation

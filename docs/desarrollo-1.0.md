@@ -25,6 +25,7 @@ autorización final del mantenedor.
 | Última etiqueta 2026.9 | `330e8ce29065dcf7ff9b0a725581dfb866c89e07` |
 | Desarrollo 2026.91 | `f45623a4db67e77dddc99dab43361c71c48bfd8a` |
 | Desarrollo 2026.91 tras sincronizar la corrección de ReciboCliente | `bcf1acc56aae543f8cbe7a6c82aae8adc1f35b37` |
+| Desarrollo 2026.91 tras actualizar QR, PDF y datos de República Dominicana | `5073ee9d89385ad42649558cd465b500fdf58db7` |
 | SQLite experimental del fork | `45cf43b521488674543dae0af719d1d55c2ec8a6` |
 
 El [canal estable](https://facturascripts.com/DownloadBuild/1/stable) entregó
@@ -52,6 +53,7 @@ sigue siendo `multicompany.json` v1. El plugin no añade dependencias externas.
 | Existencias por almacén y demo comercial | 65 | 6743 | 123 | 16 | 7 | 4 | 2 | 126 | 133245 |
 | Registros relacionados por dos claves | 65 | 6750 | 123 | 16 | 7 | 4 | 2 | 126 | 133339 |
 | Selector en controladores de plantilla | 66 | 6776 | 123 | 16 | 7 | 4 | 2 | 127 | 133968 |
+| Preparación de dependencias de la primera alta | 66 | 6776 | 123 | 16 | 7 | 4 | 2 | 127 | 133861 |
 
 SHA-256 del publicado `eee86514689ae80f955f4f3b7e853dbb731159ca8d37c8044ce4a0c8ed5b9d8d`.
 Dos compilaciones en husos distintos dieron el mismo ZIP. Comparados los 78
@@ -235,6 +237,37 @@ renovaciones. En Docker se comprobó en la base de datos que los ejercicios,
 los almacenes y los documentos son de la misma empresa y que guardar desde
 una pestaña antigua no genera otro borrador del 425.
 
+### Instalaciones y actualización de los ZIP
+
+El [PR 11](https://github.com/erseco/facturascripts-plugin-MultiCompany/pull/11)
+añade las dos demostraciones. A diferencia del entorno con datos de prueba,
+un núcleo vacío crea tablas al guardar la primera ficha. Al instalar el ZIP
+con `Plugins::add()` se reprodujeron dos errores con la transacción abierta,
+primero al crear los atributos de la variante del producto y después al
+crear el contacto del cliente. El instalador de `Contacto` prepara también
+clientes y proveedores. El de `Stock` prepara productos, variantes y atributos.
+Se conservan las transacciones y se delega esa preparación en los dos modelos.
+
+Se verificaron los ZIP de [0.5](https://github.com/erseco/facturascripts-plugin-MultiCompany/releases/tag/0.5)
+(`166addb1eb0f5ef2aebf0d34c1c967485931ce13ab5fdb6b4da2c7dbdb838395`)
+y 0.6 (huella al inicio del registro). Pasaron las tres rutas, instalación
+vacía, actualización de 0.5 y actualización de 0.6, en cada entorno.
+
+| Núcleo | Entorno |
+|---|---|
+| 2026.7 y 2026.8 | ZIP oficial con dependencias incluidas, PHP 8.3 y MariaDB 12.3.4 |
+| 2026.91 en `bcf1acc` | PHP 8.3, MariaDB 12.3.4 |
+| 2026.91 en `5073ee9` | PHP 8.3, MariaDB 12.3.4 y php-qrcode 5.0.5 |
+| Imagen de desarrollo con 2026.8 | Docker, PHP 8.4 y MariaDB |
+
+`Test/release/package-test.php` verifica la primera alta de cada tipo,
+la conservación del usuario restringido y su asignación, las tres fichas
+anteriores sin asociaciones arbitrarias, la recuperación manual y un segundo
+`update()` conservando los enlaces. Cada instalación y su verificación usan
+procesos distintos. En `bcf1acc` pasaron 23 casos con 669 aserciones y HTTP.
+En SQLite se ejecutaron 20 de esos casos con 540 aserciones y se omitieron
+los 3 que requieren HTTP.
+
 ## Decisiones y tareas pendientes
 
 El aviso del núcleo ya cubre los selectores anteriores a 2026.7. Véase la
@@ -242,9 +275,6 @@ El aviso del núcleo ya cubre los selectores anteriores a 2026.7. Véase la
 avisos del plugin figuran publicados sin identificador CVE en la API.
 La API consultada no acredita si hay solicitudes pendientes.
 
-1. La primera alta de producto de una instalación vacía en `bcf1acc` intenta
-   crear la tabla de atributos dentro de una transacción. Preparar las
-   dependencias nativas antes del alta y probar la actualización desde los
-   ZIP publicados de 0.5 y 0.6.
+1. Medir PHPStan sobre las clases dinámicas de la versión de desarrollo.
 2. Cerrar la revisión de compatibilidad y las instrucciones de publicación.
 3. Repetir ambas demos con el código final y las pruebas de aceptación.
