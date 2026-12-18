@@ -224,7 +224,7 @@ independientes y se validaron las cuatro juntas sobre 2026.8 en Docker.
 
 ### Dos Playground con revisiones fijas
 
-La revisión `957c295` contiene los [dos enlaces y las instrucciones](demo.md).
+La revisión `957c295` fija las primeras configuraciones de ambas demos.
 Con el [Playground 231](https://github.com/erseco/facturascripts-playground/pull/231)
 se restauran los complementos después de recargar una base persistida. Antes
 se conservaban sus datos, pero el selector respondía con 404. En el repositorio
@@ -418,6 +418,22 @@ producción. En la selección de pruebas con SQLite se ejecutaron las nueve
 líneas nuevas computables de producto, variante y su unión. De los 64 casos,
 55 pasaron con 565 aserciones y nueve quedan para HTTP.
 
+### Prueba de los enlaces de la candidata
+
+Las [dos configuraciones](demo.md) de `6601c80` fijan MultiCompany
+en `3c372db091d4fbc6b7cfe86dca5c7b0fd166f866`. Las diferencias posteriores son
+los JSON y los textos que permanecen fuera del ZIP. Se fijó también el esquema
+del Playground en `cd3ab58`. La revisión de la guía de instalación incluye el
+[manual de la forja](../.github/manual.md) y su [ficha](../.github/forja.md).
+
+Se abrieron las dos URL remotas en Chromium y se consultaron los documentos,
+los recibos, los asientos, las existencias y los catálogos de dos empresas.
+Ambas instalaciones conservaron el vínculo creado al reiniciar PHP y recargar
+(32,7 s y 37,1 s). El segundo entorno incluye los cuatro complementos de la
+matriz de la guía. Se repitió la descarga del canal estable de FacturaScripts
+y se obtuvo el mismo ZIP 2026.8, con SHA-256
+`2f81209b39fba92eee5c64d17c07b5c5f3af8f0e2c462d96bc8f6b954a65da47`.
+
 ## Decisiones y tareas pendientes
 
 El aviso del núcleo ya cubre los selectores anteriores a 2026.7. Véase la
@@ -425,8 +441,9 @@ El aviso del núcleo ya cubre los selectores anteriores a 2026.7. Véase la
 avisos del plugin figuran publicados sin identificador CVE en la API.
 La API consultada no acredita si hay solicitudes pendientes.
 
-1. Verificar los dos Playground con el código de la candidata.
-2. Comprobar la CI del PR de integración y cotejar el SHA-256 de Linux.
+1. Comprobar la CI del PR de integración y cotejar el SHA-256 de Linux.
+2. Cuando el Playground incorpore el PR 231, volver a probar la persistencia
+   en la dirección estable antes de retirar los enlaces de vista previa.
 3. Obtener autorización para integrar. Esperar a la CI de `main` y comprobar
    su ZIP antes de etiquetar y publicar. El procedimiento y la recuperación
    se describen en [CONTRIBUTING.md](../CONTRIBUTING.md).
