@@ -1,12 +1,6 @@
 // MultiCompany for FacturaScripts, LGPL-3.0-or-later.
 const { test, expect } = require('@playwright/test');
-const { execFileSync } = require('node:child_process');
-const { login, selectCompany, switchCompany, DEMO_PASSWORD, companyIdFromCard } = require('./helpers');
-
-function query(sql) {
-    return execFileSync('docker', ['compose', 'exec', '-T', 'mariadb', 'mariadb', '-N', '-B',
-        '-ufacturascripts', '-pfacturascripts', 'facturascripts', '-e', sql], { encoding: 'utf8' }).trim();
-}
+const { login, selectCompany, switchCompany, DEMO_PASSWORD, companyIdFromCard, query } = require('./helpers');
 
 function accounting(id, company, suffix = 'cli') {
     expect(id).toMatch(/^\d+$/);
@@ -138,7 +132,11 @@ test('accountant edits an existing draft invoice', async ({ page }) => {
     const id = new URL(page.url()).searchParams.get('code');
 
     await page.locator('[name=observaciones]').first().fill('Borrador modificado');
+    // The URL already contains the invoice ID before saving the edit.
+    const saved = page.waitForResponse(response => response.url().includes('/EditFacturaCliente')
+        && response.request().method() === 'POST' && response.request().postData()?.includes('save-doc'));
     await page.getByText('Guardar', { exact: true }).first().click();
+    expect((await saved).ok()).toBe(true);
     await expect(page).toHaveURL(new RegExp('code=' + id));
     expect(query(`SELECT observaciones FROM facturascli WHERE idfactura=${id}`)).toContain('Borrador modificado');
 });

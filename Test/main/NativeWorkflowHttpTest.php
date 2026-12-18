@@ -215,6 +215,23 @@ final class NativeWorkflowHttpTest extends TestCase
         self::assertStringContainsString(\FacturaScripts\Core\Tools::trans('multicompany-global-stock'), $page['body']);
     }
 
+    public function testStockExportUsesOnlyTheActiveWarehouse(): void
+    {
+        $this->login($this->demoUserNick('multiuser'), DemoData::PASSWORD);
+        $this->selectCompany($this->demoCompanyId('atlantico'));
+        $page = '/ListProducto?activetab=ListStock';
+        $form = $this->pageToken($page);
+        $csv = $this->request('POST', $page, [
+            'action' => 'export', 'option' => 'CSV', 'activetab' => 'ListStock',
+        ] + $form['fields']);
+        self::assertSame(200, $csv['status']);
+        foreach (['atlantico', 'norte'] as $key) {
+            $product = Producto::find($this->demoRecordId('product', $key));
+            self::assertNotNull(Stock::findWhere([Where::eq('idproducto', $product->idproducto)]));
+            self::assertSame('atlantico' === $key, str_contains($csv['body'], $product->referencia));
+        }
+    }
+
     /** Issue #1, finding 6: a restricted user with the native permissions uses shared pages. */
     public function testRestrictedUserCanUseSharedPages(): void
     {
@@ -242,7 +259,6 @@ final class NativeWorkflowHttpTest extends TestCase
         $this->cleanup[] = $customer;
     }
 
-    /** Issue #1, finding 8: the selection keeps the requested record. */
     /** The Playground demo users can open the shared pages of finding 6. */
     public function testDemoUserCanOpenSharedPages(): void
     {

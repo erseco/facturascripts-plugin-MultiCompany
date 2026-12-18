@@ -25,6 +25,26 @@ for (const [model, dialog] of [['Cliente', 'Customer'], ['Proveedor', 'Supplier'
     });
 }
 
+test('orders, quotes, purchases and stock follow the active company', async ({ page }) => {
+    await login(page, 'mc_demo_multiuser', DEMO_PASSWORD);
+    await selectCompany(page, 'Atlántico');
+    for (const [own, other] of [['Atlántico', 'Norte'], ['Norte', 'Atlántico']]) {
+        if (own === 'Norte') {
+            await switchCompany(page, own);
+        }
+        for (const list of ['ListPedidoCliente', 'ListPresupuestoCliente', 'ListFacturaProveedor']) {
+            await page.goto('/' + list);
+            const form = page.locator('#form' + list);
+            await expect(form).toContainText(own + ' Demo');
+            await expect(form).not.toContainText(other + ' Demo');
+        }
+        await page.goto('/ListProducto?activetab=ListStock');
+        const stock = page.locator('#formListStock');
+        await expect(stock).toContainText('Producto ' + own + ' Demo');
+        await expect(stock).not.toContainText('Producto ' + other + ' Demo');
+    }
+});
+
 for (const model of ['Cliente', 'Proveedor', 'Producto']) {
     test(`${model} catalog follows the company and links the same record`, async ({ page }) => {
         await login(page, 'mc_demo_multiuser', DEMO_PASSWORD);

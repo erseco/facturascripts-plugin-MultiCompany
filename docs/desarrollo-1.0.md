@@ -48,6 +48,7 @@ sigue siendo `multicompany.json` v1. El plugin no añade dependencias externas.
 | Empaquetado sin las cuentas públicas en README | 52 | 5998 | 123 | 11 | 3 | 4 | 1 | 116 | 118482 |
 | Catálogo y fichas compartidas, antes de los selectores de documentos | 59 | 6331 | 123 | 15 | 3 | 4 | 2 | 121 | 125659 |
 | Selección en documentos y almacén | 65 | 6741 | 123 | 16 | 7 | 4 | 2 | 126 | 133339 |
+| Existencias por almacén y demo comercial | 65 | 6743 | 123 | 16 | 7 | 4 | 2 | 126 | 133245 |
 
 SHA-256 del publicado `eee86514689ae80f955f4f3b7e853dbb731159ca8d37c8044ce4a0c8ed5b9d8d`.
 Dos compilaciones en husos distintos dieron el mismo ZIP. Comparados los 78
@@ -68,12 +69,16 @@ cada distribución.
 |---|---:|---:|---:|---:|---:|
 | [0.6](https://github.com/erseco/facturascripts-plugin-MultiCompany/actions/runs/50182764165) | 519 s | 305 s | 77 s | 74 s | 92,64 % |
 | [PR 6, 68b4e1c](https://github.com/erseco/facturascripts-plugin-MultiCompany/actions/runs/50267137900) | 396 s | 305 s | 79 s | 58 s | 92,64 % |
+| [PR 7, 9c9999c](https://github.com/erseco/facturascripts-plugin-MultiCompany/actions/runs/50274524581) | 524 s | 307 s | 59 s | 77 s | 92,39 % |
+| [PR 8, 1849e68](https://github.com/erseco/facturascripts-plugin-MultiCompany/actions/runs/50274583123) | 414 s | 279 s | 100 s | 107 s | 92,63 % |
 
 Duración del paso de ejecución en Actions, sin descargar dependencias. Los
-dos trabajos MySQL usaron f45623a. Los tiempos dependen del ejecutor. En el
+trabajos MySQL usaron f45623a. Los tiempos dependen del ejecutor. En el
 PR 6 pasaron 235 pruebas con 8991 aserciones en Docker y 15 en Chromium.
 MySQL y SQLite ejecutaron 186 casos y omitieron los 49 que requieren HTTP.
-El umbral del 90 % se comprueba en el trabajo de MySQL.
+El umbral del 90 % se comprueba en el trabajo de MySQL. Docker ejecutó
+241 pruebas y 9285 aserciones en el [PR 7](https://github.com/erseco/facturascripts-plugin-MultiCompany/pull/7)
+y 247 con 9447 en el [PR 8](https://github.com/erseco/facturascripts-plugin-MultiCompany/pull/8).
 
 ### Catálogo por empresa
 
@@ -124,6 +129,26 @@ reducir la adaptación cuando llegue a una versión oficial compatible.
 En la rama del núcleo pasaron las 39 pruebas seleccionadas con 388
 aserciones, el análisis de PHPStan y el control de estilo.
 
+### Existencias y documentos de ejemplo
+
+El recorrido con dos empresas mostró que se denegaba la pestaña de
+existencias antes de aplicar el filtro de almacenes. Se habilitó la vista
+de lectura `StockProducto` con el filtro existente y se retiraron los
+totales globales de variante y sus opciones de ordenación y filtrado
+para usuarios restringidos. La prueba HTTP del CSV de existencias pasó
+con 22 aserciones en f45623a. También pasaron 23 pruebas específicas
+en MariaDB y 22 en SQLite, con 366 y 291 aserciones respectivamente.
+
+La demo utiliza el numerador, las líneas, el cálculo y los recibos del
+núcleo. En una instalación desechable se comprobó dos veces la presencia
+de cuatro empresas, 24 asociaciones, cuatro presupuestos, cuatro pedidos,
+ocho facturas, cuatro registros de stock y cuatro pagos de compra.
+Retirar la demo eliminó los documentos, el stock y las asociaciones
+de prueba y conservó la empresa inicial. Base recibe personalización
+y datos contables, por lo que la demo solo se debe utilizar en pruebas.
+Pasaron los 21 recorridos en Chromium con MariaDB y 35 pruebas con HTTP
+y 716 aserciones en el ZIP oficial 2026.7.
+
 ## Decisiones y tareas pendientes
 
 El aviso del núcleo ya cubre los selectores anteriores a 2026.7. Véase la
@@ -131,10 +156,8 @@ El aviso del núcleo ya cubre los selectores anteriores a 2026.7. Véase la
 avisos del plugin figuran publicados sin identificador CVE en la API.
 La API consultada no acredita si hay solicitudes pendientes.
 
-1. Completar el aprovisionamiento de pedidos, presupuestos, existencias,
-   recibos y pagos y verificar su eliminación e idempotencia.
-2. Comprobar los complementos con y sin MultiCompany y preparar los PR
+1. Comprobar los complementos con y sin MultiCompany y preparar los PR
    independientes que requieran cambios.
-3. Fijar revisiones de las dos demostraciones en el esquema de FacturaScripts.
-4. Probar ambas demos, instalaciones y actualizaciones antes de recomendar 1.0.
+2. Fijar revisiones de las dos demostraciones en el esquema de FacturaScripts.
+3. Probar ambas demos, instalaciones y actualizaciones antes de recomendar 1.0.
    Registrar las pruebas y enlaces a PR a medida que se completen.

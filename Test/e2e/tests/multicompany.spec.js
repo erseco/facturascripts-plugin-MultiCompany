@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Ernesto Serrano <info@ernesto.es>
 
 const { test, expect } = require('@playwright/test');
-const { execFileSync } = require('node:child_process');
 const {
     DEMO_PASSWORD,
     cardNames,
@@ -10,14 +9,10 @@ const {
     login,
     logout,
     primaryColor,
+    query,
     selectCompany,
     switchCompany
 } = require('./helpers');
-
-function query(sql) {
-    return execFileSync('docker', ['compose', 'exec', '-T', 'mariadb', 'mariadb', '-N', '-B',
-        '-ufacturascripts', '-pfacturascripts', 'facturascripts', '-e', sql], { encoding: 'utf8' }).trim();
-}
 
 test.describe('MultiCompany', () => {
     test('login requires an explicit company selection kept during navigation', async ({ page }) => {

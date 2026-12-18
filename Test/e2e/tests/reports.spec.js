@@ -1,13 +1,7 @@
 // This file is part of MultiCompany plugin for FacturaScripts.
 // Copyright (C) 2026 Ernesto Serrano <info@ernesto.es>
 const { test, expect } = require('@playwright/test');
-const { execFileSync } = require('node:child_process');
-const { login, selectCompany, DEMO_PASSWORD } = require('./helpers');
-
-function query(sql) {
-    return execFileSync('docker', ['compose', 'exec', '-T', 'mariadb', 'mariadb', '-N', '-B',
-        '-ufacturascripts', '-pfacturascripts', 'facturascripts', '-e', sql], { encoding: 'utf8' }).trim();
-}
+const { login, selectCompany, DEMO_PASSWORD, query } = require('./helpers');
 
 test('accounting reports are company scoped and exportable', async ({ page }) => {
     const nick = query("SELECT idrecord FROM multicompany_demo WHERE entity='user' AND reference='atlantico'");

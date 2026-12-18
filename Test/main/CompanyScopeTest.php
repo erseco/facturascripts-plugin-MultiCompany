@@ -135,6 +135,26 @@ final class CompanyScopeTest extends TestCase
         self::assertSame('codalmacen', $view->where[0]->fields);
     }
 
+    public function testWarehouseStockIsAvailableWithoutGlobalVariantTotals(): void
+    {
+        $company = $this->createCompany('MSJ');
+        $this->useCompanyContext((int)$company->idempresa, 'tester', false);
+        $stock = new ListView('ListStock', 'Stock', \FacturaScripts\Dinamic\Model\Join\StockProducto::class, '');
+        $model = \FacturaScripts\Dinamic\Model\Join\VarianteProducto::class;
+        $variants = new ListView('ListVariante', 'Variants', $model, '');
+        $variants->addFilterNumber('min-stock', 'stock', 'variantes.stockfis', '>=')
+            ->addFilterNumber('min-price', 'price', 'variantes.precio', '>=')
+            ->addOrderBy(['variantes.precio'], 'price')
+            ->addOrderBy(['variantes.stockfis'], 'stock');
+        CompanyScope::prepareViews(['ListStock' => $stock, 'ListVariante' => $variants], 'ListStock');
+        self::assertSame('codalmacen', $stock->where[0]->fields);
+        self::assertArrayNotHasKey('min-stock', $variants->filters);
+        self::assertArrayHasKey('min-price', $variants->filters);
+        foreach ($variants->orderOptions as $option) {
+            self::assertNotContains('variantes.stockfis', $option['fields']);
+        }
+    }
+
     public function testRequestDefaultsFollowActiveCompanyWithoutPersisting(): void
     {
         $first = $this->createCompany('MHA');

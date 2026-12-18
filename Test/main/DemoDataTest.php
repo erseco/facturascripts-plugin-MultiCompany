@@ -9,11 +9,20 @@
 namespace FacturaScripts\Test\Plugins;
 
 use FacturaScripts\Core\DbQuery;
+use FacturaScripts\Core\Where;
+use FacturaScripts\Dinamic\Model\Almacen;
 use FacturaScripts\Dinamic\Model\AttachedFile;
+use FacturaScripts\Dinamic\Model\Ejercicio;
 use FacturaScripts\Dinamic\Model\Empresa;
+use FacturaScripts\Dinamic\Model\FacturaCliente;
+use FacturaScripts\Dinamic\Model\FacturaProveedor;
 use FacturaScripts\Dinamic\Model\MultiCompanyDemoRecord;
+use FacturaScripts\Dinamic\Model\PedidoCliente;
+use FacturaScripts\Dinamic\Model\PresupuestoCliente;
+use FacturaScripts\Dinamic\Model\Producto;
 use FacturaScripts\Dinamic\Model\Role;
 use FacturaScripts\Dinamic\Model\RoleAccess;
+use FacturaScripts\Dinamic\Model\Stock;
 use FacturaScripts\Dinamic\Model\User;
 use FacturaScripts\Plugins\MultiCompany\Lib\Catalog;
 use FacturaScripts\Plugins\MultiCompany\Lib\DemoData;
@@ -31,6 +40,55 @@ final class DemoDataTest extends TestCase
     protected function tearDown(): void
     {
         $this->tearDownFixtures();
+    }
+
+    public function testCommercialDocumentsStockAndPaymentBelongToTheirCompany(): void
+    {
+        DemoData::install();
+        $models = [
+            'invoice' => FacturaCliente::class,
+            'purchase' => FacturaProveedor::class,
+            'order' => PedidoCliente::class,
+            'quote' => PresupuestoCliente::class,
+        ];
+        $counts = array_map(static fn ($class) => $class::count(), $models);
+        DemoData::install();
+        self::assertSame($counts, array_map(static fn ($class) => $class::count(), $models));
+        foreach (['atlantico', 'base', 'norte', 'teide'] as $name) {
+            $company = (int)MultiCompanyDemoRecord::findRecord('company', $name)->idrecord;
+            $product = Producto::find(MultiCompanyDemoRecord::findRecord('product', $name)->idrecord);
+            foreach ($models as $type => $class) {
+                $record = MultiCompanyDemoRecord::findRecord($type, $name);
+                self::assertNotNull($record, $name . ' ' . $type);
+                $document = $class::find($record->idrecord);
+                self::assertSame($company, (int)$document->idempresa);
+                self::assertSame($company, (int)Almacen::find($document->codalmacen)->idempresa);
+                self::assertSame($company, (int)Ejercicio::find($document->codejercicio)->idempresa);
+                self::assertNotEmpty($document->codigo);
+                self::assertGreaterThan(0, $document->total);
+                if ('invoice' === $type) {
+                    self::assertNotEmpty($document->getReceipts());
+                    continue;
+                }
+                self::assertSame($product->referencia, $document->getLines()[0]->referencia);
+                if ('purchase' === $type) {
+                    self::assertTrue((bool)$document->pagada);
+                    $receipt = $document->getReceipts()[0];
+                    self::assertSame($company, (int)$receipt->idempresa);
+                    $payments = $receipt->getPayments();
+                    self::assertCount(1, $payments);
+                    self::assertEqualsWithDelta($document->total, $payments[0]->importe, 0.001);
+                    self::assertSame($company, (int)$payments[0]->getAccountingEntry()->idempresa);
+                    $stock = Stock::findWhere([
+                        Where::eq('codalmacen', $document->codalmacen),
+                        Where::eq('referencia', $product->referencia),
+                    ]);
+                    self::assertNotNull($stock);
+                    self::assertEqualsWithDelta(12, $stock->cantidad, 0.001);
+                    self::assertGreaterThan(0, $stock->disponible);
+                }
+            }
+        }
     }
 
     public function testProvisioningNeverModifiesRealRecordsAndIsIdempotent(): void

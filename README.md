@@ -177,21 +177,21 @@ su [JSON Schema](docs/multicompany.schema.json). Puntos clave:
 
 ## Datos de demostración
 
-La demo (tres empresas ficticias, usuarios, ejercicios, almacenes, asientos y
-facturas) es código de desarrollo. Se separa de la funcionalidad de producción:
+Usa la demo únicamente en una instalación desechable. Incluye la empresa
+inicial como Base y crea Atlántico, Norte y Teide. Cada una tiene catálogo,
+almacén, existencias, presupuesto, pedido, facturas de compra y de venta,
+asientos, recibos y un pago. Hay fichas comunes y otras de cada empresa.
+Consulta las [cuentas y el recorrido de prueba](docs/demo.md).
 
 - Se excluye del ZIP de producción (controlador, vista, aprovisionador, modelo
   de registro y tabla de demo).
-- Solo se habilita con la configuración explícita `MultiCompany.demo_enabled`
-  y, en el Playground, desde la pantalla de selección.
-- Nunca reutiliza ni modifica empresas, usuarios, roles o adjuntos reales: cada
-  registro que crea queda registrado en `multicompany_demo` y se identifica por
-  su nombre o prefijo.
-- Es idempotente: ejecutarla de nuevo reutiliza sus propios registros y no
-  duplica datos.
-- Si hay colisiones de nombres crea registros nuevos con sufijo, nunca toca los
-  existentes.
-- Cualquier fallo revierte la transacción y se informa; no se ignoran errores.
+- Se habilita con `MultiCompany.demo_enabled`. En el Playground se ejecuta al
+  abrir el selector por primera vez con la cuenta de administración.
+- Se conserva la identidad legal de Base, pero se personaliza su aspecto y se
+  añaden documentos y apuntes a su ejercicio. La retirada de los registros de
+  prueba no sustituye a restaurar una copia de seguridad.
+- El registro `multicompany_demo` permite repetir la instalación sin duplicar
+  los datos. Si ya existe un usuario homónimo, se crea otro con sufijo.
 
 ## Identidad visual por empresa
 
@@ -525,14 +525,10 @@ Un push a `main` solo ejecuta las comprobaciones.
 
 ![Playground de FacturaScripts con MultiCompany](.github/screenshot-playground.png)
 
-El [blueprint](blueprint.json) carga el plugin desde la rama `main`. El
-Playground no permite crear empresas ni usuarios desde el esquema del
-blueprint, así que tras el login automático el administrador llega a la
-pantalla de selección de empresa y puede crear los datos de demostración
-(Atlántico, Teide y Norte) desde el botón **Datos de demostración**. Es un paso
-explícito: no se crean datos de demostración automáticamente. El Playground
-carga el archivo del repositorio, que sí incluye el código de demo; el ZIP de
-producción no lo incluye.
+El [blueprint](blueprint.json) carga el archivo del repositorio, con el
+aprovisionador de demo. Tras iniciar sesión, el selector permite cambiar
+de empresa y probar distintas cuentas. El ZIP de producción excluye el
+aprovisionador.
 
 Un segundo blueprint, **experimental**,
 [blueprint-ecosystem.json](blueprint-ecosystem.json), carga además

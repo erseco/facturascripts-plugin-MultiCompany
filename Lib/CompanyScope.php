@@ -19,6 +19,7 @@ use FacturaScripts\Core\Session;
 use FacturaScripts\Core\Tools;
 use FacturaScripts\Core\Where;
 use FacturaScripts\Dinamic\Model\Ejercicio;
+use FacturaScripts\Dinamic\Model\Join\StockProducto;
 
 /**
  * Server-side company scoping for the native list and edit controllers.
@@ -47,17 +48,12 @@ final class CompanyScope
         'Cliente' => [['current-risk'], ['riesgoalcanzado']],
         'Producto' => [['stock'], ['stockfis']],
         'Variante' => [['stock'], ['stockfis']],
+        'VarianteProducto' => [['stock'], ['variantes.stockfis']],
     ];
 
     /** @var \WeakMap|null */
     private static $prepared;
 
-    /**
-     * Prepares every tab of a controller before any query runs. A request
-     * that targets a tab the user cannot see is rejected.
-     *
-     * @param array $views
-     */
     /**
      * Suffix for the page title of master data shared by every company
      * (the core cuts tab titles at 15 characters, so the heading carries it).
@@ -173,7 +169,7 @@ final class CompanyScope
                 $view->where[] = Catalog::condition($field, $companyId);
             }
         }
-        if ($view->model instanceof \FacturaScripts\Dinamic\Model\Join\StockProducto) {
+        if ($view->model instanceof StockProducto) {
             $warehouses = 'SELECT codalmacen FROM almacenes WHERE idempresa = ' . $companyId;
             $view->where[] = Where::in('codalmacen', $warehouses);
             return true;
@@ -275,15 +271,17 @@ final class CompanyScope
             }
         }
         // only list views have filters and sort options
-        if ($admin || false === property_exists($view, 'filters')) {
+        if ($admin || !$fields || false === property_exists($view, 'filters')) {
             return;
         }
-        foreach ($fields as $field) {
-            unset($view->filters[$field]);
-            foreach ($view->orderOptions ?? [] as $key => $option) {
-                if (in_array($field, $option['fields'] ?? [], true)) {
-                    unset($view->orderOptions[$key]);
-                }
+        foreach ($view->filters as $key => $filter) {
+            if (in_array($filter->field ?? $key, $fields, true)) {
+                unset($view->filters[$key]);
+            }
+        }
+        foreach ($view->orderOptions ?? [] as $key => $option) {
+            if (array_intersect($fields, $option['fields'] ?? [])) {
+                unset($view->orderOptions[$key]);
             }
         }
     }
@@ -331,6 +329,10 @@ final class CompanyScope
     private static function isHidden($view, string $modelName): bool
     {
         if (CompanyContext::isAdmin() || in_array($modelName, self::PARENT_FILTERED, true)) {
+            return false;
+        }
+        // StockProducto has no company field. prepareView restricts this read-only list by warehouse.
+        if ($view instanceof ListView && $view->model instanceof StockProducto) {
             return false;
         }
 

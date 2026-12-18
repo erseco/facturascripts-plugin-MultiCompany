@@ -22,10 +22,13 @@ use FacturaScripts\Dinamic\Model\Cuenta;
 use FacturaScripts\Dinamic\Model\Ejercicio;
 use FacturaScripts\Dinamic\Model\Empresa;
 use FacturaScripts\Dinamic\Model\FacturaCliente;
+use FacturaScripts\Dinamic\Model\FacturaProveedor;
 use FacturaScripts\Dinamic\Model\FormaPago;
 use FacturaScripts\Dinamic\Model\MultiCompanyDemoRecord;
 use FacturaScripts\Dinamic\Model\MultiCompanyUserCompany;
 use FacturaScripts\Dinamic\Model\Partida;
+use FacturaScripts\Dinamic\Model\PedidoCliente;
+use FacturaScripts\Dinamic\Model\PresupuestoCliente;
 use FacturaScripts\Dinamic\Model\Producto;
 use FacturaScripts\Dinamic\Model\Proveedor;
 use FacturaScripts\Dinamic\Model\Role;
@@ -49,6 +52,12 @@ final class DemoData
     private const AMOUNTS = ['atlantico' => 111.11, 'base' => 444.44, 'norte' => 333.33, 'teide' => 222.22];
     private const DEMO_EMAIL_DOMAIN = 'multicompany.demo';
     private const DEMO_PREFIX = 'mc_demo_';
+    private const DOCUMENTS = [
+        'invoice' => FacturaCliente::class,
+        'purchase' => FacturaProveedor::class,
+        'order' => PedidoCliente::class,
+        'quote' => PresupuestoCliente::class,
+    ];
     private const ROLE_PAGES = [
         'EditCliente',
         'EditProducto',
@@ -236,7 +245,9 @@ final class DemoData
             $messages = array_merge($messages, self::ensureAccountingEntries($companies, $exercises));
             $messages = array_merge($messages, self::ensureCommercialDocuments($companies, $exercises));
 
-            $dataBase->commit();
+            if (!$dataBase->commit()) {
+                throw new \RuntimeException('multicompany-demo-transaction-failed');
+            }
         } catch (\Throwable $exception) {
             $dataBase->rollback();
             foreach ($createdFiles as $file) {
@@ -255,87 +266,27 @@ final class DemoData
     /** Deletes only the records registered as demo data. Used by tests and the demo reset. */
     public static function remove(): void
     {
-        $records = MultiCompanyDemoRecord::all();
-        $priority = [
-            'invoice' => 1, 'entry' => 2, 'user' => 3, 'role' => 4,
-            'customer' => 5, 'supplier' => 5, 'product' => 6, 'attachment' => 7, 'company' => 8,
+        // Native document deletion also removes receipts, payments and entries, and reverses stock.
+        $models = self::DOCUMENTS + [
+            'entry' => Asiento::class, 'user' => User::class, 'role' => Role::class,
+            'customer' => Cliente::class, 'supplier' => Proveedor::class, 'product' => Producto::class,
+            'attachment' => AttachedFile::class, 'company' => Empresa::class,
         ];
-        usort($records, static function ($first, $second) use ($priority) {
-            return ($priority[$first->entity] ?? 9) <=> ($priority[$second->entity] ?? 9);
-        });
-
-        foreach ($records as $record) {
-            // the Base demo is the installation default company: never delete it
-            if ('company' === $record->entity && 'base' === $record->reference) {
-                continue;
-            }
-
-            $deleted = true;
-            try {
-                switch ($record->entity) {
-                    case 'attachment':
-                        $file = new AttachedFile();
-                        if ($file->load((int)$record->idrecord)) {
-                            $deleted = $file->delete();
-                        }
-                        break;
-
-                    case 'company':
-                        $company = new Empresa();
-                        if ($company->load((int)$record->idrecord)) {
-                            $deleted = $company->delete();
-                        }
-                        break;
-
-                    case 'supplier':
-                    case 'customer':
-                        $customer = 'supplier' === $record->entity ? new Proveedor() : new Cliente();
-                        if ($customer->load($record->idrecord)) {
-                            $deleted = $customer->delete();
-                        }
-                        break;
-
-                    case 'entry':
-                        $entry = new Asiento();
-                        if ($entry->load((int)$record->idrecord)) {
-                            $deleted = $entry->delete();
-                        }
-                        break;
-
-                    case 'invoice':
-                        $invoice = new FacturaCliente();
-                        if ($invoice->load((int)$record->idrecord)) {
-                            $deleted = $invoice->delete();
-                        }
-                        break;
-
-                    case 'product':
-                        $product = new Producto();
-                        if ($product->load((int)$record->idrecord)) {
-                            $deleted = $product->delete();
-                        }
-                        break;
-
-                    case 'role':
-                        $role = new Role();
-                        if ($role->load($record->idrecord)) {
-                            $deleted = $role->delete();
-                        }
-                        break;
-
-                    case 'user':
-                        $user = new User();
-                        if ($user->load($record->idrecord)) {
-                            $deleted = $user->delete();
-                        }
-                        break;
+        foreach ($models as $type => $class) {
+            foreach (MultiCompanyDemoRecord::allWhereEq('entity', $type) as $record) {
+                if ('company' === $type && 'base' === $record->reference) {
+                    continue;
                 }
-            } catch (\Throwable $exception) {
-                $deleted = false;
-            }
 
-            if ($deleted) {
-                $record->delete();
+                try {
+                    $model = $class::find($record->idrecord);
+                    if (null === $model || $model->delete()) {
+                        $record->delete();
+                    }
+                } catch (\Throwable $exception) {
+                    // Keep the registry entry for a later retry if there are dependent records.
+                    Tools::log()->warning('multicompany-demo-failed');
+                }
             }
         }
     }
@@ -484,6 +435,7 @@ final class DemoData
         if ($accountant) {
             $pages = array_merge($pages, [
                 'EditFacturaCliente', 'EditFacturaProveedor', 'EditAsiento', 'ListCuenta', 'EditSubcuenta',
+                'ListPedidoCliente', 'EditPedidoCliente', 'ListPresupuestoCliente', 'EditPresupuestoCliente',
                 'ListReciboCliente', 'ListReciboProveedor', 'EditReciboCliente', 'EditReciboProveedor',
             ]);
         }
@@ -657,18 +609,17 @@ final class DemoData
     /** @return string[] */
     private static function ensureCommercialDocuments(array $companies, array $exercises): array
     {
-        $customer = self::ensurePartner('demo', 'Demo MultiCompany', false);
-        $supplier = self::ensurePartner('demo', 'Demo MultiCompany', true);
-        $product = self::ensureDemoProduct('demo', 'demo MultiCompany');
+        $sharedCustomer = self::ensurePartner('demo', 'Demo MultiCompany', false);
+        $sharedSupplier = self::ensurePartner('demo', 'Demo MultiCompany', true);
+        $sharedProduct = self::ensureDemoProduct('demo', 'demo MultiCompany');
         $serie = Serie::all([], ['codserie' => 'ASC'], 0, 1)[0] ?? null;
-
         $messages = [];
         foreach ($companies as $key => $company) {
             $label = $company->nombrecorto;
-            $records = [
-                $customer, $supplier, $product, self::ensurePartner($key, $label, false),
-                self::ensurePartner($key, $label, true), self::ensureDemoProduct($key, $label),
-            ];
+            $customer = self::ensurePartner($key, $label, false);
+            $supplier = self::ensurePartner($key, $label, true);
+            $product = self::ensureDemoProduct($key, $label);
+            $records = [$sharedCustomer, $sharedSupplier, $sharedProduct, $customer, $supplier, $product];
             CompanyContext::runFor((int)$company->idempresa, static function () use ($records) {
                 foreach ($records as $record) {
                     if (!Catalog::assign($record, true)) {
@@ -677,61 +628,62 @@ final class DemoData
                 }
             });
 
-            if (null === $serie) {
-                $messages[] = 'No document series: invoices skipped';
-                break;
+            $payment = FormaPago::findWhere([Where::eq('idempresa', $company->idempresa), Where::eq('activa', true)]);
+            $warehouse = Almacen::findWhere([Where::eq('idempresa', $company->idempresa), Where::eq('activo', true)]);
+            if (!$serie || !$payment || !$warehouse) {
+                throw new \RuntimeException('multicompany-demo-defaults-missing: ' . $label);
             }
 
-            $payment = FormaPago::findWhere([Where::eq('idempresa', $company->idempresa)]);
-            $warehouse = Almacen::findWhere([Where::eq('idempresa', $company->idempresa)]);
-            if (null === $payment || null === $warehouse) {
-                $messages[] = 'Missing payment method or warehouse for ' . $company->nombrecorto;
-                continue;
-            }
+            foreach (self::DOCUMENTS as $type => $class) {
+                $saved = MultiCompanyDemoRecord::findRecord($type, $key);
+                if ($saved && $class::find($saved->idrecord)) {
+                    continue;
+                }
 
-            $existing = FacturaCliente::findWhere([
-                Where::eq('idempresa', $company->idempresa),
-                Where::eq('observaciones', 'MultiCompany demo invoice'),
-            ]);
-            if (null !== $existing) {
-                continue;
-            }
+                $document = new $class();
+                $subject = match ($type) {
+                    'invoice' => $sharedCustomer,
+                    'purchase' => $supplier,
+                    default => $customer,
+                };
+                if (!$document->setSubject($subject) || !$document->setWarehouse($warehouse->codalmacen)) {
+                    throw new \RuntimeException('multicompany-demo-subject-failed: ' . $type);
+                }
+                $document->codejercicio = $exercises[$key]->codejercicio;
+                $document->codserie = $serie->codserie;
+                $document->codpago = $payment->codpago;
+                $document->observaciones = 'Demo MultiCompany · ' . $label;
+                if ('purchase' === $type) {
+                    $document->numproveedor = 'MC-' . strtoupper($key);
+                }
+                // The core assigns the number within the company's fiscal year and series.
+                if (!$document->save()) {
+                    throw new \RuntimeException('multicompany-demo-document-failed: ' . $type);
+                }
 
-            $invoice = new FacturaCliente();
-            $invoice->setSubject($customer);
-            $invoice->codejercicio = $exercises[$key]->codejercicio;
-            $invoice->idempresa = $company->idempresa;
-            $invoice->codalmacen = $warehouse->codalmacen;
-            $invoice->codserie = $serie->codserie;
-            $invoice->codpago = $payment->codpago;
-            $invoice->fecha = date('Y-m-d');
-            $invoice->hora = date('H:i:s');
-            $invoice->numero = self::nextInvoiceNumber($exercises[$key]->codejercicio, $serie->codserie);
-            $invoice->observaciones = 'MultiCompany demo invoice';
-            if (false === $invoice->save()) {
-                $messages[] = 'Invoice could not be created for ' . $company->nombrecorto;
-                continue;
-            }
+                $item = 'invoice' === $type ? $sharedProduct : $product;
+                $line = $document->getNewProductLine($item->referencia);
+                $line->cantidad = 'purchase' === $type ? 12 : 1;
+                $line->pvpunitario = 'purchase' === $type ? 10 : self::AMOUNTS[$key];
+                $lines = [$line];
+                if (!Calculator::calculate($document, $lines, true)) {
+                    throw new \RuntimeException('multicompany-demo-line-failed: ' . $type);
+                }
 
-            $line = $invoice->getNewLine();
-            $line->referencia = $product->referencia;
-            $line->descripcion = $product->descripcion;
-            $line->cantidad = 1;
-            $line->pvpunitario = self::AMOUNTS[$key] ?? 100.0;
-            if (false === $line->save()) {
-                $invoice->delete();
-                $messages[] = 'Invoice line could not be created for ' . $company->nombrecorto;
-                continue;
+                // Buying the local product seeds real stock. Paying the receipt creates the payment and its entry.
+                if ('purchase' === $type) {
+                    $receipt = $document->getReceipts()[0] ?? null;
+                    if (!$receipt) {
+                        throw new \RuntimeException('multicompany-demo-receipt-failed');
+                    }
+                    $receipt->pagado = true;
+                    if (!$receipt->save() || !$receipt->getPayments()) {
+                        throw new \RuntimeException('multicompany-demo-payment-failed');
+                    }
+                }
+                MultiCompanyDemoRecord::remember($type, $key, (string)$document->id());
             }
-
-            $lines = $invoice->getLines();
-            if (false === Calculator::calculate($invoice, $lines, true)) {
-                $messages[] = 'Invoice totals could not be calculated for ' . $company->nombrecorto;
-                continue;
-            }
-
-            MultiCompanyDemoRecord::remember('invoice', $key, (string)$invoice->idfactura);
-            $messages[] = 'Invoice ready: ' . $company->nombrecorto;
+            $messages[] = 'Documents ready: ' . $label;
         }
 
         return $messages;
@@ -807,16 +759,6 @@ final class DemoData
         $import = new AccountingPlanImport();
 
         return $import->importCSV($file, $exercise->codejercicio);
-    }
-
-    private static function nextInvoiceNumber(string $codejercicio, string $codserie): int
-    {
-        $rows = FacturaCliente::all([
-            Where::eq('codejercicio', $codejercicio),
-            Where::eq('codserie', $codserie),
-        ], ['numero' => 'DESC'], 0, 1);
-
-        return empty($rows) ? 1 : (int)$rows[0]->numero + 1;
     }
 
     private static function uniqueName(string $preferred, callable $exists): string
