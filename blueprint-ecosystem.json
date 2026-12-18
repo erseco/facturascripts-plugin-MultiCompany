@@ -1,5 +1,5 @@
 {
-    "$schema": "https://raw.githubusercontent.com/erseco/facturascripts-playground/main/assets/blueprints/blueprint-schema.json",
+    "$schema": "https://raw.githubusercontent.com/erseco/facturascripts-playground/cd3ab58f815272b6d8dd592371152e26291ff641/assets/blueprints/blueprint-schema.json",
     "meta": {
         "title": "MultiCompany · Integración con cuatro complementos",
         "author": "erseco",
@@ -19,7 +19,7 @@
         "password": "admin"
     },
     "plugins": [
-        "https://github.com/erseco/facturascripts-plugin-MultiCompany/archive/489e2f6724025ded6264634b5ea25bea3d2f0257.zip",
+        "https://github.com/erseco/facturascripts-plugin-MultiCompany/archive/3c372db091d4fbc6b7cfe86dca5c7b0fd166f866.zip",
         "https://github.com/erseco/facturascripts-plugin-ServiceRenewals/archive/682ad680a10f63d11cfd3decf8acdf68a25c00e9.zip",
         "https://github.com/erseco/facturascripts-plugin-ModelosIGIC/archive/e7b144634d1c0b5152fd0bf9fcb10292540b34b9.zip",
         "https://github.com/erseco/facturascripts-plugin-QuickCreate/archive/4d522299fd988d5216bd3811db59f0eabb155e4a.zip",

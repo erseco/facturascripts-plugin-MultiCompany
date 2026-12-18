@@ -1,5 +1,5 @@
 {
-    "$schema": "https://raw.githubusercontent.com/erseco/facturascripts-playground/main/assets/blueprints/blueprint-schema.json",
+    "$schema": "https://raw.githubusercontent.com/erseco/facturascripts-playground/cd3ab58f815272b6d8dd592371152e26291ff641/assets/blueprints/blueprint-schema.json",
     "meta": {
         "title": "MultiCompany · Cuatro empresas",
         "author": "erseco",
@@ -19,7 +19,7 @@
         "password": "admin"
     },
     "plugins": [
-        "https://github.com/erseco/facturascripts-plugin-MultiCompany/archive/489e2f6724025ded6264634b5ea25bea3d2f0257.zip"
+        "https://github.com/erseco/facturascripts-plugin-MultiCompany/archive/3c372db091d4fbc6b7cfe86dca5c7b0fd166f866.zip"
     ],
     "install": {
         "codpais": "ESP",
