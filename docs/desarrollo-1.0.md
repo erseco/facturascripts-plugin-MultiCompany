@@ -45,11 +45,22 @@ sigue siendo `multicompany.json` v1. El plugin no añade dependencias externas.
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | 0.6 publicado | 52 | 5998 | 123 | 11 | 3 | 4 | 1 | 116 | 127184 |
 | 0.6 empaquetado reproducible | 52 | 5998 | 123 | 11 | 3 | 4 | 1 | 116 | 119982 |
+| Empaquetado sin las cuentas públicas en README | 52 | 5998 | 123 | 11 | 3 | 4 | 1 | 116 | 118482 |
 
 SHA-256 del publicado `eee86514689ae80f955f4f3b7e853dbb731159ca8d37c8044ce4a0c8ed5b9d8d`.
 Dos compilaciones en husos distintos dieron el mismo ZIP. Comparados los 78
 archivos descomprimidos con el publicado, coinciden byte a byte. Pasaron
 `Test/release/release-check-test.sh` y `actionlint`.
+
+El [PR 6](https://github.com/erseco/facturascripts-plugin-MultiCompany/pull/6)
+también retira de la distribución la guía de contribución y traslada las
+credenciales públicas del README a la documentación de desarrollo. Se
+comprobó el rechazo de un ZIP con las credenciales reintroducidas. El arranque
+por consola de los ZIP oficiales requiere generar antes las clases de
+`Dinamic` con `Plugins::deploy()`. Las dos instalaciones limpias pasaron
+las 18 pruebas de contexto con 82 aserciones cada una en MariaDB 12.3.4 y
+PHP 8.4. Las pruebas usaron el código del plugin 0.6 y las dependencias de
+cada distribución.
 
 ## Decisiones y tareas pendientes
 

@@ -16,13 +16,10 @@ Está pensado para asesorías, administradores y equipos de una misma
 organización. No es un sistema multi-inquilino: si las empresas no confían entre
 sí, usa una instalación de FacturaScripts para cada una.
 
-> **Actualiza a la 0.5.** Hasta la 0.4, un usuario restringido veía en las
-> fichas de clientes, proveedores, agentes y contactos el asunto de los correos
-> enviados, también los de otras empresas. Consulta
-> [`docs/security-advisory-0.5.es.md`](docs/security-advisory-0.5.es.md) y
-> [`docs/security-advisory-0.5.md`](docs/security-advisory-0.5.md). Si vienes
-> de 0.1, el secreto de firma podía descargarse por HTTP: ver
-> [`docs/security-advisory-0.2.es.md`](docs/security-advisory-0.2.es.md).
+> **Si usas MultiCompany 0.5 o anterior**, actualiza primero FacturaScripts
+> a la última versión estable compatible, como mínimo 2026.7. Actualiza después
+> el plugin a 0.6 o posterior. Consulta la [matriz de versiones y medidas
+> de actualización](SECURITY.md).
 
 <a href="https://erseco.github.io/facturascripts-playground/?blueprint=https%3A%2F%2Fraw.githubusercontent.com%2Ferseco%2Ffacturascripts-plugin-MultiCompany%2Frefs%2Fheads%2Fmain%2Fblueprint.json">
   <img src="https://raw.githubusercontent.com/erseco/facturascripts-playground/main/ogimage.png" alt="Probar MultiCompany en FacturaScripts Playground" width="220">
@@ -431,23 +428,10 @@ El detalle completo está en [`docs/data-isolation.md`](docs/data-isolation.md).
   comportamiento nativo. No borres los datos si quieres recuperarlas al
   reactivarlo.
 
-### Cuentas de demostración
-
-| Usuario | Contraseña | Empresas | Perfil |
-|---|---|---|---|
-| `admin` | `admin` | Todas | Administrador global |
-| `mc_demo_atlantico` | `Demo1234!` | Atlántico | Usuario de empresa |
-| `mc_demo_base` | `Demo1234!` | Base | Usuario de empresa |
-| `mc_demo_norte` | `Demo1234!` | Norte | Usuario de empresa |
-| `mc_demo_teide` | `Demo1234!` | Teide | Usuario de empresa |
-| `mc_demo_multiuser` | `Demo1234!` | Atlántico y Norte | Usuario multiempresa |
-| `mc_demo_restricted` | `Demo1234!` | Ninguna | Usuario sin autorización |
-
-En el Playground la demo se aprovisiona automáticamente en el primer acceso y la
-pantalla de selección muestra estas cuentas con un botón para entrar como cada
-una. El cambio de cuenta usa la verificación de contraseña nativa y crea una
-sesión real; nunca omite la comprobación de autorización. `admin` debe usar el
-formulario de login normal.
+El Playground y el entorno de desarrollo muestran las
+[cuentas de demostración](https://github.com/erseco/facturascripts-plugin-MultiCompany/blob/main/docs/demo.md).
+Cada acceso inicia una sesión de FacturaScripts con los permisos de esa cuenta.
+El ZIP de producción excluye las credenciales y los datos de prueba.
 
 ## Desarrollo
 
@@ -466,10 +450,6 @@ make test-e2e    # Playwright contra el entorno en marcha
 make deploy      # redespliega plugins y reconstruye Dinamic
 make package VERSION=0.2   # genera dist/MultiCompany-0.2.zip
 ```
-
-Credenciales del entorno de desarrollo: `admin/admin`. Los usuarios de
-demostración (`mc_demo_contable`, `mc_demo_restringido`, `mc_demo_sinempresa`)
-usan `Demo1234!`.
 
 La compatibilidad con SQLite se comprueba en CI con un commit fijado de la rama
 de soporte SQLite del núcleo, hasta que esa funcionalidad esté en la rama

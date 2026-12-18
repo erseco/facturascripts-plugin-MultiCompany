@@ -28,7 +28,12 @@ done
 unzip -p "$ZIP" MultiCompany/facturascripts.ini | grep -qE "^version[[:space:]]*=[[:space:]]*$VERSION$" \
     || fail "facturascripts.ini is not version $VERSION"
 
-# every controller declared in multicompany.json must ship in the package
+# Documentation in older packages included the demo logins.
+if unzip -p "$ZIP" | LC_ALL=C grep -aqE 'Demo1234!|admin/admin|mc_demo_'; then
+    fail "demo credentials in production files"
+fi
+
+# Every public controller must be available after installation.
 unzip -p "$ZIP" MultiCompany/multicompany.json | php -r '
     $data = json_decode(stream_get_contents(STDIN), true);
     if (!is_array($data)) { fwrite(STDERR, "invalid multicompany.json\n"); exit(1); }
