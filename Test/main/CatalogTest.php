@@ -73,6 +73,7 @@ final class CatalogTest extends TestCase
     }
 
     /** @dataProvider catalogs */
+    #[\PHPUnit\Framework\Attributes\DataProvider('catalogs')]
     public function testVisibilityAndRecovery(string $class, string $key, string $description): void
     {
         $a = (int)$this->createCompany('CGA')->idempresa;
@@ -135,6 +136,7 @@ final class CatalogTest extends TestCase
     }
 
     /** @dataProvider catalogs */
+    #[\PHPUnit\Framework\Attributes\DataProvider('catalogs')]
     public function testNativeCatalogActions(string $class, string $key, string $description): void
     {
         if (!function_exists('curl_init') || !$this->serverIsReady()) {
