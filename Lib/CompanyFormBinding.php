@@ -11,7 +11,10 @@ namespace FacturaScripts\Plugins\MultiCompany\Lib;
 use FacturaScripts\Core\Contract\AccountingModInterface;
 use FacturaScripts\Core\Contract\PurchasesModInterface;
 use FacturaScripts\Core\Contract\SalesModInterface;
+use FacturaScripts\Core\DataSrc\Almacenes;
 use FacturaScripts\Core\KernelException;
+use FacturaScripts\Core\Model\Base\BusinessDocument;
+use FacturaScripts\Core\Model\Base\SalesDocument;
 use FacturaScripts\Core\Tools;
 
 /**
@@ -63,7 +66,14 @@ final class CompanyFormBinding implements SalesModInterface, PurchasesModInterfa
     public function renderField($model, string $field): ?string
     {
         $company = CompanyContext::companyId();
-        if (self::FIELD !== $field || null === $company) {
+        if (null === $company) {
+            return null;
+        }
+        // Core already filters the warehouse on saved documents.
+        if ('codalmacen' === $field && $model instanceof BusinessDocument && !$model->exists()) {
+            return self::warehouseField($model, $company);
+        }
+        if (self::FIELD !== $field) {
             return null;
         }
 
@@ -79,6 +89,34 @@ final class CompanyFormBinding implements SalesModInterface, PurchasesModInterfa
             . '<input type="hidden" name="' . self::FIELD . '" value="' . $company . '"/>'
             . '</div>'
             . '</div>';
+    }
+
+    private static function warehouseField(BusinessDocument $model, int $company): string
+    {
+        if (empty($model->subjectColumnValue()) || Almacenes::count() <= 1) {
+            return '';
+        }
+
+        $action = $model instanceof SalesDocument ? 'salesFormAction' : 'purchasesFormAction';
+        $label = Tools::trans('company-warehouse');
+        $options = '';
+        foreach (Almacenes::all() as $warehouse) {
+            if ((int)$warehouse->idempresa !== $company || !$warehouse->activo) {
+                continue;
+            }
+            $selected = $warehouse->codalmacen === $model->codalmacen;
+            if ($selected) {
+                $label = '<a href="' . htmlspecialchars($warehouse->url()) . '">' . $label . '</a>';
+            }
+            $options .= '<option value="' . htmlspecialchars($warehouse->codalmacen) . '"'
+                . ($selected ? ' selected' : '') . '>' . htmlspecialchars($warehouse->nombre) . '</option>';
+        }
+
+        $attributes = $model->editable
+            ? 'name="codalmacen" required onchange="return ' . $action . '(\'recalculate\', \'0\');"' : 'disabled';
+        return '<div class="col-sm-6 col-md-4 col-lg"><div class="mb-2">' . $label
+            . '<select ' . $attributes . ' class="form-select" aria-label="' . Tools::trans('company-warehouse') . '">'
+            . '<option value="">-- ' . Tools::trans('select') . ' --</option>' . $options . '</select></div></div>';
     }
 
     /** @param array<string, mixed> $formData */

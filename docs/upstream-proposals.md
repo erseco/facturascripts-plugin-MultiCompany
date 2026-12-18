@@ -1,11 +1,9 @@
 # Propuestas para el núcleo de FacturaScripts
 
-Cambios pequeños en el núcleo que permitirían a MultiCompany (y a cualquier
-otro plugin) quitar código que hoy rodea al núcleo desde fuera. Ninguno está
-aplicado: el plugin no modifica el núcleo. Cada propuesta indica qué haría el
-núcleo, qué código del plugin sobraría y cómo comprobarlo.
-
-Referencias al núcleo: commit `924d117` (2026).
+Revisión del 18 de diciembre de 2026 sobre
+[`f45623a`](https://github.com/NeoRazorX/facturascripts/tree/f45623a4db67e77dddc99dab43361c71c48bfd8a).
+Las cinco propuestas iniciales siguen sin estar disponibles en esta revisión.
+El plugin funciona con la distribución oficial desde 2026.7.
 
 ## 1. `RowActions::removeButton()` y `RowFooter::removeButton()`
 
@@ -16,6 +14,10 @@ adjuntos, `generate-accounting-entries`, `look-for-gaps`,
 `update-docs-address`), `CompanyScope::removeButtons()` entra en la propiedad
 protegida `children` con `Closure::bind` y filtra el árbol a mano, también
 dentro de los grupos.
+
+El [PR 1883](https://github.com/NeoRazorX/facturascripts/pull/1883)
+plantea otra forma de retirar botones. Antes de sustituir el recorrido actual
+hay que comprobar también los grupos anidados y las filas de pie.
 
 **Propuesta.**
 
@@ -125,7 +127,27 @@ MultiCompany para programar tareas de una empresa.
 con la serie, el ejercicio y la numeración de su empresa, y un fallo en el
 primero no cambia la empresa del segundo.
 
-## Métricas de código de producción
+## 6. Selectores de artículos de ventas y compras
+
+Los dos controladores de AjaxForms llaman directamente a los modales del
+núcleo. Las consultas de productos se construyen en SQL y se paginan antes
+de entregar el resultado a las extensiones. Filtrar después puede dejar
+una página vacía aunque existan artículos válidos.
+
+El [PR 2113](https://github.com/NeoRazorX/facturascripts/pull/2113) propone
+usar las clases dinámicas y recibir condiciones `Where` antes de paginar.
+El cambio es genérico y la lista de condiciones queda vacía por defecto.
+Está pendiente de revisión. MultiCompany conserva la adaptación local de
+los controladores y las consultas para las versiones oficiales.
+
+Al incorporar el punto de extensión, se podrán retirar las adaptaciones de
+renderizado y búsqueda de producto cuando lo admita la versión mínima. Se
+necesitará seguir acotando el historial de precios por empresa, las referencias
+de proveedores y la caché de clientes recientes. Las pruebas deben conservar
+los filtros de familia, fabricante, referencias, permisos de agente y almacén,
+tanto al abrir el documento como al buscar desde una ventana ya abierta.
+
+## Métricas históricas de código de producción
 
 Código PHP de `Lib`, `Controller`, `Model`, `Extension` e `Init.php`, sin el
 código de demostración. «Código» excluye líneas vacías y comentarios.
@@ -144,3 +166,6 @@ La 0.6 añade unas 260 líneas de código. Se reparten entre:
 - el contexto de las tareas programadas.
 
 Las propuestas 1, 2, 3 y 5 quitarían unas 110 líneas.
+
+La [comparativa desde el ZIP publicado](desarrollo-1.0.md) usa un recuento
+reproducible que incluye el código de ejecución distribuido en otras rutas.

@@ -2,6 +2,29 @@
 const { test, expect } = require('@playwright/test');
 const { login, selectCompany, switchCompany, DEMO_PASSWORD } = require('./helpers');
 
+for (const [model, dialog] of [['Cliente', 'Customer'], ['Proveedor', 'Supplier']]) {
+    test(`${model} invoices offer the active warehouse and catalog`, async ({ page }) => {
+        await login(page, 'mc_demo_multiuser', DEMO_PASSWORD);
+        await selectCompany(page, 'Atlántico');
+        await page.goto('/EditFactura' + model);
+        const parties = page.locator('#find' + dialog + 'Modal');
+        await expect(parties).toBeVisible();
+        await expect(parties).toContainText(model + ' Atlántico Demo');
+        await expect(parties).toContainText(model + ' Demo MultiCompany');
+        await expect(parties).not.toContainText(model + ' Norte Demo');
+        await parties.locator('tr').filter({ hasText: model + ' Atlántico Demo' }).first().click();
+        const warehouses = page.locator('select[name="codalmacen"]');
+        await expect(warehouses).toContainText('Atlántico');
+        await expect(warehouses).not.toContainText('Norte');
+        await page.locator('#findProductInput + button').click();
+        const products = page.locator('#findProductModal');
+        await expect(products).toBeVisible();
+        await expect(products.locator('[data-reference="MC-ATLANTICO"]')).toBeVisible();
+        await expect(products.locator('[data-reference="MC-DEMO-001"]')).toBeVisible();
+        await expect(products.locator('[data-reference="MC-NORTE"]')).toHaveCount(0);
+    });
+}
+
 for (const model of ['Cliente', 'Proveedor', 'Producto']) {
     test(`${model} catalog follows the company and links the same record`, async ({ page }) => {
         await login(page, 'mc_demo_multiuser', DEMO_PASSWORD);

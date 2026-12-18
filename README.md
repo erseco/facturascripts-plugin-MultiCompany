@@ -283,11 +283,11 @@ se ocultan y no se pueden abrir por URL. Los totales globales (riesgo del
 cliente y existencias del producto) se ocultan a los usuarios restringidos y a
 los administradores se les muestran rotulados como «todas las empresas». Los
 datos maestros, incluidas las cuentas bancarias de clientes y proveedores,
-siguen compartidos. El selector nativo de almacén puede mostrar otras empresas
-en un documento nuevo, pero el servidor rechaza guardar un almacén ajeno. Para
-trabajar en otra empresa, cambia primero desde la barra y abre un documento
-nuevo. Un formulario abierto antes de cambiar de empresa se rechaza al
-enviarlo porque sus datos son de la otra empresa.
+siguen compartidos. Al crear un documento de compra o venta, el selector
+ofrece los almacenes activos de la empresa seleccionada. El servidor comprueba
+el almacén al guardar. Para trabajar en otra empresa, cambia primero desde la
+barra y abre un documento nuevo. Si envías un formulario anterior al cambio,
+se rechaza y debes revisarlo en su empresa de origen.
 
 ![Ventas de la empresa activa](.github/screenshot-sales.png)
 
@@ -335,6 +335,12 @@ todas las empresas que la usan. **Desvincular de esta empresa** solo quita
 la asociación actual. La ficha y los documentos anteriores se conservan.
 Si otra empresa tiene la ficha vinculada, el plugin impide borrarla desde
 la empresa activa.
+
+Los selectores de venta y compra buscan en el catálogo activo. Si falta
+una ficha, vincúlala desde su listado antes de volver al documento.
+La consulta de artículos vendidos a un cliente muestra el último precio
+facturado por esa empresa. Los importes de compra asociados al proveedor
+y los datos de la ficha del producto siguen siendo compartidos.
 
 ## Datos compartidos y aislamiento
 

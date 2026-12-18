@@ -8,19 +8,36 @@
 
 namespace FacturaScripts\Test\Plugins;
 
+use FacturaScripts\Core\Base\ControllerPermissions;
+use FacturaScripts\Core\Cache;
 use FacturaScripts\Core\DbQuery;
+use FacturaScripts\Core\Lib\AjaxForms\PurchasesController;
 use FacturaScripts\Core\Lib\ExtendedController\ListView;
+use FacturaScripts\Core\Lib\Widget\WidgetVariante;
+use FacturaScripts\Core\Request;
+use FacturaScripts\Core\Response;
 use FacturaScripts\Core\Session;
+use FacturaScripts\Core\Tools;
 use FacturaScripts\Core\Where;
+use FacturaScripts\Dinamic\Controller\EditPresupuestoCliente;
+use FacturaScripts\Dinamic\Controller\EditPresupuestoProveedor;
+use FacturaScripts\Dinamic\Lib\AjaxForms\PurchasesModalHTML;
+use FacturaScripts\Dinamic\Lib\AjaxForms\SalesModalHTML;
 use FacturaScripts\Dinamic\Model\Cliente;
 use FacturaScripts\Dinamic\Model\CodeModel;
+use FacturaScripts\Dinamic\Model\FacturaCliente;
+use FacturaScripts\Dinamic\Model\MultiCompanyDemoRecord;
+use FacturaScripts\Dinamic\Model\PresupuestoCliente;
+use FacturaScripts\Dinamic\Model\PresupuestoProveedor;
 use FacturaScripts\Dinamic\Model\Producto;
+use FacturaScripts\Dinamic\Model\ProductoProveedor;
 use FacturaScripts\Dinamic\Model\Proveedor;
 use FacturaScripts\Dinamic\Model\Variante;
 use FacturaScripts\Plugins\MultiCompany\Lib\Catalog;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyContext;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyFormBinding;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyScope;
+use FacturaScripts\Plugins\MultiCompany\Lib\DemoData;
 use PHPUnit\Framework\TestCase;
 
 final class CatalogTest extends TestCase
@@ -167,6 +184,161 @@ final class CatalogTest extends TestCase
         $stale = $this->request('POST', $edit, ['action' => 'mc-link'] + $data + $form['fields']);
         self::assertSame(403, $stale['status']);
         self::assertSame(0, DbQuery::table(Catalog::TABLE)->whereEq($key, $legacy->id())->count());
+    }
+
+    public function testNativeDocumentSelectors(): void
+    {
+        $user = $this->createAdminUser();
+        $this->loginAs($user);
+        $companies = [(int)$this->createCompany('CGA')->idempresa, (int)$this->createCompany('CGB')->idempresa];
+        $prefix = 'Pick' . $companies[0] . 'X';
+        $products = [];
+        foreach ($companies as $index => $company) {
+            $this->useCompanyContext($company, $user->nick, true);
+            $this->record(Cliente::class, 'nombre', $prefix . 'Customer' . $index);
+            $this->record(Proveedor::class, 'nombre', $prefix . 'Supplier' . $index);
+            $products[] = $this->record(Producto::class, 'descripcion', $prefix . 'Product' . $index);
+        }
+        foreach ($companies as $index => $company) {
+            $this->useCompanyContext($company, $user->nick, true);
+            $expected = $products[$index]->referencia;
+            $other = $products[1 - $index]->referencia;
+            $widget = new WidgetVariante(['fieldname' => 'referencia', 'type' => 'variante', 'children' => []]);
+            $variants = $widget->variantes($prefix);
+            self::assertSame([$expected], array_column($variants, 'referencia'));
+            $documents = [
+                SalesModalHTML::class => new PresupuestoCliente(),
+                PurchasesModalHTML::class => new PresupuestoProveedor(),
+            ];
+            foreach ($documents as $modal => $doc) {
+                $party = $doc instanceof PresupuestoCliente ? 'Customer' : 'Supplier';
+                $modal::apply($doc, ['fp_query' => $prefix, 'fp_orden' => 'desc_asc']);
+                $html = $modal::render($doc, 'test');
+                self::assertStringContainsString($prefix . $party . $index, $html);
+                self::assertStringNotContainsString($prefix . $party . (1 - $index), $html);
+                self::assertStringContainsString('data-reference="' . $expected . '"', $html);
+                self::assertStringNotContainsString('data-reference="' . $other . '"', $html);
+                $modal::apply($doc, ['fp_query' => $other]);
+                self::assertStringNotContainsString('data-reference=', $modal::renderProductList());
+                $modal::apply($doc, []);
+            }
+        }
+    }
+
+    public function testSharedCustomerHasADifferentLastPriceInEachCompany(): void
+    {
+        DemoData::install();
+        $prices = ['atlantico' => 111.11, 'norte' => 333.33];
+        foreach ($prices as $key => $amount) {
+            $invoice = FacturaCliente::find(MultiCompanyDemoRecord::findRecord('invoice', $key)->idrecord);
+            $this->useCompanyContext((int)$invoice->idempresa, 'tester', true);
+            SalesModalHTML::apply($invoice, ['fp_vendido' => '1', 'fp_orden' => 'price_desc']);
+            $html = SalesModalHTML::renderProductList();
+            self::assertStringContainsString('data-reference="MC-DEMO-001"', $html);
+            foreach ($prices as $value) {
+                $formatted = str_replace(' ', '&nbsp;', Tools::money($value));
+                self::assertSame($value === $amount, str_contains($html, $formatted));
+            }
+            SalesModalHTML::apply($invoice, []);
+        }
+    }
+
+    public function testOwnerPermissionsAreAppliedToRecentCustomers(): void
+    {
+        $user = $this->createUser();
+        $this->loginAs($user);
+        $company = $this->createCompany('CGA');
+        $this->useCompanyContext((int)$company->idempresa, $user->nick);
+        $customer = $this->record(Cliente::class, 'nombre', 'OnlyOwner' . $company->idempresa);
+        $saved = Session::get('permissions');
+        $permissions = new ControllerPermissions();
+        Session::set('permissions', $permissions);
+        try {
+            $doc = new PresupuestoCliente();
+            $permissions->set(true, 99, false, true, true);
+            self::assertStringNotContainsString($customer->nombre, SalesModalHTML::render($doc, 'test'));
+            $permissions->set(true, 99, false, true, false);
+            self::assertStringContainsString($customer->nombre, SalesModalHTML::render($doc, 'test'));
+        } finally {
+            Session::set('permissions', $saved);
+        }
+    }
+
+    public function testDocumentActionsUseTheCatalogBeforeRendering(): void
+    {
+        $user = $this->createAdminUser();
+        $this->loginAs($user);
+        $a = (int)$this->createCompany('CGA')->idempresa;
+        $b = (int)$this->createCompany('CGB')->idempresa;
+        $prefix = 'Ajax' . $a . 'X';
+        foreach ([$a => 'Own', $b => 'Other'] as $company => $suffix) {
+            $this->useCompanyContext($company, $user->nick, true);
+            $customer = $this->record(Cliente::class, 'nombre', $prefix . 'Customer' . $suffix);
+            $supplier = $this->record(Proveedor::class, 'nombre', $prefix . 'Supplier' . $suffix);
+            $product = $this->record(Producto::class, 'descripcion', $prefix . 'Product' . $suffix);
+            $link = new ProductoProveedor();
+            $link->codproveedor = $supplier->id();
+            $link->referencia = $product->referencia;
+            $link->refproveedor = 'REF' . $prefix . $suffix;
+            $link->precio = 19.50;
+            self::assertTrue($link->save());
+            $this->cleanup[] = $link;
+        }
+
+        $this->useCompanyContext($a, $user->nick, true);
+        $cache = 'model-Cliente-sales-modal-' . $user->nick;
+        Cache::set($cache, [$customer]);
+        try {
+            $controllers = [EditPresupuestoCliente::class => 'Customer', EditPresupuestoProveedor::class => 'Supplier'];
+            foreach ($controllers as $class => $party) {
+                $controller = $this->documentAction($class, 'find-product', [
+                    'data' => json_encode(['fp_query' => $prefix, 'fp_orden' => 'stock_desc']),
+                ], $json);
+                $reference = strtoupper($prefix . 'Product');
+                self::assertStringContainsString('data-reference="' . $reference . 'OWN"', $json['products']);
+                self::assertStringNotContainsString('data-reference="' . $reference . 'OTHER"', $json['products']);
+                $method = 'Customer' === $party ? 'renderSalesForm' : 'renderPurchasesForm';
+                $form = $controller->{$method}($controller->getModel(), []);
+                self::assertStringContainsString($prefix . $party . 'Own', $form);
+                self::assertStringNotContainsString($prefix . $party . 'Other', $form);
+                $find = 'find-' . strtolower($party);
+                $this->documentAction($class, $find, ['term' => $prefix], $json);
+                self::assertCount(1, $json);
+                self::assertStringContainsString($prefix . $party . 'Own', reset($json));
+                if (method_exists(SalesModalHTML::class, 'renderCustomerList')) {
+                    foreach (['', $prefix] as $query) {
+                        $this->documentAction($class, $find . '-list', ['query' => $query], $json);
+                        self::assertStringContainsString($prefix . $party . 'Own', strip_tags($json['html']));
+                        self::assertStringNotContainsString($prefix . $party . 'Other', strip_tags($json['html']));
+                    }
+                }
+            }
+            if (method_exists(PurchasesController::class, 'autocompleteSupplierReference')) {
+                $this->documentAction(EditPresupuestoProveedor::class, 'autocomplete-product', [
+                    'term' => 'REF' . $prefix,
+                ], $json);
+                self::assertSame(['REF' . $prefix . 'Own'], array_column($json, 'refproveedor'));
+            }
+            self::assertSame($customer->id(), Cache::get($cache)[0]->id());
+            self::assertCount(2, Cliente::all([Where::like('nombre', $prefix)]));
+        } finally {
+            Cache::delete($cache);
+        }
+    }
+
+    private function documentAction(string $class, string $action, array $fields, &$json)
+    {
+        $name = (new \ReflectionClass($class))->getShortName();
+        $controller = new $class($name, '/' . $name);
+        $controller->request = new Request(['request' => ['action' => $action] + $fields]);
+        $permissions = new ControllerPermissions();
+        $permissions->set(true, 99, true, true);
+        $response = new Response();
+        $response->disableSend(true);
+        $controller->privateCore($response, Session::user(), $permissions);
+        $json = json_decode($response->getContent(), true);
+        self::assertIsArray($json, $action);
+        return $controller;
     }
 
     private function record(string $class, string $description, string $value)

@@ -47,6 +47,7 @@ sigue siendo `multicompany.json` v1. El plugin no añade dependencias externas.
 | 0.6 empaquetado reproducible | 52 | 5998 | 123 | 11 | 3 | 4 | 1 | 116 | 119982 |
 | Empaquetado sin las cuentas públicas en README | 52 | 5998 | 123 | 11 | 3 | 4 | 1 | 116 | 118482 |
 | Catálogo y fichas compartidas, antes de los selectores de documentos | 59 | 6331 | 123 | 15 | 3 | 4 | 2 | 121 | 125659 |
+| Selección en documentos y almacén | 65 | 6741 | 123 | 16 | 7 | 4 | 2 | 126 | 133339 |
 
 SHA-256 del publicado `eee86514689ae80f955f4f3b7e853dbb731159ca8d37c8044ce4a0c8ed5b9d8d`.
 Dos compilaciones en husos distintos dieron el mismo ZIP. Comparados los 78
@@ -96,6 +97,33 @@ usuario con dos empresas, y comprobaron su permanencia en la de origen.
 Para la copia de desarrollo se instalaron las dependencias de interfaz
 de `package.json`, necesarias para las ventanas de confirmación nativas.
 
+El [PR 7](https://github.com/erseco/facturascripts-plugin-MultiCompany/pull/7)
+incluye el ajuste de la instalación por consola. En la primera ejecución
+la demo intentó crear vínculos antes de que la primera petición HTTP
+ejecutase la actualización del plugin. Ahora usa `Init::update()` antes de
+crear datos. Se verificaron 24 asociaciones en una base nueva con el núcleo
+aprovisionado. La prueba de Chromium pasó también en Actions.
+
+### Selección en documentos
+
+En `f45623a` AjaxForms abría una lista de clientes distinta del listado
+principal y reutilizaba la caché del usuario al cambiar de empresa.
+Se limita la consulta de las ventanas y se conserva la comprobación global
+de duplicados por NIF. El último precio de venta usa solo las facturas de
+la empresa activa. La selección por referencia de proveedor requiere tanto
+el producto como el proveedor en el catálogo. Las cabeceras nativas ya
+filtran las formas de pago y los almacenes de documentos guardados.
+Para el alta, `CompanyFormBinding` completa el campo nativo de almacén.
+
+En MariaDB con `f45623a` pasaron 21 pruebas con 1587 aserciones, incluidos
+los formularios abiertos antes del cambio. Chromium comprobó los dos
+recorridos de selección con el usuario de dos empresas. Se reprodujo el
+problema del almacén antes del cambio también en SQLite. El [PR 2113 del
+núcleo](https://github.com/NeoRazorX/facturascripts/pull/2113) permitiría
+reducir la adaptación cuando llegue a una versión oficial compatible.
+En la rama del núcleo pasaron las 39 pruebas seleccionadas con 388
+aserciones, el análisis de PHPStan y el control de estilo.
+
 ## Decisiones y tareas pendientes
 
 El aviso del núcleo ya cubre los selectores anteriores a 2026.7. Véase la
@@ -103,11 +131,10 @@ El aviso del núcleo ya cubre los selectores anteriores a 2026.7. Véase la
 avisos del plugin figuran publicados sin identificador CVE en la API.
 La API consultada no acredita si hay solicitudes pendientes.
 
-1. Validar altas, asociaciones y recuperación del catálogo por empresa. Los
-   modelos del núcleo no tienen empresa. Un documento o el stock no acreditan
-   por sí solos la pertenencia de una ficha nueva o de un producto agotado.
-2. Comprobar listas, búsquedas, modales, exportación, cambios de empresa y
-   operaciones de documentos con datos sintéticos.
-3. Contrastar las propuestas de núcleo y probar cada integración independiente.
+1. Completar el aprovisionamiento de pedidos, presupuestos, existencias,
+   recibos y pagos y verificar su eliminación e idempotencia.
+2. Comprobar los complementos con y sin MultiCompany y preparar los PR
+   independientes que requieran cambios.
+3. Fijar revisiones de las dos demostraciones en el esquema de FacturaScripts.
 4. Probar ambas demos, instalaciones y actualizaciones antes de recomendar 1.0.
    Registrar las pruebas y enlaces a PR a medida que se completen.

@@ -163,9 +163,6 @@ final class CompanyScope
         if (null !== $key && !$fullCatalog) {
             $view->where[] = Catalog::condition($key, $companyId);
         }
-        if ('VarianteProducto' === $modelName) {
-            $view->where[] = Catalog::condition('idproducto', $companyId, 'variantes.');
-        }
         if ('Variante' === $modelName) {
             $view->where[] = Catalog::condition('idproducto', $companyId);
         }

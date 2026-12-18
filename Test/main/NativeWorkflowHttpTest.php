@@ -153,6 +153,41 @@ final class NativeWorkflowHttpTest extends TestCase
         self::assertStringContainsString($description, $page['body']);
     }
 
+    public function testDocumentChoicesFollowTheSelectedCompany(): void
+    {
+        $this->login($this->demoUserNick('multiuser'), DemoData::PASSWORD);
+        foreach (['atlantico' => 'norte', 'norte' => 'atlantico'] as $name => $other) {
+            $company = $this->demoCompanyId($name);
+            $this->selectCompany($company);
+            $ownRef = 'MC-' . strtoupper($name);
+            $otherRef = 'MC-' . strtoupper($other);
+            foreach (['Cliente' => 'customer', 'Proveedor' => 'supplier'] as $model => $party) {
+                $url = '/EditFactura' . $model;
+                $form = $this->pageToken($url);
+                $html = $form['page']['body'];
+                $own = $this->demoRecordId($party, $name);
+                $foreign = $this->demoRecordId($party, $other);
+                self::assertStringContainsString("value = '" . $own . "'", $html);
+                self::assertStringNotContainsString("value = '" . $foreign . "'", $html);
+                self::assertStringContainsString('data-reference="' . $ownRef . '"', $html);
+                self::assertStringNotContainsString('data-reference="' . $otherRef . '"', $html);
+                self::assertStringContainsString('data-reference="MC-DEMO-001"', $html);
+                $data = ['fp_query' => 'mc-', 'multicompany_form_company' => $company];
+                $response = $this->request('POST', $url, [
+                    'action' => 'find-product', 'data' => json_encode($data),
+                ] + $form['fields']);
+                $products = json_decode($response['body'], true)['products'] ?? '';
+                self::assertStringContainsString($ownRef, $products);
+                self::assertStringNotContainsString($otherRef, $products);
+                $response = $this->request('POST', $url, [
+                    'action' => 'autocomplete-product', 'term' => 'mc-',
+                ] + $form['fields']);
+                self::assertStringContainsString($ownRef, $response['body']);
+                self::assertStringNotContainsString($otherRef, $response['body']);
+            }
+        }
+    }
+
     /** Issue #1, finding 5: a product page never shows another company's stock. */
     public function testProductPageHidesForeignStock(): void
     {

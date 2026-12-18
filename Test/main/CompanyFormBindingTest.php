@@ -9,7 +9,11 @@
 namespace FacturaScripts\Test\Plugins;
 
 use FacturaScripts\Core\KernelException;
+use FacturaScripts\Core\Lib\AjaxForms\PurchasesHeaderHTML;
+use FacturaScripts\Core\Lib\AjaxForms\SalesHeaderHTML;
+use FacturaScripts\Dinamic\Model\Almacen;
 use FacturaScripts\Dinamic\Model\FacturaCliente;
+use FacturaScripts\Dinamic\Model\FacturaProveedor;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyBranding;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyContext;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyFormBinding;
@@ -27,6 +31,35 @@ final class CompanyFormBindingTest extends TestCase
     protected function tearDown(): void
     {
         $this->tearDownFixtures();
+    }
+
+    public function testNewDocumentsOnlyOfferWarehousesOfTheActiveCompany(): void
+    {
+        $first = $this->createCompany('MFA');
+        $second = $this->createCompany('MFB');
+        $own = $first->getWarehouses()[0];
+        $other = $second->getWarehouses()[0];
+        $this->loginAs($this->createAdminUser());
+        $this->useCompanyContext((int)$first->idempresa, 'tester', true);
+        $inactive = new Almacen();
+        $inactive->idempresa = $first->idempresa;
+        $inactive->nombre = 'Inactive';
+        $inactive->activo = false;
+        self::assertTrue($inactive->save());
+        $this->cleanup[] = $inactive;
+        $documents = [
+            SalesHeaderHTML::class => new FacturaCliente(),
+            PurchasesHeaderHTML::class => new FacturaProveedor(),
+        ];
+        foreach ($documents as $header => $document) {
+            $document->{$document->subjectColumn()} = 'TEST';
+            $html = $header::render($document);
+            self::assertSame(1, preg_match('/<select [^>]*name="codalmacen"[^>]*>(.*?)<\/select>/s', $html, $match));
+            self::assertStringContainsString('value="' . $own->codalmacen . '" selected', $match[1]);
+            self::assertStringNotContainsString('value="' . $inactive->codalmacen . '"', $match[1]);
+            self::assertStringNotContainsString('value="' . $other->codalmacen . '"', $match[1]);
+            self::assertStringNotContainsString($second->nombrecorto, $match[1]);
+        }
     }
 
     public function testFormsCarryAndCheckTheirCompany(): void
