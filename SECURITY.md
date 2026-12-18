@@ -10,7 +10,26 @@
 | 0.1 | No: afectada por los avisos de 0.2, 0.5 y 0.6; actualizar a 0.6 |
 | 1.x | Todavía no publicada |
 
-Avisos de seguridad:
+### Actualización desde un núcleo antiguo
+
+El [aviso del núcleo GHSA-r2vf-58f8-chgr](https://github.com/NeoRazorX/facturascripts/security/advisories/GHSA-r2vf-58f8-chgr)
+clasifica el problema de los selectores como grave y sitúa la corrección en
+[FacturaScripts 2026.7](https://github.com/NeoRazorX/facturascripts/commit/475d73ab44f7c99c2c3ed74edd7410d999d7ff27).
+La versión 0.6 de MultiCompany exige esa corrección. La validación de los
+selectores corresponde al núcleo.
+
+| MultiCompany publicado | FacturaScripts hasta 2026.65 | Desde 2026.7 |
+|---|---|---|
+| 0.1, 0.2, 0.4 y 0.5 | Actualiza con prioridad el núcleo y después el plugin | Actualiza el plugin por sus propios avisos |
+| 0.6 | Combinación incompatible | Se cumple el mínimo para esta corrección |
+
+Haz una copia de la base de datos y de los archivos. Actualiza primero
+FacturaScripts a una versión estable mantenida y después MultiCompany.
+Comprueba los permisos, las asignaciones y los selectores con una cuenta
+restringida antes de reabrir el acceso. El mínimo del plugin indica
+compatibilidad, no que un núcleo antiguo tenga todas las correcciones posteriores.
+
+### Avisos de MultiCompany
 
 - 0.6, subcuentas y saldos de otra empresa en el selector de
   subcuentas, y nombres de registros de otras empresas en las listas de
@@ -44,8 +63,10 @@ MultiCompany añade una capa de autorización por empresa sobre FacturaScripts:
 - **Escrituras**: guardas de modelo que validan la propiedad persistida, no
   solo los valores en memoria, y las referencias a ejercicio, asiento y
   documento padre.
-- **Formularios obsoletos**: contexto firmado por el servidor e insertado en
-  cada formulario POST; se valida junto al token CSRF nativo.
+- **Formularios obsoletos**. Las cabeceras nativas de documentos y asientos
+  recuerdan la empresa de apertura. Si cambia, se rechaza el envío. El campo
+  ayuda a evitar errores entre pestañas. La autorización se comprueba en el
+  servidor mediante las asignaciones, los permisos y la propiedad de los datos.
 - **Fallo seguro**: si el estado de autorización no se puede consultar, se
   devuelve 503/denegación en lugar de desactivar las restricciones.
 

@@ -74,6 +74,14 @@ jobs:
         include:
           - php-version: '8.4'
             core: '924d11727a500efd36c86b3810bcfac8dcf87b09' # v2026.85
+          - php-version: '8.4'
+            core: '330e8ce29065dcf7ff9b0a725581dfb866c89e07' # v2026.9
+          - php-version: '8.4'
+            core: 'v2026.7'
+            digest: '9df848b612f086af5aadc808928e31d4f26f866e2e34daea1b631a13f72f3f72'
+          - php-version: '8.4'
+            core: 'v2026.8'
+            digest: '2f81209b39fba92eee5c64d17c07b5c5f3af8f0e2c462d96bc8f6b954a65da47'
 
     services:
       mysql:
@@ -100,10 +108,11 @@ jobs:
         with:
           php-version: ${{ matrix.php-version }}
           extensions: gd, mbstring, intl, curl, dom, json, pdo, mysql, xml, zip, soap, sqlite3
-          tools: composer
+          tools: composer, phpunit:9.6
           coverage: ${{ matrix.php-version == '8.3' && 'pcov' || 'none' }}
 
       - name: Download FacturaScripts
+        if: ${{ !matrix.digest }}
         run: |
           git init facturascripts
           cd facturascripts
@@ -111,7 +120,15 @@ jobs:
           git checkout FETCH_HEAD
           git rev-parse HEAD
           grep -A3 'function version()' Core/Kernel.php
-          composer install --no-interaction --prefer-dist --no-dev
+          composer install --no-interaction --prefer-dist
+
+      - name: Test the dependencies shipped in official releases
+        if: matrix.digest
+        run: |
+          curl -fsSL "https://github.com/NeoRazorX/facturascripts/releases/download/${{ matrix.core }}/CORE.zip" -o core.zip
+          echo "${{ matrix.digest }}  core.zip" | sha256sum -c -
+          unzip -q core.zip
+          grep -A3 'function version()' facturascripts/Core/Kernel.php
 
       - name: Install plugin
         run: |
@@ -149,13 +166,6 @@ jobs:
           cp plugin/Test/bootstrap.php facturascripts/Test/bootstrap.php
           cp plugin/Test/install-plugins.php facturascripts/Test/install-plugins.php
 
-      - name: Install test dependencies
-        working-directory: facturascripts
-        run: |
-          if [ ! -f "vendor/bin/phpunit" ]; then
-            composer require --dev phpunit/phpunit --no-interaction
-          fi
-
       - name: Run install-plugins script
         working-directory: facturascripts
         run: |
@@ -167,7 +177,9 @@ jobs:
         working-directory: facturascripts
         run: |
           cp Plugins/MultiCompany/phpunit-coverage.xml phpunit-coverage.xml
-          if [ "${{ matrix.php-version }}" = "8.3" ]; then
+          if [ -n "${{ matrix.digest }}" ]; then
+            phpunit -c phpunit-coverage.xml
+          elif [ "${{ matrix.php-version }}" = "8.3" ]; then
             php -d pcov.directory=Plugins/MultiCompany vendor/bin/phpunit \
               -c phpunit-coverage.xml --coverage-clover coverage.xml --coverage-text
           else
@@ -516,6 +528,10 @@ jobs:
         run: |
           VERSION="$(sed -n 's/^version = //p' facturascripts.ini)"
           make package VERSION="$VERSION"
+          sha256sum "dist/MultiCompany-$VERSION.zip" > /tmp/first-build.sha256
+          make package VERSION="$VERSION"
+          sha256sum -c /tmp/first-build.sha256
+          php bin/metrics.php "dist/MultiCompany-$VERSION.zip"
           unzip -l "dist/MultiCompany-$VERSION.zip"
           # the check must refuse a package that ships demo code
           cp "dist/MultiCompany-$VERSION.zip" /tmp/bad.zip
