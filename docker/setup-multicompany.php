@@ -40,6 +40,28 @@ if (false === in_array('MultiCompany', Plugins::enabled(), true)) {
     echo "[setup-multicompany] Plugin already enabled.\n";
 }
 
+if (in_array('--ecosystem', $argv, true)) {
+    $json = file_get_contents(__DIR__ . '/../blueprint-ecosystem.json');
+    $blueprint = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+    foreach (['ServiceRenewals', 'ModelosIGIC', 'QuickCreate', 'CommandPalette'] as $name) {
+        $pattern = '#^https://github\.com/erseco/facturascripts-plugin-' . $name . '/archive/[a-f0-9]{40}\.zip$#D';
+        $urls = preg_grep($pattern, $blueprint['plugins']);
+        if (1 !== count($urls)) {
+            throw new RuntimeException('Expected one pinned archive for ' . $name);
+        }
+
+        $zip = tempnam(sys_get_temp_dir(), 'mc-test-');
+        try {
+            if (!copy(reset($urls), $zip) || !Plugins::add($zip, $name . '.zip', true) || !Plugins::enable($name)) {
+                throw new RuntimeException('Could not install ' . $name);
+            }
+        } finally {
+            unlink($zip);
+        }
+    }
+    Plugins::deploy(true, true);
+}
+
 // The first HTTP request normally runs the update. CLI provisioning runs before that request.
 (new Init())->update();
 if (!PluginState::isInstalled()) {

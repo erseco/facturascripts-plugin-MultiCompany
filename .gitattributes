@@ -17,6 +17,7 @@
 /bin/                   export-ignore
 /docker/                export-ignore
 /blueprint.json         export-ignore
+/blueprint-ecosystem.json export-ignore
 /QUICKSTART.md          export-ignore
 /README.md              export-ignore
 
