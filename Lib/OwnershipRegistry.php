@@ -212,21 +212,27 @@ final class OwnershipRegistry
             return self::INDIRECT_PARENTS[$modelName];
         }
 
-        $declared = self::declaredModels()[$modelName] ?? null;
-        if (
-            is_array($declared) && self::ownsDirectly($declared['parent'])
-            && isset(self::modelColumns($modelName)[$declared['key']])
-        ) {
-            return [$declared['parent'], $declared['key']];
+        $models = self::declaredModels();
+        $link = $models[$modelName] ?? null;
+        if (!is_array($link) || !isset(self::modelColumns($modelName)[$link['key']])) {
+            return null;
         }
 
-        return null;
+        // A notification can belong to a cycle whose subscription carries the company.
+        $owner = $link['parent'];
+        $next = $models[$owner] ?? null;
+        if (is_array($next)) {
+            if (!isset(self::modelColumns($owner)[$next['key']])) {
+                return null;
+            }
+            $owner = $next['parent'];
+        }
+
+        return self::ownsDirectly($owner) ? [$link['parent'], $link['key']] : null;
     }
 
     /**
-     * A declared parent must carry the company or the fiscal year itself: one
-     * level only, so reads and writes follow the same relationship and a chain
-     * or a loop of declarations is never followed.
+     * The last model must own its records directly. Longer paths and loops stop here.
      */
     private static function ownsDirectly(string $parentModel): bool
     {
@@ -344,9 +350,10 @@ final class OwnershipRegistry
 
         $table = $parentClass::tableName();
         $column = $parentClass::primaryColumn();
-        $owner = isset(self::columns($table)['idempresa'])
-            ? 'idempresa = ' . $companyId
-            : 'codejercicio IN (' . self::exerciseSubquery($companyId) . ')';
+        $owner = Where::multiSql(self::companyWhere($parentModel, $companyId));
+        if ('' === $owner) {
+            throw new \LogicException('A parent must have an ownership condition');
+        }
 
         return Where::in($field, 'SELECT ' . $column . ' FROM ' . $table . ' WHERE ' . $owner);
     }

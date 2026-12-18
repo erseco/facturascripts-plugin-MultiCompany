@@ -49,6 +49,7 @@ sigue siendo `multicompany.json` v1. El plugin no añade dependencias externas.
 | Catálogo y fichas compartidas, antes de los selectores de documentos | 59 | 6331 | 123 | 15 | 3 | 4 | 2 | 121 | 125659 |
 | Selección en documentos y almacén | 65 | 6741 | 123 | 16 | 7 | 4 | 2 | 126 | 133339 |
 | Existencias por almacén y demo comercial | 65 | 6743 | 123 | 16 | 7 | 4 | 2 | 126 | 133245 |
+| Registros relacionados por dos claves | 65 | 6750 | 123 | 16 | 7 | 4 | 2 | 126 | 133339 |
 
 SHA-256 del publicado `eee86514689ae80f955f4f3b7e853dbb731159ca8d37c8044ce4a0c8ed5b9d8d`.
 Dos compilaciones en husos distintos dieron el mismo ZIP. Comparados los 78
@@ -148,6 +149,33 @@ de prueba y conservó la empresa inicial. Base recibe personalización
 y datos contables, por lo que la demo solo se debe utilizar en pruebas.
 Pasaron los 21 recorridos en Chromium con MariaDB y 35 pruebas con HTTP
 y 716 aserciones en el ZIP oficial 2026.7.
+
+La [CI del PR 9](https://github.com/erseco/facturascripts-plugin-MultiCompany/actions/runs/50277802440)
+pasó 250 pruebas HTTP con 9620 aserciones en Docker en 527 s y 21 casos
+en Chromium en 87 s. Con PHP 8.3 y MySQL sobre `f45623a` se ejecutaron
+250 casos, 54 de ellos omitidos por requerir HTTP, con 1829 aserciones
+y un 92,64 % de cobertura de líneas (1586 de 1712) en 246 s.
+
+### Integración de complementos
+
+- [CommandPalette 18](https://github.com/erseco/facturascripts-plugin-CommandPalette/pull/18),
+  `2a11377`. El atajo de alta comprueba el menú nativo y el permiso de
+  actualización de la ficha. Pasaron 29 pruebas de JavaScript y 16 de PHP.
+- [QuickCreate 24](https://github.com/erseco/facturascripts-plugin-QuickCreate/pull/24),
+  `4d52229`. Almacenes y ejercicios propios, permisos de alta y escritura
+  transaccional. Pasaron 154 pruebas PHP con 413 aserciones y 83 de JS.
+  La cobertura PHP local sobre `f45623a` fue del 95,28 %. En Chromium se
+  verificaron el cambio de empresa y el formulario antiguo. En MariaDB se
+  comprobaron las siete unidades del alta en el almacén activo y las
+  subcuentas creadas en AT26. Las dos ramas pasaron su CI.
+- ServiceRenewals necesita dos relaciones para llegar desde una
+  notificación hasta el titular de la suscripción. Se conserva el formato
+  v1 y se reutiliza el filtro del padre. Una prueba con dos empresas
+  mostró la mezcla de notificaciones antes del cambio. Las comprobaciones
+  posteriores cubren también escrituras, ciclos y rutas demasiado largas.
+  En `f45623a` pasaron 32 pruebas y 912 aserciones con HTTP. En el mínimo
+  2026.7 y en SQLite pasaron 17 de 20 pruebas en cada motor, con 349 y
+  363 aserciones. Las tres omitidas en ambos casos requieren HTTP.
 
 ## Decisiones y tareas pendientes
 

@@ -9,6 +9,7 @@
 namespace FacturaScripts\Test\Plugins;
 
 use FacturaScripts\Core\Base\ControllerPermissions;
+use FacturaScripts\Core\Base\DataBase;
 use FacturaScripts\Core\Cache;
 use FacturaScripts\Core\DbQuery;
 use FacturaScripts\Core\Lib\AjaxForms\PurchasesController;
@@ -186,6 +187,27 @@ final class CatalogTest extends TestCase
         $stale = $this->request('POST', $edit, ['action' => 'mc-link'] + $data + $form['fields']);
         self::assertSame(403, $stale['status']);
         self::assertSame(0, DbQuery::table(Catalog::TABLE)->whereEq($key, $legacy->id())->count());
+    }
+
+    public function testProductAndItsLinkFollowTheCallersTransaction(): void
+    {
+        $company = $this->createCompany('CGR');
+        $this->useCompanyContext((int)$company->idempresa, 'tester', true);
+        $db = new DataBase();
+        $db->connect();
+        self::assertTrue($db->beginTransaction());
+        try {
+            $product = $this->record(Producto::class, 'descripcion', 'Rollback' . $company->idempresa);
+            self::assertTrue(Catalog::contains($product));
+            self::assertTrue($db->inTransaction());
+        } finally {
+            if ($db->inTransaction()) {
+                $db->rollback();
+            }
+        }
+
+        self::assertNull(Producto::find($product->idproducto));
+        self::assertFalse(Catalog::contains($product));
     }
 
     public function testNativeDocumentSelectors(): void

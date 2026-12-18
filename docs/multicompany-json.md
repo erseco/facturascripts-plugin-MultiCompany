@@ -16,6 +16,7 @@ mediante un archivo `multicompany.json` en su raíz.
     "models": {
         "Example": "company",
         "ExampleLine": { "parent": "Example", "key": "idexample" },
+        "ExampleDetail": { "parent": "ExampleLine", "key": "idline" },
         "ExampleCatalog": "shared",
         "ExampleSettings": "admin"
     },
@@ -47,11 +48,18 @@ Nombre del modelo (la clase de `Model/`) → propiedad de sus registros.
 | Valor | Significado | Requisito |
 |---|---|---|
 | `"company"` | Cada registro es de una empresa. | La tabla tiene `idempresa`; si no la tiene, debe tener `codejercicio`, y la empresa es la de ese ejercicio. Si no tiene ninguna de las dos, el modelo queda sin soporte. |
-| `{"parent": "X", "key": "col"}` | El registro es de la empresa de su padre `X`, al que apunta la columna `col`. | `col` existe en la tabla del modelo. `X` tiene él mismo `idempresa` o `codejercicio`: es un modelo `"company"` o un modelo de empresa del núcleo. Solo un nivel: no se admiten cadenas ni ciclos. |
+| `{"parent": "X", "key": "col"}` | La columna `col` apunta a la clave primaria de `X`. | Se admiten hasta dos relaciones con columnas reales. El último modelo debe tener `idempresa` o `codejercicio` y ser de empresa. Las referencias circulares quedan sin soporte. |
 | `"shared"` | Datos comunes a todas las empresas. | — |
 | `"admin"` | Datos de administración: solo los ven los administradores. | — |
 
-Qué hace MultiCompany con un modelo de empresa:
+Por ejemplo, una notificación puede referirse a un ciclo y este a una
+suscripción con empresa. Desde MultiCompany 1.0, las consultas y las
+escrituras siguen las dos relaciones. En 0.6 solo se sigue una. Un modelo
+que necesite dos queda sin soporte en esa versión. La validación del JSON
+comprueba la forma de la declaración. La comprobación de las columnas se
+hace al cargar los modelos en FacturaScripts.
+
+Qué hace MultiCompany con un modelo de empresa
 
 - **Listados:** filtra por la empresa activa las vistas nativas de listado y de
   edición de los controladores `List*`/`Edit*`, también como pestañas de otras
