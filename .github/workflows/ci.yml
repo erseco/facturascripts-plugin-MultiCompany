@@ -416,8 +416,8 @@ jobs:
       - name: Validate blueprint against the official schema
         run: |
           pip install jsonschema
-          curl -sSLo /tmp/blueprint-schema.json \
-            https://raw.githubusercontent.com/erseco/facturascripts-playground/main/assets/blueprints/blueprint-schema.json
+          curl -fsSLo /tmp/blueprint-schema.json \
+            https://raw.githubusercontent.com/erseco/facturascripts-playground/cd3ab58f815272b6d8dd592371152e26291ff641/assets/blueprints/blueprint-schema.json
           python3 - <<'EOF'
           import json, jsonschema, re
           schema = json.load(open('/tmp/blueprint-schema.json'))
@@ -457,8 +457,10 @@ jobs:
 
       - name: Lint GitHub Actions workflows
         run: |
-          curl -sSL https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz \
-            | tar -xz actionlint
+          curl -fsSL https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz \
+            -o /tmp/actionlint.tar.gz
+          echo '023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757  /tmp/actionlint.tar.gz' | sha256sum -c -
+          tar -xzf /tmp/actionlint.tar.gz actionlint
           ./actionlint -color
 
       - name: Validate release status calculation
@@ -482,24 +484,11 @@ jobs:
         run: |
           VERSION="$(sed -n 's/^version = //p' facturascripts.ini)"
           make package VERSION="$VERSION"
-          sha256sum "dist/MultiCompany-$VERSION.zip" > /tmp/first-build.sha256
+          sha256sum "dist/MultiCompany-$VERSION.zip" | tee /tmp/first-build.sha256
           make package VERSION="$VERSION"
           sha256sum -c /tmp/first-build.sha256
+          bin/release-check.sh notes "$VERSION" "dist/MultiCompany-$VERSION.zip" > /tmp/notes.md
+          grep -Fq "$(cut -d ' ' -f1 /tmp/first-build.sha256)" /tmp/notes.md
           php bin/metrics.php "dist/MultiCompany-$VERSION.zip"
           unzip -l "dist/MultiCompany-$VERSION.zip"
-          cp "dist/MultiCompany-$VERSION.zip" /tmp/credentials.zip
-          mkdir -p /tmp/bad/MultiCompany
-          cp docs/demo.md /tmp/bad/MultiCompany/README.md
-          (cd /tmp/bad && zip -q /tmp/credentials.zip MultiCompany/README.md)
-          if sh bin/check-package.sh /tmp/credentials.zip "$VERSION"; then
-            echo "check-package.sh accepted demo credentials"
-            exit 1
-          fi
-          # the check must refuse a package that ships demo code
-          cp "dist/MultiCompany-$VERSION.zip" /tmp/bad.zip
-          mkdir -p /tmp/bad/MultiCompany/Controller && touch /tmp/bad/MultiCompany/Controller/DemoLogin.php
-          (cd /tmp/bad && zip -q /tmp/bad.zip MultiCompany/Controller/DemoLogin.php)
-          if sh bin/check-package.sh /tmp/bad.zip "$VERSION"; then
-            echo "check-package.sh accepted demo code"
-            exit 1
-          fi
+          bash Test/release/check-package-test.sh "$VERSION"

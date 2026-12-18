@@ -4,119 +4,127 @@ name: Release
 on:
   push:
     tags:
-      # FacturaScripts only accepts integer or one-decimal versions (1, 1.2).
       - '[0-9]+'
       - '[0-9]+.[0-9]+'
       - 'v[0-9]+'
       - 'v[0-9]+.[0-9]+'
 
-permissions:
-  contents: write
-  # to check that the tagged commit passed CI
-  actions: read
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-latest
-    env:
-      FS_FORJA_USER: ${{ secrets.FS_FORJA_USER }}
-      FS_FORJA_PASSWORD: ${{ secrets.FS_FORJA_PASSWORD }}
+    permissions:
+      contents: write
+      actions: read
     steps:
       - name: Checkout the tagged commit
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.ref }}
-          # the history and origin/main, to check that the tag is on main
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          # The preflight compares HEAD, the tag and origin/main.
           fetch-depth: 0
 
-      - name: Get and validate version from tag
-        id: version
+      - name: Validate the version
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          bin/release-status.sh "$VERSION" > /tmp/release-status.txt
+          version="${GITHUB_REF_NAME#v}"
+          bin/release-status.sh "$version" > "$RUNNER_TEMP/release-status"
           {
-            echo "VERSION=$VERSION"
-            grep '^prerelease=' /tmp/release-status.txt
-            grep '^forja_status=' /tmp/release-status.txt
-          } >> "$GITHUB_OUTPUT"
-          cat /tmp/release-status.txt
+            echo "VERSION=$version"
+            echo "ZIP=dist/MultiCompany-$version.zip"
+            cat "$RUNNER_TEMP/release-status"
+          } >> "$GITHUB_ENV"
 
-      # Without the forja credentials the release would be published only
-      # half: stop before anything is published.
       - name: Check the forja credentials
         id: credentials
+        env:
+          FS_FORJA_USER: ${{ secrets.FS_FORJA_USER }}
+          FS_FORJA_PASSWORD: ${{ secrets.FS_FORJA_PASSWORD }}
         run: |
           if [ -z "$FS_FORJA_USER" ] || [ -z "$FS_FORJA_PASSWORD" ]; then
-            echo "::error::FS_FORJA_USER or FS_FORJA_PASSWORD is missing: nothing has been published. Add the secrets and run the workflow again."
+            echo "::error::Faltan las credenciales de la forja. La publicación se ha detenido."
             exit 1
           fi
 
-      # The checkout is the tagged commit on main, with the tag's version in
-      # facturascripts.ini and a successful CI run, and an existing release of
-      # this tag has the expected metadata and no ZIP: nothing is replaced.
       - name: Check the commit and any existing release
         id: preflight
         env:
           GH_TOKEN: ${{ github.token }}
         run: bin/release-check.sh preflight "$GITHUB_REF_NAME"
 
-      # make package also runs bin/check-package.sh on the ZIP
-      - name: Build and check the production ZIP
-        run: make package VERSION="${{ steps.version.outputs.VERSION }}"
+      - name: Build and verify the production ZIP and notes
+        id: package
+        run: |
+          make package VERSION="$VERSION"
+          bin/release-check.sh notes "$GITHUB_REF_NAME" "$ZIP" > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Create GitHub Release
         id: github_release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
         with:
-          files: dist/MultiCompany-${{ steps.version.outputs.VERSION }}.zip
-          generate_release_notes: true
-          prerelease: ${{ steps.version.outputs.prerelease == 'true' }}
+          name: MultiCompany ${{ env.VERSION }}
+          body_path: ${{ runner.temp }}/notes.md
+          files: ${{ env.ZIP }}
+          fail_on_unmatched_files: true
+          overwrite_files: false
+          prerelease: ${{ env.prerelease == 'true' }}
 
       - name: Verify the GitHub release
         id: github_verify
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bin/release-check.sh verify "$GITHUB_REF_NAME" "dist/MultiCompany-${{ steps.version.outputs.VERSION }}.zip"
+        run: bin/release-check.sh verify "$GITHUB_REF_NAME" "$ZIP"
 
-      # Reached only right after this run uploaded the ZIP to GitHub: a rerun
-      # of a tag whose ZIP is already published stops at the preflight, so the
-      # forja never gets a second build of the same version.
+      # Only the just-verified GitHub asset may be sent to the forja.
       - name: Publish to FacturaScripts forja
         id: forja
-        uses: erseco/action-facturascripts-publicar-forja@v1
+        uses: erseco/action-facturascripts-publicar-forja@29a3c2c9f8d2eb7feaf7414d1a995c81bf796ad6 # v1
         with:
           plugin-slug: multicompany
-          zip-path: dist/MultiCompany-${{ steps.version.outputs.VERSION }}.zip
-          version: ${{ steps.version.outputs.VERSION }}
-          status: ${{ steps.version.outputs.forja_status }}
-          forja-user: ${{ env.FS_FORJA_USER }}
-          forja-password: ${{ env.FS_FORJA_PASSWORD }}
+          zip-path: ${{ env.ZIP }}
+          version: ${{ env.VERSION }}
+          status: ${{ env.forja_status }}
+          forja-user: ${{ secrets.FS_FORJA_USER }}
+          forja-password: ${{ secrets.FS_FORJA_PASSWORD }}
 
       - name: Verify the forja build
         id: forja_verify
-        if: ${{ steps.forja.outcome == 'success' }}
-        run: >-
-          bin/release-check.sh forja "${{ steps.version.outputs.VERSION }}"
-          "${{ steps.version.outputs.forja_status }}"
-          "${{ steps.forja.outputs.build-version }}" "${{ steps.forja.outputs.build-status }}"
+        env:
+          BUILD_VERSION: ${{ steps.forja.outputs.build-version }}
+          BUILD_STATUS: ${{ steps.forja.outputs.build-status }}
+        run: bin/release-check.sh forja "$VERSION" "$forja_status" "$BUILD_VERSION" "$BUILD_STATUS"
 
-      # A failure after the GitHub release leaves a partial publication: say
-      # what is published, so that it is completed or withdrawn by hand.
       - name: Report what was published
-        if: ${{ always() }}
+        if: always()
+        env:
+          CREDENTIALS: ${{ steps.credentials.outcome }}
+          PREFLIGHT: ${{ steps.preflight.outcome }}
+          PACKAGE: ${{ steps.package.outcome }}
+          RELEASE: ${{ steps.github_release.outcome }}
+          VERIFIED: ${{ steps.github_verify.outcome }}
+          FORJA: ${{ steps.forja.outcome }}
+          BUILD_URL: ${{ steps.forja.outputs.build-url }}
+          FORJA_VERIFIED: ${{ steps.forja_verify.outcome }}
         run: |
           {
-            echo "## Release ${GITHUB_REF_NAME}"
+            echo "## Publicación de MultiCompany $GITHUB_REF_NAME"
             echo ""
-            echo "| Step | Result |"
+            echo "| Paso | Resultado |"
             echo "|---|---|"
-            echo "| Forja credentials | ${{ steps.credentials.outcome || 'not run' }} |"
-            echo "| Commit, version, CI and existing release | ${{ steps.preflight.outcome || 'not run' }} |"
-            echo "| GitHub release | ${{ steps.github_release.outcome || 'not run' }} |"
-            echo "| GitHub release verified (prerelease flag, ZIP) | ${{ steps.github_verify.outcome || 'not run' }} |"
-            echo "| Forja build | ${{ steps.forja.outcome || 'not run' }} ${{ steps.forja.outputs.build-url }} |"
-            echo "| Forja build verified (version ${{ steps.forja.outputs.build-version }}, status ${{ steps.forja.outputs.build-status }}) | ${{ steps.forja_verify.outcome || 'not run' }} |"
+            echo "| Credenciales de la forja | $CREDENTIALS |"
+            echo "| Commit, versión, CI y publicación anterior | $PREFLIGHT |"
+            echo "| Paquete y notas | $PACKAGE |"
+            echo "| GitHub | $RELEASE |"
+            echo "| Comparación del ZIP descargado y tipo de versión | $VERIFIED |"
+            echo "| Forja | $FORJA $BUILD_URL |"
+            echo "| Comprobación de versión y estado en la forja | $FORJA_VERIFIED |"
           } >> "$GITHUB_STEP_SUMMARY"
-          if [ "${{ steps.github_release.outcome }}" = "success" ] && [ "${{ job.status }}" != "success" ]; then
-            echo "::error::Publication incomplete: the GitHub release of ${GITHUB_REF_NAME} exists but a later step failed. Follow the recovery procedure in CONTRIBUTING.md."
+          if [ "$RELEASE" = success ] && [ "$FORJA_VERIFIED" != success ]; then
+            echo "::error::La versión $GITHUB_REF_NAME está en GitHub. Revisa la publicación parcial según CONTRIBUTING.md."
           fi

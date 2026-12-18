@@ -334,6 +334,31 @@ líneas, 123 líneas JS, 16 sustituciones de modelos y 7 de bibliotecas,
 4 extensiones de controlador, 2 tablas y 129 métodos públicos en `Lib`.
 Las dependencias de ejecución siguen siendo las del núcleo.
 
+### Preparación de la publicación
+
+En la [CI de PHPStan](https://github.com/erseco/facturascripts-plugin-MultiCompany/actions/runs/50297733490)
+pasaron 253 casos con 9.648 aserciones en Docker (657 s), 21 escenarios
+de Chromium y 6 con los complementos. En PHP 8.3 y MySQL sobre `5073ee9`
+se cubrieron 1.594 de 1.720 líneas (92,67 %, 249 s de pruebas).
+
+La publicación valida la última ejecución de CI del mismo commit en
+`main`, genera las notas de la sección de la versión y muestra la huella
+del ZIP. Se fijaron las acciones y el esquema del Playground por commit y se
+comprobó el SHA-256 de actionlint con la lista de su publicación. El flujo
+solo utiliza las credenciales de la forja en los pasos que las necesitan.
+La acción de GitHub no reemplaza archivos. Los datos se comprueban después
+de cada paso externo según [el procedimiento de publicación](../CONTRIBUTING.md).
+
+Pasaron 36 casos con GitHub y la forja simulados. Al probar los paquetes
+se comprobó que un JSON ilegible podía pasar por el estado de salida del
+último proceso de una tubería y que se comparaba el punto de la versión
+como una expresión regular. Ahora se valida el contrato del propio ZIP
+y se compara la versión literal. El original se acepta. Se rechazan las
+cinco copias con credenciales, código de demostración, JSON ilegible,
+controlador ausente o versión incorrecta. Las reconstrucciones con hora
+de Honolulu y de Tokio coinciden. No se ha ejecutado una publicación real.
+Sin cambios de ejecución respecto a la iteración anterior.
+
 ## Decisiones y tareas pendientes
 
 El aviso del núcleo ya cubre los selectores anteriores a 2026.7. Véase la
