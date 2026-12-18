@@ -15,6 +15,7 @@ use FacturaScripts\Core\Where;
 use FacturaScripts\Dinamic\Model\Familia;
 use FacturaScripts\Plugins\MultiCompany\Lib\Catalog;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyContext;
+use FacturaScripts\Plugins\MultiCompany\Lib\OwnershipRegistry;
 
 /** Native AjaxForms renders the rows, but its SQL has no filter hook in 2026.7–2026.91. */
 trait CatalogProducts
@@ -61,7 +62,7 @@ trait CatalogProducts
         return $db->selectLimit('SELECT p.*, v.*' . $columns . ', COALESCE(s.disponible, 0) AS disponible'
             . ' FROM variantes v INNER JOIN productos p ON p.idproducto = v.idproducto'
             . ' LEFT JOIN stocks s ON s.referencia = v.referencia AND s.codalmacen = ' . $db->var2str(self::$codalmacen)
-            . ' AND s.codalmacen IN (SELECT codalmacen FROM almacenes WHERE idempresa = ' . $company . ')'
+            . ' AND s.codalmacen IN (' . OwnershipRegistry::warehouseSubquery($company) . ')'
             . $join . Where::multiSqlLegacy($where) . self::searchCondition() . ' ORDER BY ' . $order);
     }
 

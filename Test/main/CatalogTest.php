@@ -24,6 +24,7 @@ use FacturaScripts\Dinamic\Controller\EditPresupuestoCliente;
 use FacturaScripts\Dinamic\Controller\EditPresupuestoProveedor;
 use FacturaScripts\Dinamic\Lib\AjaxForms\PurchasesModalHTML;
 use FacturaScripts\Dinamic\Lib\AjaxForms\SalesModalHTML;
+use FacturaScripts\Dinamic\Model\Almacen;
 use FacturaScripts\Dinamic\Model\Cliente;
 use FacturaScripts\Dinamic\Model\CodeModel;
 use FacturaScripts\Dinamic\Model\FacturaCliente;
@@ -33,6 +34,7 @@ use FacturaScripts\Dinamic\Model\PresupuestoProveedor;
 use FacturaScripts\Dinamic\Model\Producto;
 use FacturaScripts\Dinamic\Model\ProductoProveedor;
 use FacturaScripts\Dinamic\Model\Proveedor;
+use FacturaScripts\Dinamic\Model\Stock;
 use FacturaScripts\Dinamic\Model\Variante;
 use FacturaScripts\Plugins\MultiCompany\Lib\Catalog;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyContext;
@@ -187,6 +189,46 @@ final class CatalogTest extends TestCase
         $stale = $this->request('POST', $edit, ['action' => 'mc-link'] + $data + $form['fields']);
         self::assertSame(403, $stale['status']);
         self::assertSame(0, DbQuery::table(Catalog::TABLE)->whereEq($key, $legacy->id())->count());
+    }
+
+    public function testRemovingAProductOrDisablingStockPreservesOtherWarehouses(): void
+    {
+        DemoData::install();
+        $a = $this->demoCompanyId('atlantico');
+        $b = $this->demoCompanyId('norte');
+        $this->useCompanyContext($a, 'tester', true);
+        $product = $this->record(Producto::class, 'descripcion', 'Inventory' . $a);
+        $variant = new Variante();
+        $variant->idproducto = $product->idproducto;
+        $variant->referencia = $product->referencia . 'B';
+        self::assertTrue($variant->save());
+        $this->cleanup[] = $variant;
+        $this->useCompanyContext($b, 'tester');
+        self::assertTrue(Catalog::assign($product, true));
+        $stock = new Stock();
+        $stock->codalmacen = Almacen::findWhere([Where::eq('idempresa', $b)])->codalmacen;
+        $stock->idproducto = $product->idproducto;
+        $stock->referencia = $variant->referencia;
+        $stock->cantidad = 7;
+        self::assertTrue($stock->save());
+        $this->cleanup[] = $stock;
+
+        $this->useCompanyContext($a, 'tester', true);
+        $product = Producto::find($product->idproducto);
+        self::assertEquals(7, $product->stockfis);
+        $product->nostock = true;
+        self::assertFalse($product->save());
+        self::assertFalse(Producto::find($product->idproducto)->nostock);
+        self::assertFalse($variant->delete());
+        $this->useCompanyContext($b, 'tester');
+        self::assertTrue(Catalog::assign($product, false));
+        $this->useCompanyContext($a, 'tester', true);
+        self::assertFalse($product->delete());
+        self::assertEquals(7, Stock::find($stock->idstock)->cantidad);
+
+        $this->useCompanyContext($b, 'tester');
+        self::assertTrue($product->save());
+        self::assertNull(Stock::find($stock->idstock));
     }
 
     public function testProductAndItsLinkFollowTheCallersTransaction(): void

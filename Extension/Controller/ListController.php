@@ -51,7 +51,7 @@ class ListController
                 }
             }
             CompanyScope::prepareViews($this->views, (string)$this->request->inputOrQuery('activetab', ''), $all);
-            $this->title .= CompanyScope::sharedDataLabel($this->views);
+            $this->title .= CompanyScope::sharedDataLabel($this->views, $all);
         };
     }
 

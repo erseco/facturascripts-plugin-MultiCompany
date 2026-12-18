@@ -10,6 +10,7 @@ namespace FacturaScripts\Plugins\MultiCompany\Lib;
 
 use FacturaScripts\Core\DbQuery;
 use FacturaScripts\Core\Tools;
+use FacturaScripts\Core\Where;
 
 trait CatalogRecord
 {
@@ -22,6 +23,10 @@ trait CatalogRecord
                 ->whereNotEq('idempresa', $company)->count() > 0
         ) {
             Tools::log()->warning('multicompany-catalog-in-use');
+            return false;
+        }
+
+        if ('Producto' === $this->modelClassName() && !Catalog::canRemoveStock(Where::eq('idproducto', $this->id()))) {
             return false;
         }
 

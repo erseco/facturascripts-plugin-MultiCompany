@@ -58,13 +58,21 @@ final class CompanyScope
      * Suffix for the page title of master data shared by every company
      * (the core cuts tab titles at 15 characters, so the heading carries it).
      */
-    public static function sharedDataLabel(array $views): string
+    public static function sharedDataLabel(array $views, bool $fullCatalog = false): string
     {
         $main = reset($views);
-        $shared = $main && null !== $main->model && self::isEnabled()
-            && OwnershipRegistry::SHARED === OwnershipRegistry::forModel(self::modelName($main->model));
+        if (!$main || null === $main->model || !self::isEnabled()) {
+            return '';
+        }
 
-        return $shared ? ' · ' . Tools::trans('multicompany-shared-data') : '';
+        $name = self::modelName($main->model);
+        if (isset(Catalog::KEYS[$name])) {
+            $label = $fullCatalog ? 'multicompany-catalog-full' : 'multicompany-catalog-company';
+            return ' · ' . Tools::trans($main instanceof ListView ? $label : 'multicompany-shared-record');
+        }
+
+        return OwnershipRegistry::SHARED === OwnershipRegistry::forModel($name)
+            ? ' · ' . Tools::trans('multicompany-shared-data') : '';
     }
 
     public static function prepareViews(array $views, string $activeTab, bool $fullCatalog = false): void
@@ -174,8 +182,7 @@ final class CompanyScope
             }
         }
         if ($view->model instanceof StockProducto) {
-            $warehouses = 'SELECT codalmacen FROM almacenes WHERE idempresa = ' . $companyId;
-            $view->where[] = Where::in('codalmacen', $warehouses);
+            $view->where[] = Where::in('codalmacen', OwnershipRegistry::warehouseSubquery($companyId));
             return true;
         }
 

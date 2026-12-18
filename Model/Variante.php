@@ -9,9 +9,16 @@
 namespace FacturaScripts\Plugins\MultiCompany\Model;
 
 use FacturaScripts\Core\Model\Variante as CoreVariante;
+use FacturaScripts\Core\Where;
+use FacturaScripts\Plugins\MultiCompany\Lib\Catalog;
 use FacturaScripts\Plugins\MultiCompany\Lib\CatalogSearch;
 
 class Variante extends CoreVariante
 {
     use CatalogSearch;
+
+    public function delete(): bool
+    {
+        return Catalog::canRemoveStock(Where::eq('referencia', $this->referencia)) && parent::delete();
+    }
 }

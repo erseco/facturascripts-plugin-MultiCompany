@@ -9,9 +9,23 @@
 namespace FacturaScripts\Plugins\MultiCompany\Model;
 
 use FacturaScripts\Core\Model\Producto as CoreProducto;
+use FacturaScripts\Core\Where;
+use FacturaScripts\Plugins\MultiCompany\Lib\Catalog;
 use FacturaScripts\Plugins\MultiCompany\Lib\CatalogRecord;
 
 class Producto extends CoreProducto
 {
     use CatalogRecord;
+
+    public function test(): bool
+    {
+        if (
+            $this->nostock && null !== $this->idproducto
+            && !Catalog::canRemoveStock(Where::eq('idproducto', $this->idproducto))
+        ) {
+            return false;
+        }
+
+        return parent::test();
+    }
 }

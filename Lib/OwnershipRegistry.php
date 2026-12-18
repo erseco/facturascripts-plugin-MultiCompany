@@ -368,7 +368,7 @@ final class OwnershipRegistry
         return $class::tableName();
     }
 
-    private static function warehouseSubquery(int $companyId): string
+    public static function warehouseSubquery(int $companyId): string
     {
         return 'SELECT codalmacen FROM almacenes WHERE idempresa = ' . $companyId;
     }

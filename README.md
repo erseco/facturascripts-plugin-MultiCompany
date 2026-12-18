@@ -323,18 +323,23 @@ fuera del flujo validado y documentados como limitaciones.
 
 ## Clientes, proveedores y productos
 
-Las altas realizadas con una empresa activa se añaden a su catálogo. Para
-usar una ficha existente, abre **Ver catálogo completo** en el listado,
+En **Catálogo de esta empresa** verás las fichas vinculadas a la empresa
+activa. Las altas que hagas aquí se añaden automáticamente. Para usar una
+ficha anterior a la instalación o que ya utiliza otra empresa, abre
+**Ver catálogo completo** en el listado,
 busca la ficha y pulsa **Vincular a esta empresa**. Comprueba el nombre de
 la empresa en la barra superior antes de confirmar. La opción requiere
 permiso de edición sobre la ficha. **Volver a mi empresa** restaura el
 listado habitual.
 
-La ficha es única. Los cambios de nombre, dirección o descripción se ven en
+El título **Ficha compartida** recuerda que los cambios de nombre,
+dirección o descripción se ven en
 todas las empresas que la usan. **Desvincular de esta empresa** solo quita
 la asociación actual. La ficha y los documentos anteriores se conservan.
 Si otra empresa tiene la ficha vinculada, el plugin impide borrarla desde
-la empresa activa.
+la empresa activa. Si hay stock registrado en almacenes de otra empresa,
+tampoco se puede marcar **Sin stock** ni borrar el producto o la variante
+que tiene esas existencias. Desvincular una ficha no mueve el inventario.
 
 Los selectores de venta y compra buscan en el catálogo activo. Si falta
 una ficha, vincúlala desde su listado antes de volver al documento.

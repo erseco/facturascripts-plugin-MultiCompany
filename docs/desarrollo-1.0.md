@@ -300,6 +300,40 @@ como en la cabecera con los dos componentes nativos. Pasaron 71 pruebas en
 En SQLite se ejecutaron 68 de los 71 casos, con 759 aserciones y las tres
 omisiones de HTTP. PHPCS validó los 116 archivos de la selección PHP.
 
+### Revisión del catálogo y del inventario
+
+En la [CI de instalación y actualización](https://github.com/erseco/facturascripts-plugin-MultiCompany/actions/runs/50296935512)
+pasaron los 252 casos de Docker (9.638 aserciones, 566 s) y 21 + 6 escenarios
+de navegador. El trabajo de PHP 8.3 y MySQL sobre `5073ee9` duró 200 s y cubrió
+1.592 de 1.720 líneas (92,56 %). En SQLite se omitieron los 54 casos HTTP.
+
+Al revisar una ficha como usuario, el título «comunes a todas las empresas»
+no indicaba qué listado se estaba viendo. Ahora se distingue el catálogo
+de la empresa, el catálogo completo y la ficha compartida. La búsqueda
+por nombre en el catálogo completo y los cambios de vínculo se comprobaron
+en Chromium para clientes, proveedores y productos (6 escenarios, 43 s).
+
+En 2026.7 y en `5073ee9`, `Producto::test()` da de baja el inventario
+de todas las empresas al marcar «Sin stock». Tampoco pasan por el guardado
+del modelo de stock las bajas en cascada de productos o variantes. El caso
+de siete unidades de otra empresa falló antes del cambio. La comprobación
+por almacén conserva las unidades incluso si se quitó la asociación. En la
+empresa que posee el único stock se mantiene la operación nativa.
+
+Pasaron 34 pruebas sobre el ZIP 2026.7 con HTTP (466 aserciones), 30 sobre
+SQLite (326 aserciones y tres omisiones HTTP), PHPStan y PHPCS. La primera
+ejecución completa local en `5073ee9` detectó tres diferencias. El cierre
+de sesión redirige desde `d0ff38772`, así que ahora se verifica el destino y
+se comprueba el formulario y la nueva selección. El servidor de pruebas se
+ajustó para evitar el doble búfer del cron y servir la muestra sintética
+estática de la migración de 0.1. Los tres casos y el de inventario pasaron
+con 198 aserciones. Se exige además la eliminación del archivo de prueba.
+
+El ZIP de esta iteración tiene 134.926 bytes, 66 archivos PHP con 6.846
+líneas, 123 líneas JS, 16 sustituciones de modelos y 7 de bibliotecas,
+4 extensiones de controlador, 2 tablas y 129 métodos públicos en `Lib`.
+Las dependencias de ejecución siguen siendo las del núcleo.
+
 ## Decisiones y tareas pendientes
 
 El aviso del núcleo ya cubre los selectores anteriores a 2026.7. Véase la
@@ -307,6 +341,6 @@ El aviso del núcleo ya cubre los selectores anteriores a 2026.7. Véase la
 avisos del plugin figuran publicados sin identificador CVE en la API.
 La API consultada no acredita si hay solicitudes pendientes.
 
-1. Revisar la experiencia de una instalación con datos anteriores y de los flujos habituales.
+1. Verificar de nuevo el conjunto completo con el núcleo oficial actual.
 2. Cerrar la revisión de compatibilidad y las instrucciones de publicación.
 3. Repetir ambas demos con el código final y las pruebas de aceptación.

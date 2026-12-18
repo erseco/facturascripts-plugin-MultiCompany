@@ -214,8 +214,12 @@ final class CompanyScopeTest extends TestCase
         $this->useCompanyContext((int)$company->idempresa, 'tester', false);
         $customers = new ListView('ListCliente', 'customers', 'FacturaScripts\\Dinamic\\Model\\Cliente', '');
         $invoices = new ListView('Invoices', 'invoices', 'FacturaScripts\\Dinamic\\Model\\FacturaCliente', '');
-        $label = ' · ' . Tools::trans('multicompany-shared-data');
+        $label = ' · ' . Tools::trans('multicompany-catalog-company');
         self::assertSame($label, CompanyScope::sharedDataLabel(['ListCliente' => $customers, 'Invoices' => $invoices]));
+        self::assertSame(
+            ' · ' . Tools::trans('multicompany-catalog-full'),
+            CompanyScope::sharedDataLabel(['ListCliente' => $customers], true)
+        );
 
         // company-owned data is not labelled as shared
         self::assertSame('', CompanyScope::sharedDataLabel(['Invoices' => $invoices, 'ListCliente' => $customers]));
