@@ -1,25 +1,25 @@
 {
-    "$schema": "https://raw.githubusercontent.com/erseco/facturascripts-playground/main/assets/blueprints/blueprint-schema.json",
+    "$schema": "https://raw.githubusercontent.com/erseco/facturascripts-playground/cd3ab58f815272b6d8dd592371152e26291ff641/assets/blueprints/blueprint-schema.json",
     "meta": {
-        "title": "MultiCompany Playground Demo",
+        "title": "MultiCompany · Cuatro empresas",
         "author": "erseco",
-        "description": "Interactive MultiCompany demo for FacturaScripts: mandatory company selection, per-user company permissions, a global company switcher and company-specific colours and logos. Automatic Playground login still stops at the company selection screen. An administrator can create the three demo companies from the selection screen. Demo login: admin/admin."
+        "description": "Prueba con datos ficticios cómo cambian el catálogo, las existencias, los documentos y la contabilidad al cambiar de empresa o de usuario."
     },
     "debug": {
         "enabled": true
     },
     "landingPage": "/SelectCompany",
     "siteOptions": {
-        "title": "MultiCompany Playground Demo",
+        "title": "MultiCompany · Cuatro empresas",
         "locale": "es_ES",
-        "timezone": "Europe/Madrid"
+        "timezone": "Atlantic/Canary"
     },
     "login": {
         "username": "admin",
         "password": "admin"
     },
     "plugins": [
-        "https://github.com/erseco/facturascripts-plugin-MultiCompany/archive/refs/heads/main.zip"
+        "https://github.com/erseco/facturascripts-plugin-MultiCompany/archive/b425429470399967bd7e87e97f5320581d043ab4.zip"
     ],
     "install": {
         "codpais": "ESP",
@@ -32,72 +32,6 @@
         "ciudad": "Santa Cruz de Tenerife",
         "provincia": "Santa Cruz de Tenerife",
         "defaultplan": true
-    },
-    "seed": {
-        "customers": [
-            {
-                "nombre": "Cliente Demo Atlántico",
-                "razonsocial": "Cliente Demo Atlántico, S.L.",
-                "cifnif": "B38001001",
-                "tipoidfiscal": "CIF",
-                "regimeniva": "General",
-                "email": "cliente.atlantico@example.com",
-                "telefono1": "+34910000001",
-                "direccion": "Calle Demo 1",
-                "ciudad": "Santa Cruz de Tenerife",
-                "provincia": "Santa Cruz de Tenerife",
-                "codpais": "ESP",
-                "_unique": "cifnif"
-            },
-            {
-                "nombre": "Cliente Demo Teide",
-                "razonsocial": "Cliente Demo Teide, S.L.",
-                "cifnif": "B38001002",
-                "tipoidfiscal": "CIF",
-                "regimeniva": "General",
-                "email": "cliente.teide@example.com",
-                "telefono1": "+34910000002",
-                "direccion": "Camino Demo 2",
-                "ciudad": "La Laguna",
-                "provincia": "Santa Cruz de Tenerife",
-                "codpais": "ESP",
-                "_unique": "cifnif"
-            },
-            {
-                "nombre": "Cliente Demo Norte",
-                "razonsocial": "Cliente Demo Norte, S.L.",
-                "cifnif": "B38001003",
-                "tipoidfiscal": "CIF",
-                "regimeniva": "General",
-                "email": "cliente.norte@example.com",
-                "telefono1": "+34910000003",
-                "direccion": "Avenida Demo 3",
-                "ciudad": "Puerto de la Cruz",
-                "provincia": "Santa Cruz de Tenerife",
-                "codpais": "ESP",
-                "_unique": "cifnif"
-            }
-        ],
-        "products": [
-            {
-                "referencia": "MC-DEMO-A",
-                "descripcion": "Producto demo Atlántico",
-                "precio": 10.0,
-                "nostock": true
-            },
-            {
-                "referencia": "MC-DEMO-T",
-                "descripcion": "Producto demo Teide",
-                "precio": 20.0,
-                "nostock": true
-            },
-            {
-                "referencia": "MC-DEMO-N",
-                "descripcion": "Producto demo Norte",
-                "precio": 30.0,
-                "nostock": true
-            }
-        ]
     },
     "settings": {
         "MultiCompany": {

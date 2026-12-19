@@ -98,14 +98,16 @@ final class ActionPolicy
      */
     public static function inputsBelongTo(array $input, int $companyId): bool
     {
-        $company = $input['idempresa'] ?? '';
-        if (false === is_scalar($company) || ('' !== $company && (string)$company !== (string)$companyId)) {
-            return false;
+        foreach (['idempresa', CompanyFormBinding::FIELD] as $field) {
+            $company = $input[$field] ?? '';
+            if (!is_scalar($company) || ('' !== $company && (string)$company !== (string)$companyId)) {
+                return false;
+            }
         }
 
         foreach (self::COMPANY_INPUTS as $name => $class) {
             $value = $input[$name] ?? '';
-            if ('' === $value || null === $value) {
+            if ('' === $value) {
                 continue;
             }
             if (false === is_scalar($value)) {

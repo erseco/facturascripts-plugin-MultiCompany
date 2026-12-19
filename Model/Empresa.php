@@ -11,7 +11,14 @@ namespace FacturaScripts\Plugins\MultiCompany\Model;
 use FacturaScripts\Core\Model\Empresa as CoreEmpresa;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyContext;
 
-/** Core creates both resources for the new company, even when the admin is working in another one. */
+/**
+ * Core creates both resources for the new company, even when the admin is working in another one.
+ *
+ * @property string|null $mc_color
+ * @property string|null $mc_label
+ * @property string|null $mc_display_name
+ * @property int|null $mc_idlogo
+ */
 class Empresa extends CoreEmpresa
 {
     protected function createPaymentMethods(): bool

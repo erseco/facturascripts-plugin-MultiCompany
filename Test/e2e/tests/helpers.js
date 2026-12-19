@@ -2,9 +2,15 @@
 // Copyright (C) 2026 Ernesto Serrano <info@ernesto.es>
 
 const { expect } = require('@playwright/test');
+const { execFileSync } = require('node:child_process');
 
 const ADMIN = { nick: 'admin', password: 'admin' };
 const DEMO_PASSWORD = 'Demo1234!';
+
+function query(sql) {
+    return execFileSync('docker', ['compose', 'exec', '-T', 'mariadb', 'mariadb', '-N', '-B',
+        '-ufacturascripts', '-pfacturascripts', 'facturascripts', '-e', sql], { encoding: 'utf8' }).trim();
+}
 
 async function login(page, nick = ADMIN.nick, password = ADMIN.password) {
     await page.goto('/login');
@@ -54,6 +60,7 @@ module.exports = {
     login,
     logout,
     primaryColor,
+    query,
     selectCompany,
     switchCompany
 };

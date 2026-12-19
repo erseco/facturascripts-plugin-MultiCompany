@@ -1,11 +1,9 @@
 # Propuestas para el núcleo de FacturaScripts
 
-Cambios pequeños en el núcleo que permitirían a MultiCompany (y a cualquier
-otro plugin) quitar código que hoy rodea al núcleo desde fuera. Ninguno está
-aplicado: el plugin no modifica el núcleo. Cada propuesta indica qué haría el
-núcleo, qué código del plugin sobraría y cómo comprobarlo.
-
-Referencias al núcleo: commit `924d117` (2026).
+Revisión del 18 de diciembre de 2026 sobre
+[`5073ee9`](https://github.com/NeoRazorX/facturascripts/tree/5073ee9d89385ad42649558cd465b500fdf58db7).
+Las cinco propuestas iniciales siguen sin estar disponibles en esta revisión.
+El plugin funciona con la distribución oficial desde 2026.7.
 
 ## 1. `RowActions::removeButton()` y `RowFooter::removeButton()`
 
@@ -14,8 +12,12 @@ Referencias al núcleo: commit `924d117` (2026).
 usuario restringido las acciones que la puerta le denegaría (biblioteca de
 adjuntos, `generate-accounting-entries`, `look-for-gaps`,
 `update-docs-address`), `CompanyScope::removeButtons()` entra en la propiedad
-protegida `children` con `Closure::bind` y filtra el árbol a mano, también
+protegida `children` con `ReflectionProperty` y filtra el árbol a mano, también
 dentro de los grupos.
+
+El [PR 1883](https://github.com/NeoRazorX/facturascripts/pull/1883)
+plantea otra forma de retirar botones. Antes de sustituir el recorrido actual
+hay que comprobar también los grupos anidados y las filas de pie.
 
 **Propuesta.**
 
@@ -125,7 +127,68 @@ MultiCompany para programar tareas de una empresa.
 con la serie, el ejercicio y la numeración de su empresa, y un fallo en el
 primero no cambia la empresa del segundo.
 
-## Métricas de código de producción
+## 6. Selectores de artículos de ventas y compras
+
+Los dos controladores de AjaxForms llaman directamente a los modales del
+núcleo. Las consultas de productos se construyen en SQL y se paginan antes
+de entregar el resultado a las extensiones. Filtrar después puede dejar
+una página vacía aunque existan artículos válidos.
+
+El [PR 2113](https://github.com/NeoRazorX/facturascripts/pull/2113) propone
+usar las clases dinámicas y recibir condiciones `Where` antes de paginar.
+El cambio es genérico y la lista de condiciones queda vacía por defecto.
+Está pendiente de revisión. MultiCompany conserva la adaptación local de
+los controladores y las consultas para las versiones oficiales.
+
+Al incorporar el punto de extensión, se podrán retirar las adaptaciones de
+renderizado y búsqueda de producto cuando lo admita la versión mínima. Se
+necesitará seguir acotando el historial de precios por empresa, las referencias
+de proveedores y la caché de clientes recientes. Las pruebas deben conservar
+los filtros de familia, fabricante, referencias, permisos de agente y almacén,
+tanto al abrir el documento como al buscar desde una ventana ya abierta.
+
+La propuesta se probó en la revisión `15a8afb` del fork, basada en
+`f45623a`. La ejecución completa del núcleo registró 1.759 pruebas,
+67.600 aserciones y cuatro omisiones. Pasaron también PHPCS y PHPStan.
+
+Se comprobó además la propuesta en `5073ee9` con un complemento de
+prueba que solo implementa `productFilters()`. El formulario inicial y la
+búsqueda de artículos de ambos tipos de presupuesto devolvieron dos
+referencias sin el complemento, una después de activarlo y dos al retirarlo.
+
+## 7. Exportación a XLS de un documento sin numerar
+
+Una factura nueva puede devolver una descripción nula. El exportador exige
+un título de texto, aunque ya dispone de un nombre por defecto para títulos
+vacíos. El [PR 2114](https://github.com/NeoRazorX/facturascripts/pull/2114)
+convierte ese valor a texto en la llamada existente y añade una prueba que
+comprueba la hoja del libro generado.
+
+La prueba falló en `bcf1acc`. Con `645101a` pasaron 23 casos y 230
+aserciones del núcleo, PHPCS y PHPStan. Se verificaron también las
+[vistas y exportaciones HTTP](native-audit.md#errores-conocidos-del-núcleo).
+La propuesta sigue independiente del plugin. Instalar MultiCompany no
+sustituye el exportador XLS de FacturaScripts.
+
+## 8. Adjuntos al borrar asientos dentro de una transacción
+
+El [PR 2115](https://github.com/NeoRazorX/facturascripts/pull/2115) resuelve
+un caso de inicialización diferida en el desarrollo 2026.91. En una base
+mínima sin complementos, al retirar una factura con asiento se intentaba
+crear la tabla de relaciones de adjuntos durante la transacción. También
+falló al borrar directamente un asiento dentro de la transacción del
+llamador. El asistente habitual prepara esa tabla al finalizar.
+
+La propuesta reutiliza una misma consulta en el borrado y la regeneración.
+Si la tabla todavía no existe, el asiento no puede tener vínculos. La
+operación respeta la transacción del llamador y conserva los archivos.
+Sobre `5073ee9`, con la corrección `0462449`, pasaron las pruebas del
+núcleo con 1.762 casos, 67.617 aserciones y cuatro omisiones, además de
+PHPCS y PHPStan. Se probaron juntos los tres cambios en una copia de ese
+núcleo, con 26 pruebas y 234 aserciones. Los ZIP oficiales y las pruebas
+del plugin se verificaron por separado sin las tres modificaciones.
+
+## Métricas históricas de código de producción
 
 Código PHP de `Lib`, `Controller`, `Model`, `Extension` e `Init.php`, sin el
 código de demostración. «Código» excluye líneas vacías y comentarios.
@@ -144,3 +207,6 @@ La 0.6 añade unas 260 líneas de código. Se reparten entre:
 - el contexto de las tareas programadas.
 
 Las propuestas 1, 2, 3 y 5 quitarían unas 110 líneas.
+
+La [comparativa desde el ZIP publicado](desarrollo-1.0.md) usa un recuento
+reproducible que incluye el código de ejecución distribuido en otras rutas.

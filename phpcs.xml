@@ -14,6 +14,9 @@
     <exclude-pattern>Assets/</exclude-pattern>
     <exclude-pattern>docker/</exclude-pattern>
     <exclude-pattern>vendor/</exclude-pattern>
+    <exclude-pattern>node_modules/</exclude-pattern>
+    <exclude-pattern>Test/e2e/playwright-report/</exclude-pattern>
+    <exclude-pattern>Test/e2e/test-results/</exclude-pattern>
     <exclude-pattern>View/</exclude-pattern>
     <exclude-pattern>XMLView/</exclude-pattern>
     <exclude-pattern>Test/bootstrap.php</exclude-pattern>

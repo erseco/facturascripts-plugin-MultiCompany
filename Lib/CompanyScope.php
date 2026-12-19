@@ -19,6 +19,7 @@ use FacturaScripts\Core\Session;
 use FacturaScripts\Core\Tools;
 use FacturaScripts\Core\Where;
 use FacturaScripts\Dinamic\Model\Ejercicio;
+use FacturaScripts\Dinamic\Model\Join\StockProducto;
 
 /**
  * Server-side company scoping for the native list and edit controllers.
@@ -47,49 +48,56 @@ final class CompanyScope
         'Cliente' => [['current-risk'], ['riesgoalcanzado']],
         'Producto' => [['stock'], ['stockfis']],
         'Variante' => [['stock'], ['stockfis']],
+        'VarianteProducto' => [['stock'], ['variantes.stockfis']],
     ];
 
     /** @var \WeakMap|null */
     private static $prepared;
 
     /**
-     * Prepares every tab of a controller before any query runs. A request
-     * that targets a tab the user cannot see is rejected.
-     *
-     * @param array $views
-     */
-    /**
      * Suffix for the page title of master data shared by every company
      * (the core cuts tab titles at 15 characters, so the heading carries it).
      */
-    public static function sharedDataLabel(array $views): string
+    public static function sharedDataLabel(array $views, bool $fullCatalog = false): string
     {
         $main = reset($views);
-        $shared = $main && null !== $main->model && self::isEnabled()
-            && OwnershipRegistry::SHARED === OwnershipRegistry::forModel(self::modelName($main->model));
+        if (!$main || null === $main->model || !self::isEnabled()) {
+            return '';
+        }
 
-        return $shared ? ' · ' . Tools::trans('multicompany-shared-data') : '';
+        $name = self::modelName($main->model);
+        if (isset(Catalog::KEYS[$name])) {
+            $label = $fullCatalog ? 'multicompany-catalog-full' : 'multicompany-catalog-company';
+            return ' · ' . Tools::trans($main instanceof ListView ? $label : 'multicompany-shared-record');
+        }
+
+        return OwnershipRegistry::SHARED === OwnershipRegistry::forModel($name)
+            ? ' · ' . Tools::trans('multicompany-shared-data') : '';
     }
 
-    public static function prepareViews(array $views, string $activeTab): void
+    public static function prepareViews(array $views, string $activeTab, bool $fullCatalog = false): void
     {
+        $companyId = CompanyContext::companyId();
+        if (null === $companyId) {
+            return;
+        }
+
+        $admin = CompanyContext::isAdmin();
         foreach ($views as $name => $view) {
-            if (false === self::prepareView($view)) {
+            if (false === self::prepareView($view, $fullCatalog && $name === array_key_first($views))) {
                 $view->settings['active'] = false;
                 if ($name === $activeTab) {
                     throw new KernelException('AccessDenied', Tools::trans('multicompany-tab-unavailable'));
                 }
             }
 
-            if (self::isEnabled() && null !== $view->model) {
-                self::markGlobalAggregates($view, CompanyContext::isAdmin());
+            if (null !== $view->model) {
+                self::markGlobalAggregates($view, $admin);
             }
-            if (self::isEnabled() && false === CompanyContext::isAdmin()) {
+            if (!$admin) {
                 self::removeButtons($view, ActionPolicy::ADMIN_ACTIONS);
             }
-            if (self::isEnabled()) {
-                self::scopeFilterOptions($view, (int)CompanyContext::companyId());
-            }
+            self::scopeFilterOptions($view, $companyId);
         }
     }
 
@@ -108,7 +116,7 @@ final class CompanyScope
      */
     private static function scopeFilterOptions($view, int $companyId): void
     {
-        $controller = (string)Session::get('controllerName', '');
+        $controller = (string)Session::get('controllerName');
         if (empty($view->filters) || ('' !== $controller && ControllerPolicy::isAdministrativeUi($controller))) {
             return;
         }
@@ -142,7 +150,7 @@ final class CompanyScope
      *
      * @param mixed $view
      */
-    public static function prepareView($view): bool
+    public static function prepareView($view, bool $fullCatalog = false): bool
     {
         $companyId = CompanyContext::companyId();
         if (null === $companyId || null === $view->model) {
@@ -159,9 +167,22 @@ final class CompanyScope
         }
 
         self::markPrepared($view);
-        if ($view->model instanceof \FacturaScripts\Dinamic\Model\Join\StockProducto) {
-            $warehouses = 'SELECT codalmacen FROM almacenes WHERE idempresa = ' . $companyId;
-            $view->where[] = Where::in('codalmacen', $warehouses);
+        $key = Catalog::KEYS[$modelName] ?? null;
+        if (null !== $key && !$fullCatalog) {
+            $view->where[] = Catalog::condition($key, $companyId);
+        }
+        if ('Variante' === $modelName) {
+            $view->where[] = Catalog::condition('idproducto', $companyId);
+        }
+        if (in_array($modelName, ['CuentaBancoCliente', 'CuentaBancoProveedor', 'Contacto'], true)) {
+            $controller = Session::get('controllerName');
+            if ('ListCliente' === $controller || 'ListProveedor' === $controller) {
+                $field = 'ListCliente' === $controller ? 'codcliente' : 'codproveedor';
+                $view->where[] = Catalog::condition($field, $companyId);
+            }
+        }
+        if ($view->model instanceof StockProducto) {
+            $view->where[] = Where::in('codalmacen', OwnershipRegistry::warehouseSubquery($companyId));
             return true;
         }
 
@@ -261,15 +282,17 @@ final class CompanyScope
             }
         }
         // only list views have filters and sort options
-        if ($admin || false === property_exists($view, 'filters')) {
+        if ($admin || !$fields || false === property_exists($view, 'filters')) {
             return;
         }
-        foreach ($fields as $field) {
-            unset($view->filters[$field]);
-            foreach ($view->orderOptions ?? [] as $key => $option) {
-                if (in_array($field, $option['fields'] ?? [], true)) {
-                    unset($view->orderOptions[$key]);
-                }
+        foreach ($view->filters as $key => $filter) {
+            if (in_array($filter->field ?? $key, $fields, true)) {
+                unset($view->filters[$key]);
+            }
+        }
+        foreach ($view->orderOptions ?? [] as $key => $option) {
+            if (array_intersect($fields, $option['fields'] ?? [])) {
+                unset($view->orderOptions[$key]);
             }
         }
     }
@@ -300,9 +323,8 @@ final class CompanyScope
         foreach (['actions', 'footer'] as $type) {
             $row = method_exists($view, 'getRow') ? $view->getRow($type) : null;
             if (is_object($row) && property_exists($row, 'children')) {
-                \Closure::bind(function () use ($filter) {
-                    $this->children = $filter($this->children);
-                }, $row, get_class($row))();
+                $children = new \ReflectionProperty($row, 'children');
+                $children->setValue($row, $filter($children->getValue($row)));
             }
         }
     }
@@ -317,6 +339,10 @@ final class CompanyScope
     private static function isHidden($view, string $modelName): bool
     {
         if (CompanyContext::isAdmin() || in_array($modelName, self::PARENT_FILTERED, true)) {
+            return false;
+        }
+        // StockProducto has no company field. prepareView restricts this read-only list by warehouse.
+        if ($view instanceof ListView && $view->model instanceof StockProducto) {
             return false;
         }
 

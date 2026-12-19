@@ -33,10 +33,12 @@ final class PluginDeclarationsTest extends TestCase
 
     private const DUAL = 'FacturaScripts\\Dinamic\\Model\\McTestDual';
     private const LINE = 'FacturaScripts\\Dinamic\\Model\\McTestLine';
+    private const NESTED = 'FacturaScripts\\Dinamic\\Model\\McTestNested';
     private const THING = 'FacturaScripts\\Dinamic\\Model\\McTestThing';
     private const TABLES = [
         'mc_test_things' => ['codejercicio' => 'character varying(4)'],
         'mc_test_lines' => ['idthing' => 'integer'],
+        'mc_test_nested' => ['idline' => 'integer'],
         'mc_test_duals' => ['idempresa' => 'integer', 'codejercicio' => 'character varying(4)'],
     ];
 
@@ -101,6 +103,27 @@ final class PluginDeclarationsTest extends TestCase
                     return 'McTestLine';
                 }
             }), self::LINE);
+            class_alias(get_class(new class extends ModelClass {
+                use ModelTrait;
+
+                public $id;
+                public $idline;
+
+                public static function primaryColumn(): string
+                {
+                    return 'id';
+                }
+
+                public static function tableName(): string
+                {
+                    return 'mc_test_nested';
+                }
+
+                public function modelClassName(): string
+                {
+                    return 'McTestNested';
+                }
+            }), self::NESTED);
             class_alias(get_class(new class extends ModelClass {
                 use ModelTrait;
 
@@ -224,16 +247,32 @@ final class PluginDeclarationsTest extends TestCase
         self::assertFalse(ActionPolicy::isAllowed('EditMcTestLine', 'recount'));
     }
 
-    public function testParentMustOwnItsRecordsDirectly(): void
+    public function testParentsMustLeadToAnOwnerWithoutLoops(): void
     {
-        // the parent carries the company or the fiscal year itself: one level, nothing else
-        $models = ['McTestNested', 'McTestOfShared', 'McTestOfMissing', 'McTestLoopA', 'McTestLoopB'];
+        $models = ['McTestOfShared', 'McTestOfMissing', 'McTestLoopA', 'McTestLoopB'];
         // a child model that does not exist is not supported either
         $models[] = 'McTestOfInvoice';
         foreach ($models as $model) {
             self::assertNull(OwnershipRegistry::parentOf($model), $model);
             self::assertSame(OwnershipRegistry::UNSUPPORTED, OwnershipRegistry::forModel($model), $model);
         }
+
+        // Even when all the columns exist, a circular declaration must fail closed.
+        PluginDeclarations::setForTesting(['models' => [
+            'McTestLine' => ['parent' => 'McTestNested', 'key' => 'idthing'],
+            'McTestNested' => ['parent' => 'McTestLine', 'key' => 'idline'],
+        ]]);
+        self::assertNull(OwnershipRegistry::parentOf('McTestNested'));
+        self::assertSame(OwnershipRegistry::UNSUPPORTED, OwnershipRegistry::forModel('McTestLine'));
+
+        PluginDeclarations::setForTesting(['models' => [
+            'McTestThing' => 'company',
+            'McTestLine' => ['parent' => 'McTestThing', 'key' => 'idthing'],
+            'McTestNested' => ['parent' => 'McTestLine', 'key' => 'idline'],
+            'McTestDual' => ['parent' => 'McTestNested', 'key' => 'idempresa'],
+        ]]);
+        self::assertNull(OwnershipRegistry::parentOf('McTestDual'));
+        self::assertSame(OwnershipRegistry::UNSUPPORTED, OwnershipRegistry::forModel('McTestDual'));
 
         // a core document is a valid parent
         PluginDeclarations::setForTesting(['models' => [
@@ -412,9 +451,6 @@ final class PluginDeclarationsTest extends TestCase
         $dataBase->exec('INSERT INTO mc_test_lines (id, idthing) VALUES (20, 2)');
 
         $init = (new \ReflectionClass(Init::class))->newInstanceWithoutConstructor();
-        $loaded = new \ReflectionProperty(Init::class, 'guardsLoaded');
-        $loaded->setAccessible(true);
-        $loaded->setValue(null, false);
         $load = new \ReflectionMethod(Init::class, 'loadModelGuards');
         $load->setAccessible(true);
         $load->invoke($init);
@@ -480,11 +516,13 @@ final class PluginDeclarationsTest extends TestCase
         $line = self::LINE;
         new $thing();
         new $line();
+        new (self::NESTED)();
         $dataBase = new DataBase();
         $dataBase->exec("INSERT INTO mc_test_things (id, codejercicio) VALUES (1, '" . $ownYear . "')");
         $dataBase->exec("INSERT INTO mc_test_things (id, codejercicio) VALUES (2, '" . $otherYear . "')");
         $dataBase->exec('INSERT INTO mc_test_lines (id, idthing) VALUES (10, 1)');
         $dataBase->exec('INSERT INTO mc_test_lines (id, idthing) VALUES (20, 2)');
+        $dataBase->exec('INSERT INTO mc_test_nested (id, idline) VALUES (100, 10), (200, 20)');
 
         $ids = static function (string $class, array $where): array {
             return array_map(static fn ($row) => (int)$row->id, $class::all($where));
@@ -492,9 +530,21 @@ final class PluginDeclarationsTest extends TestCase
         $companyId = (int)$own->idempresa;
         self::assertSame([1], $ids(self::THING, OwnershipRegistry::companyWhere('McTestThing', $companyId)));
         self::assertSame([10], $ids(self::LINE, OwnershipRegistry::companyWhere('McTestLine', $companyId)));
+        self::assertSame([100], $ids(self::NESTED, OwnershipRegistry::companyWhere('McTestNested', $companyId)));
+        self::assertSame(
+            [200],
+            $ids(self::NESTED, OwnershipRegistry::companyWhere('McTestNested', (int)$other->idempresa))
+        );
 
         // writes are checked against the active company
         $this->useCompanyContext($companyId, 'tester');
+        self::assertTrue(CompanyWritePolicy::check((self::NESTED)::find(100)));
+        try {
+            CompanyWritePolicy::check((self::NESTED)::find(200));
+            self::fail('A nested record of another company cannot be modified');
+        } catch (KernelException $exception) {
+            self::assertNotSame('', $exception->getMessage());
+        }
         $line = (self::LINE)::find(10);
         self::assertTrue(CompanyWritePolicy::check($line));
         $line->idthing = 2;

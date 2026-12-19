@@ -23,12 +23,15 @@ case "$1 $2" in
         if [[ -z "${FAKE_RELEASE:-}" ]]; then echo "release not found" >&2; exit 1; fi
         echo "$FAKE_RELEASE" ;;
     "run list")
+        [[ " $* " == *" --branch main "* && " $* " == *" --event push "* && " $* " == *" --limit 1 "* ]] || exit 2
+        [[ " $* " == *" --commit $(git rev-parse HEAD) "* ]] || exit 2
         if [[ -n "${FAKE_CI_ERROR:-}" ]]; then echo "$FAKE_CI_ERROR" >&2; exit 1; fi
         if [[ -n "${FAKE_CI:-}" ]]; then echo "$FAKE_CI"; else echo '[{"status":"completed","conclusion":"success"}]'; fi ;;
     "release download")
         [[ -n "${FAKE_ASSET:-}" ]] || exit 1
+        version="${3#v}"
         while [[ $# -gt 0 ]]; do [[ "$1" == "--dir" ]] && dir="$2"; shift; done
-        cp "$FAKE_ASSET" "$dir/MultiCompany-0.6.zip" ;;
+        cp "$FAKE_ASSET" "$dir/MultiCompany-$version.zip" ;;
     *) exit 2 ;;
 esac
 EOF
@@ -121,7 +124,38 @@ check fail "verify: 0.x published as a stable release" verify 0.6 "$WORK/MultiCo
 unset FAKE_RELEASE
 check fail "verify: release missing" verify 0.6 "$WORK/MultiCompany-0.6.zip"
 
+echo stable > "$WORK/MultiCompany-1.0.zip"
+export FAKE_ASSET="$WORK/MultiCompany-1.0.zip"
+export FAKE_RELEASE='{"isDraft":false,"isPrerelease":false,"assets":[]}'
+check pass "verify: stable release with the built ZIP" verify v1.0 "$FAKE_ASSET"
+export FAKE_RELEASE='{"isDraft":false,"isPrerelease":true,"assets":[]}'
+check fail "verify: stable version published as a prerelease" verify 1.0 "$FAKE_ASSET"
+
+cat > CHANGELOG.md <<'EOF'
+## [1.1] - pendiente
+Otra versión
+## [1.0] - pendiente
+### Cambios
+Catálogos por empresa
+## [0.6]
+Nota anterior
+EOF
+check pass "notes: select the exact version" notes v1.0 "$FAKE_ASSET"
+if [[ "$output" != *"Catálogos por empresa"* || "$output" == *"Otra versión"* || "$output" == *"Nota anterior"* \
+    || "$output" != *"$(shasum -a 256 "$FAKE_ASSET" | cut -d ' ' -f1)"* ]]; then
+    echo "not ok - incorrect release notes or checksum"
+    failures=$((failures + 1))
+fi
+check fail "notes: mismatched ZIP" notes 1.2 "$FAKE_ASSET"
+echo missing > "$WORK/MultiCompany-1.2.zip"
+check fail "notes: missing version" notes 1.2 "$WORK/MultiCompany-1.2.zip"
+check fail "notes: missing asset" notes 1.0 missing.zip
+
 check pass "forja: beta build of 0.6" forja 0.6 beta 0.6 beta
+check pass "forja: stable build of 1.0" forja 1.0 stable 1.0 stable
+check pass "forja: version displayed as an integer" forja 1.0 stable 1 stable
+check fail "forja: different stable version" forja 1.0 stable 1.1 stable
+check fail "forja: incomplete stable publication" forja 1.0 stable 1.0 beta
 check fail "forja: build left as stable" forja 0.6 beta 0.6 stable
 check fail "forja: no status reported" forja 0.6 beta 0.6
 check fail "forja: other version stored" forja 0.6 beta 0.5 beta

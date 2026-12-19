@@ -11,6 +11,7 @@ namespace FacturaScripts\Plugins\MultiCompany\Extension\Controller;
 use Closure;
 use FacturaScripts\Core\KernelException;
 use FacturaScripts\Core\Tools;
+use FacturaScripts\Plugins\MultiCompany\Lib\Catalog;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyScope;
 
 /**
@@ -32,8 +33,25 @@ class ListController
     public function createViews(): Closure
     {
         return function () {
-            CompanyScope::prepareViews($this->views, (string)$this->request->inputOrQuery('activetab', ''));
-            $this->title .= CompanyScope::sharedDataLabel($this->views);
+            $all = false;
+            $name = $this->getClassName();
+            if (CompanyScope::isEnabled() && isset(Catalog::KEYS[substr($name, 4)], $this->views[$name])) {
+                // A link keeps the opt-in out of the user's saved filters and global search.
+                $all = 'all' === $this->request->query('mc_catalog')
+                    && 'megasearch' !== $this->request->inputOrQuery('action');
+                $this->views[$name]->addButton([
+                    'type' => 'link',
+                    'color' => $all ? 'primary' : 'light',
+                    'action' => $all ? $name : $name . '?mc_catalog=all',
+                    'icon' => $all ? 'fa-solid fa-building' : 'fa-solid fa-layer-group',
+                    'label' => $all ? 'multicompany-catalog-current' : 'multicompany-catalog-all',
+                ]);
+                if ($all) {
+                    $this->views[$name]->setSettings('btnDelete', false);
+                }
+            }
+            CompanyScope::prepareViews($this->views, (string)$this->request->inputOrQuery('activetab', ''), $all);
+            $this->title .= CompanyScope::sharedDataLabel($this->views, $all);
         };
     }
 

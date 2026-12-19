@@ -11,6 +11,8 @@ namespace FacturaScripts\Test\Plugins;
 use FacturaScripts\Core\KernelException;
 use FacturaScripts\Core\Lib\ExtendedController\EditView;
 use FacturaScripts\Core\Lib\ExtendedController\ListView;
+use FacturaScripts\Core\Lib\Widget\RowActions;
+use FacturaScripts\Core\Lib\Widget\RowFooter;
 use FacturaScripts\Core\Tools;
 use FacturaScripts\Dinamic\Model\Almacen;
 use FacturaScripts\Dinamic\Model\Empresa;
@@ -135,6 +137,26 @@ final class CompanyScopeTest extends TestCase
         self::assertSame('codalmacen', $view->where[0]->fields);
     }
 
+    public function testWarehouseStockIsAvailableWithoutGlobalVariantTotals(): void
+    {
+        $company = $this->createCompany('MSJ');
+        $this->useCompanyContext((int)$company->idempresa, 'tester', false);
+        $stock = new ListView('ListStock', 'Stock', \FacturaScripts\Dinamic\Model\Join\StockProducto::class, '');
+        $model = \FacturaScripts\Dinamic\Model\Join\VarianteProducto::class;
+        $variants = new ListView('ListVariante', 'Variants', $model, '');
+        $variants->addFilterNumber('min-stock', 'stock', 'variantes.stockfis', '>=')
+            ->addFilterNumber('min-price', 'price', 'variantes.precio', '>=')
+            ->addOrderBy(['variantes.precio'], 'price')
+            ->addOrderBy(['variantes.stockfis'], 'stock');
+        CompanyScope::prepareViews(['ListStock' => $stock, 'ListVariante' => $variants], 'ListStock');
+        self::assertSame('codalmacen', $stock->where[0]->fields);
+        self::assertArrayNotHasKey('min-stock', $variants->filters);
+        self::assertArrayHasKey('min-price', $variants->filters);
+        foreach ($variants->orderOptions as $option) {
+            self::assertNotContains('variantes.stockfis', $option['fields']);
+        }
+    }
+
     public function testRequestDefaultsFollowActiveCompanyWithoutPersisting(): void
     {
         $first = $this->createCompany('MHA');
@@ -178,8 +200,12 @@ final class CompanyScopeTest extends TestCase
     public function testApplyToViewWithoutContextDoesNothing(): void
     {
         $view = new ListView('ListAlmacen', 'Warehouses', 'FacturaScripts\\Dinamic\\Model\\Almacen', '');
+        $where = $view->where;
+        $settings = $view->settings;
+        CompanyScope::prepareViews(['ListAlmacen' => $view], 'ListAlmacen');
         CompanyScope::applyToView($view);
-        self::assertTrue(true);
+        self::assertSame($where, $view->where);
+        self::assertSame($settings, $view->settings);
     }
 
     public function testSharedMasterDataIsLabelled(): void
@@ -188,8 +214,12 @@ final class CompanyScopeTest extends TestCase
         $this->useCompanyContext((int)$company->idempresa, 'tester', false);
         $customers = new ListView('ListCliente', 'customers', 'FacturaScripts\\Dinamic\\Model\\Cliente', '');
         $invoices = new ListView('Invoices', 'invoices', 'FacturaScripts\\Dinamic\\Model\\FacturaCliente', '');
-        $label = ' · ' . Tools::trans('multicompany-shared-data');
+        $label = ' · ' . Tools::trans('multicompany-catalog-company');
         self::assertSame($label, CompanyScope::sharedDataLabel(['ListCliente' => $customers, 'Invoices' => $invoices]));
+        self::assertSame(
+            ' · ' . Tools::trans('multicompany-catalog-full'),
+            CompanyScope::sharedDataLabel(['ListCliente' => $customers], true)
+        );
 
         // company-owned data is not labelled as shared
         self::assertSame('', CompanyScope::sharedDataLabel(['Invoices' => $invoices, 'ListCliente' => $customers]));
@@ -243,6 +273,33 @@ final class CompanyScopeTest extends TestCase
             [1 => ['action' => 'export', 'children' => [1 => ['action' => 'x']]]],
             $restricted->getRow('actions')->actions()
         );
+    }
+
+    public function testNativeHeaderAndFooterFilterOnlyTheRestrictedActions(): void
+    {
+        $company = $this->createCompany('MRC');
+        $group = ['tag' => 'group', 'name' => 'tools', 'children' => [
+            ['tag' => 'button', 'action' => 'generate-accounting-entries'],
+            ['tag' => 'button', 'action' => 'mc-keep'],
+        ]];
+        foreach ([true, false] as $admin) {
+            $this->useCompanyContext((int)$company->idempresa, 'tester', $admin);
+            $view = new class ('ListAlmacen', 'Warehouses', Almacen::class, '') extends ListView {
+                public function setRows(array $rows): void
+                {
+                    $this->rows = $rows;
+                }
+            };
+            $view->setRows([
+                'actions' => new RowActions(['children' => [$group]]),
+                'footer' => new RowFooter(['children' => [$group]]),
+            ]);
+            CompanyScope::prepareViews(['main' => $view], 'main');
+            foreach ([$view->getRow('actions')->render(), $view->getRow('footer')->render('main')] as $html) {
+                self::assertStringContainsString('mc-keep', $html);
+                self::assertSame($admin, str_contains($html, 'generate-accounting-entries'));
+            }
+        }
     }
 
     public function testPrepareViewBranches(): void

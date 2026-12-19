@@ -11,6 +11,7 @@
 ./blueprint.json
 ./blueprint-ecosystem.json
 ./codecov.yml
+./CONTRIBUTING.md
 ./dist
 ./docker
 ./docker-compose.yml

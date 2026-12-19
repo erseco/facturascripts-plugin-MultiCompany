@@ -128,7 +128,13 @@ final class HttpSecurityTest extends TestCase
         );
         $logout = html_entity_decode($matches[1], ENT_QUOTES);
         $response = $this->request('GET', '/login?action=logout&multireqtoken=' . urlencode($logout));
+        // Since core d0ff38772, logout redirects to the login form.
+        if (302 === $response['status']) {
+            self::assertSame('/login', $response['location']);
+            $response = $this->request('GET', '/login');
+        }
         self::assertSame(200, $response['status']);
+        self::assertStringContainsString('name="fsNick"', $response['body']);
 
         $this->login('admin', self::PASSWORD);
         $response = $this->request('GET', '/Dashboard');
@@ -270,7 +276,8 @@ final class HttpSecurityTest extends TestCase
             $response = $this->request('GET', '/MyFiles/' . SecurityMigration::LEGACY_FILE);
             self::assertSame(200, $response['status'], 'the 0.1 exposure must still be reproducible');
 
-            SecurityMigration::run();
+            self::assertTrue(SecurityMigration::run());
+            self::assertFileDoesNotExist($path);
 
             $response = $this->request('GET', '/MyFiles/' . SecurityMigration::LEGACY_FILE);
             self::assertSame(404, $response['status'], 'the legacy secret must not be served after migration');

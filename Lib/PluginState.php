@@ -53,7 +53,8 @@ final class PluginState
         try {
             $dataBase = new DataBase();
             $dataBase->connect();
-            self::$status = $dataBase->tableExists('multicompany_user_company') ? self::READY : self::MISSING;
+            self::$status = $dataBase->tableExists('multicompany_user_company')
+                && $dataBase->tableExists(Catalog::TABLE) ? self::READY : self::MISSING;
         } catch (\Throwable $exception) {
             self::$status = self::ERROR;
             \FacturaScripts\Core\Tools::log()->critical('multicompany-state-database-error');

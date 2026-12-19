@@ -53,6 +53,17 @@ debería recibir.
   empresa y a una compartida. Un valor de otra empresa en cualquiera de los dos
   se deniega (403); el propio en ambos abre.
 
+### Resultado con el núcleo 2026.91
+
+El 18 de diciembre de 2026 se repitió el recorrido en una instalación
+desechable con PHP 8.3, MariaDB y
+[`5073ee9`](https://github.com/NeoRazorX/facturascripts/tree/5073ee9d89385ad42649558cd465b500fdf58db7).
+Con MultiCompany `309df31` se ejecutaron 3.342 peticiones en 95 controladores.
+Los recuentos de peticiones y pestañas coinciden con la matriz de abajo.
+No se recibieron marcadores ajenos ni errores inesperados. Se registraron
+cuatro respuestas de error de exportación descritas a continuación. Este
+resultado se limita a las rutas, roles y datos de prueba de ese recorrido.
+
 ### Errores conocidos del núcleo
 
 La comprobación de errores encontró un fallo del núcleo, no de MultiCompany.
@@ -69,6 +80,13 @@ La respuesta falla antes de enviar datos. La auditoría registra esas peticiones
 en `knownCoreErrors` en lugar de dar la prueba por fallida, pero solo con ese
 mensaje exacto y sin `code`. También busca fugas en ellas. Cualquier otro 500
 hace fallar la prueba.
+
+El [PR 2114](https://github.com/NeoRazorX/facturascripts/pull/2114) corrige
+el nombre de la hoja en el exportador nativo. En una copia con la corrección
+y sin la excepción de la prueba, las 210 peticiones de facturas de cliente,
+proveedor y listado de ventas pasaron con 400 aserciones. La excepción sigue
+en la matriz del núcleo oficial mientras existan versiones afectadas.
+Para exportar usa un documento ya guardado o el listado.
 
 ### Qué no cubre
 

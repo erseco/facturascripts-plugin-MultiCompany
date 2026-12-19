@@ -17,10 +17,8 @@ use FacturaScripts\Plugins\MultiCompany\Lib\ControllerAccessTrait;
 use FacturaScripts\Plugins\MultiCompany\Lib\DemoData;
 
 /**
- * Explicit demo-data initializer for the FacturaScripts Playground.
- *
- * The Playground blueprint cannot create companies or users, so the demo data
- * is created only after an administrator opens this page and confirms it.
+ * The Playground provisions the first demo automatically. Later runs require
+ * the administrator to confirm the form.
  */
 class MultiCompanyDemo extends Controller
 {

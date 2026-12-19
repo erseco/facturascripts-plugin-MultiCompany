@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+env:
+  COMPOSE_FILE: ${{ github.workspace }}/docker-compose.ci.yml
+  COMPOSE_PROJECT_NAME: mc-ci
+
 jobs:
   docker-test:
     name: Docker Environment Test
@@ -17,28 +21,12 @@ jobs:
 
     steps:
       - name: Checkout plugin
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
-      - name: Remove plugin mount and demo setup from docker-compose.yml
-        run: |
-          # In CI we copy the plugin into the running container instead of mounting it.
-          sed -i '/\.\/:/d' docker-compose.yml
-          sed -i '/POST_CONFIGURE_COMMANDS:/d' docker-compose.yml
-          sed -i '/setup-multicompany.php/d' docker-compose.yml
-
-      - name: Start services and wait until FacturaScripts responds
-        run: |
-          make upd
-
-          for i in $(seq 1 60); do
-            if curl -fsS http://localhost:8080/login > /dev/null 2>&1; then
-              echo "FacturaScripts is ready"
-              break
-            fi
-            echo "Waiting for FacturaScripts... ($i/60)"
-            sleep 3
-          done
-          curl -fsS http://localhost:8080/login > /dev/null
+      - name: Start an isolated installation
+        run: sh Test/ci-start.sh
 
       - name: Copy plugin files to container
         run: |
@@ -68,12 +56,21 @@ jobs:
     runs-on: ubuntu-latest
 
     strategy:
+      fail-fast: false
       matrix:
         php-version: ['8.1', '8.2', '8.3', '8.4', '8.5']
         core: [master]
         include:
           - php-version: '8.4'
             core: '924d11727a500efd36c86b3810bcfac8dcf87b09' # v2026.85
+          - php-version: '8.4'
+            core: '330e8ce29065dcf7ff9b0a725581dfb866c89e07' # v2026.9
+          - php-version: '8.4'
+            core: 'v2026.7'
+            digest: '9df848b612f086af5aadc808928e31d4f26f866e2e34daea1b631a13f72f3f72'
+          - php-version: '8.4'
+            core: 'v2026.8'
+            digest: '2f81209b39fba92eee5c64d17c07b5c5f3af8f0e2c462d96bc8f6b954a65da47'
 
     services:
       mysql:
@@ -91,19 +88,21 @@ jobs:
 
     steps:
       - name: Checkout plugin
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           path: plugin
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: ${{ matrix.php-version }}
           extensions: gd, mbstring, intl, curl, dom, json, pdo, mysql, xml, zip, soap, sqlite3
-          tools: composer
+          tools: composer, phpunit:9.6
           coverage: ${{ matrix.php-version == '8.3' && 'pcov' || 'none' }}
 
       - name: Download FacturaScripts
+        if: ${{ !matrix.digest }}
         run: |
           git init facturascripts
           cd facturascripts
@@ -111,7 +110,15 @@ jobs:
           git checkout FETCH_HEAD
           git rev-parse HEAD
           grep -A3 'function version()' Core/Kernel.php
-          composer install --no-interaction --prefer-dist --no-dev
+          composer install --no-interaction --prefer-dist
+
+      - name: Test the dependencies shipped in official releases
+        if: matrix.digest
+        run: |
+          curl -fsSL "https://github.com/NeoRazorX/facturascripts/releases/download/${{ matrix.core }}/CORE.zip" -o core.zip
+          echo "${{ matrix.digest }}  core.zip" | sha256sum -c -
+          unzip -q core.zip
+          grep -A3 'function version()' facturascripts/Core/Kernel.php
 
       - name: Install plugin
         run: |
@@ -138,6 +145,15 @@ jobs:
           define('FS_DB_TYPE_CHECK', true);
           EOF
 
+      - name: Generate the dynamic classes omitted from production ZIPs
+        if: matrix.digest
+        working-directory: facturascripts
+        run: |
+          mkdir -p MyFiles
+          php -r 'define("FS_FOLDER", getcwd()); require "vendor/autoload.php"; require "config.php";
+            FacturaScripts\Core\Kernel::init(); FacturaScripts\Core\Plugins::deploy();'
+          test -f Dinamic/Model/Page.php
+
       - name: Initialize FacturaScripts
         working-directory: facturascripts
         run: php index.php
@@ -149,13 +165,6 @@ jobs:
           cp plugin/Test/bootstrap.php facturascripts/Test/bootstrap.php
           cp plugin/Test/install-plugins.php facturascripts/Test/install-plugins.php
 
-      - name: Install test dependencies
-        working-directory: facturascripts
-        run: |
-          if [ ! -f "vendor/bin/phpunit" ]; then
-            composer require --dev phpunit/phpunit --no-interaction
-          fi
-
       - name: Run install-plugins script
         working-directory: facturascripts
         run: |
@@ -163,11 +172,18 @@ jobs:
             php Test/install-plugins.php
           fi
 
+      - name: Check plugin types against the deployed core
+        if: matrix.php-version == '8.3' && matrix.core == 'master'
+        working-directory: facturascripts
+        run: vendor/bin/phpstan analyse -c Plugins/MultiCompany/Test/phpstan.neon --no-progress --memory-limit=512M
+
       - name: Run PHPUnit tests
         working-directory: facturascripts
         run: |
           cp Plugins/MultiCompany/phpunit-coverage.xml phpunit-coverage.xml
-          if [ "${{ matrix.php-version }}" = "8.3" ]; then
+          if [ -n "${{ matrix.digest }}" ]; then
+            phpunit -c phpunit-coverage.xml
+          elif [ "${{ matrix.php-version }}" = "8.3" ]; then
             php -d pcov.directory=Plugins/MultiCompany vendor/bin/phpunit \
               -c phpunit-coverage.xml --coverage-clover coverage.xml --coverage-text
           else
@@ -176,7 +192,7 @@ jobs:
 
       - name: Upload coverage to Codecov
         if: ${{ matrix.php-version == '8.3' }}
-        uses: codecov/codecov-action@v7
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
         with:
           use_oidc: true
           working-directory: plugin
@@ -194,12 +210,13 @@ jobs:
 
     steps:
       - name: Checkout plugin
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           path: plugin
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: '8.4'
           extensions: gd, mbstring, intl, curl, dom, json, pdo, pdo_sqlite, sqlite3, xml, zip, soap
@@ -276,34 +293,17 @@ jobs:
 
     steps:
       - name: Checkout plugin
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '20'
 
-      - name: Remove plugin mount and demo setup from docker-compose.yml
-        run: |
-          # The plugin is copied into the container after it starts, and the
-          # demo is provisioned explicitly afterwards.
-          sed -i '/\.\/:/d' docker-compose.yml
-          sed -i '/POST_CONFIGURE_COMMANDS:/d' docker-compose.yml
-          sed -i '/setup-multicompany.php/d' docker-compose.yml
-
-      - name: Start services and wait until FacturaScripts responds
-        run: |
-          make upd
-
-          for i in $(seq 1 60); do
-            if curl -fsS http://localhost:8080/login > /dev/null 2>&1; then
-              echo "FacturaScripts is ready"
-              break
-            fi
-            echo "Waiting for FacturaScripts... ($i/60)"
-            sleep 3
-          done
-          curl -fsS http://localhost:8080/login > /dev/null
+      - name: Start an isolated installation
+        run: sh Test/ci-start.sh
 
       - name: Copy plugin and provision the demo dataset
         run: |
@@ -324,9 +324,19 @@ jobs:
           FS_BASE_URL: http://localhost:8080
         run: make test-e2e
 
+      - name: Run Playwright with the pinned sibling plugins
+        env:
+          FS_BASE_URL: http://localhost:8080
+          MC_E2E_SUITE: ecosystem
+        run: |
+          docker compose exec -T facturascripts sh -c \
+            'cd /var/www/html && php84 Plugins/MultiCompany/docker/setup-multicompany.php --ecosystem'
+          cd Test/e2e
+          npx playwright test
+
       - name: Upload Playwright artifacts on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: playwright-artifacts
           path: |
@@ -343,111 +353,61 @@ jobs:
         run: make clean
 
   package-install:
-    name: Install the production package
+    name: Install ZIP (${{ matrix.from }})
     runs-on: ubuntu-latest
-
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - from: fresh
+          - from: '0.1'
+            digest: f3c9316df3fe4a7bc3dfc8f2eaf0d7315cd7f402da372fb292d833ab8f892b49
+          - from: '0.2'
+            digest: 44ac8fdf5ddde4315f58a99a9e8c2c5e005e15b60f2ccbd23444b81fb5a81e1b
+          - from: '0.4'
+            digest: 7336d0f6925dfba7701264b860abea5875af5eaa2763d01ac469c9e0e2d44ad2
+          - from: '0.5'
+            digest: 166addb1eb0f5ef2aebf0d34c1c967485931ce13ab5fdb6b4da2c7dbdb838395
+          - from: '0.6'
+            digest: eee86514689ae80f955f4f3b7e853dbb731159ca8d37c8044ce4a0c8ed5b9d8d
     steps:
       - name: Checkout plugin
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
-      - name: Build and extract the package
+      - name: Start an isolated installation
+        run: sh Test/ci-start.sh
+
+      - name: Install via FacturaScripts and verify the data
+        env:
+          FROM: ${{ matrix.from }}
+          DIGEST: ${{ matrix.digest }}
         run: |
           VERSION="$(sed -n 's/^version = //p' facturascripts.ini)"
           make package VERSION="$VERSION"
-          rm -rf /tmp/mc-package
-          mkdir -p /tmp/mc-package
-          unzip -q "dist/MultiCompany-$VERSION.zip" -d /tmp/mc-package
-
-      - name: Write an isolated compose file
-        run: |
-          cat > /tmp/mc-package/docker-compose.yml << 'EOF'
-          services:
-            mariadb:
-              image: mariadb:lts
-              environment:
-                MYSQL_ROOT_PASSWORD: facturascripts
-                MYSQL_DATABASE: facturascripts
-                MYSQL_USER: facturascripts
-                MYSQL_PASSWORD: facturascripts
-              healthcheck:
-                test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
-                interval: 10s
-                timeout: 5s
-                retries: 5
-
-            facturascripts:
-              image: erseco/alpine-facturascripts:main
-              ports:
-                - "8082:8080"
-              environment:
-                DB_HOST: mariadb
-                DB_NAME: facturascripts
-                DB_USER: facturascripts
-                DB_PASSWORD: facturascripts
-                FS_INITIAL_USER: admin
-                FS_INITIAL_PASS: admin
-                FS_LANG: es_ES
-                FS_TIMEZONE: Europe/Madrid
-                FS_DEBUG: "true"
-                RUN_CRON_TASKS: "false"
-                FS_COMPANY_NAME: "Package Test Company"
-              volumes:
-                - package_data:/var/www/html/volume
-              depends_on:
-                mariadb:
-                  condition: service_healthy
-
-          volumes:
-            package_data:
-          EOF
-
-      - name: Start the package environment
-        run: |
-          docker compose -f /tmp/mc-package/docker-compose.yml -p mc-package up -d
-
-          for i in $(seq 1 60); do
-            if curl -fsS http://localhost:8082/login > /dev/null 2>&1; then
-              echo "FacturaScripts from the package is ready"
-              break
-            fi
-            echo "Waiting for the package environment... ($i/60)"
-            sleep 3
-          done
-          curl -fsS http://localhost:8082/login > /dev/null
-
-      - name: Copy the packaged plugin into the container
-        run: |
-          docker compose -f /tmp/mc-package/docker-compose.yml -p mc-package exec -T facturascripts \
-            mkdir -p /var/www/html/Plugins/MultiCompany
-          docker compose -f /tmp/mc-package/docker-compose.yml -p mc-package cp \
-            /tmp/mc-package/MultiCompany/. facturascripts:/var/www/html/Plugins/MultiCompany/
-          docker compose -f /tmp/mc-package/docker-compose.yml -p mc-package exec -T -u root facturascripts \
-            chown -R nobody:nobody /var/www/html/Plugins/MultiCompany
-
-      - name: Enable the packaged plugin and verify it initializes
-        run: |
-          docker compose -f /tmp/mc-package/docker-compose.yml -p mc-package exec -T facturascripts sh -c '
-            cd /var/www/html && php84 -r "
-            define(\"FS_FOLDER\", \"/var/www/html\");
-            require \"vendor/autoload.php\";
-            require \"config.php\";
-            \FacturaScripts\Core\Kernel::init();
-            if (false === in_array(\"MultiCompany\", \FacturaScripts\Core\Plugins::enabled(), true)) {
-                \FacturaScripts\Core\Plugins::enable(\"MultiCompany\");
-            }
-            \FacturaScripts\Core\Plugins::deploy(true, true);
-            echo \"enabled and deployed\n\";
-            "'
-
-          curl -fsS http://localhost:8082/login > /dev/null
-
-          docker compose -f /tmp/mc-package/docker-compose.yml -p mc-package exec -T mariadb \
-            mariadb -u facturascripts -pfacturascripts facturascripts \
-            -e "show tables like 'multicompany_user_company';" | grep multicompany_user_company
+          docker compose cp Test/release/package-test.php facturascripts:/tmp/package-test.php
+          package_test() {
+            docker compose exec -T -w /var/www/html facturascripts php84 -r \
+              'define("FS_FOLDER", getcwd()); require "/tmp/package-test.php";' -- "$@"
+          }
+          mode=fresh
+          if [ "$FROM" != fresh ]; then
+            curl -fsSL "https://github.com/erseco/facturascripts-plugin-MultiCompany/releases/download/$FROM/MultiCompany-$FROM.zip" -o /tmp/prior.zip
+            echo "$DIGEST  /tmp/prior.zip" | sha256sum -c -
+            docker compose cp /tmp/prior.zip facturascripts:/tmp/prior.zip
+            package_test install /tmp/prior.zip
+            package_test seed
+            mode=upgrade
+          fi
+          docker compose cp "dist/MultiCompany-$VERSION.zip" facturascripts:/tmp/candidate.zip
+          package_test install /tmp/candidate.zip
+          curl -fsS http://localhost:8080/login > /dev/null
+          package_test "$mode"
 
       - name: Stop the package environment
         if: always()
-        run: docker compose -f /tmp/mc-package/docker-compose.yml -p mc-package down -v
+        run: docker compose down -v
 
   validate:
     name: Blueprint, workflows and package validation
@@ -455,18 +415,30 @@ jobs:
 
     steps:
       - name: Checkout plugin
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Validate blueprint against the official schema
         run: |
           pip install jsonschema
-          curl -sSLo /tmp/blueprint-schema.json \
-            https://raw.githubusercontent.com/erseco/facturascripts-playground/main/assets/blueprints/blueprint-schema.json
+          curl -fsSLo /tmp/blueprint-schema.json \
+            https://raw.githubusercontent.com/erseco/facturascripts-playground/cd3ab58f815272b6d8dd592371152e26291ff641/assets/blueprints/blueprint-schema.json
           python3 - <<'EOF'
-          import json, jsonschema
+          import json, jsonschema, re
           schema = json.load(open('/tmp/blueprint-schema.json'))
+          archive = r'https://github\.com/erseco/facturascripts-plugin-([A-Za-z]+)/archive/[0-9a-f]{40}\.zip'
           for name in ('blueprint.json', 'blueprint-ecosystem.json'):
-              jsonschema.validate(json.load(open(name)), schema)
+              blueprint = json.load(open(name))
+              jsonschema.validate(blueprint, schema)
+              plugins = blueprint['plugins']
+              assert all(re.fullmatch(archive, url) for url in plugins), name
+              assert plugins[0] == json.load(open('blueprint.json'))['plugins'][0]
+              assert 'seed' not in blueprint, 'DemoData owns the fixtures'
+              expected = ['MultiCompany']
+              if name == 'blueprint-ecosystem.json':
+                  expected.extend(['ServiceRenewals', 'ModelosIGIC', 'QuickCreate', 'CommandPalette'])
+              assert [re.fullmatch(archive, url)[1] for url in plugins] == expected, name
           print('blueprints are valid')
           EOF
 
@@ -491,8 +463,10 @@ jobs:
 
       - name: Lint GitHub Actions workflows
         run: |
-          curl -sSL https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz \
-            | tar -xz actionlint
+          curl -fsSL https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz \
+            -o /tmp/actionlint.tar.gz
+          echo '023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757  /tmp/actionlint.tar.gz' | sha256sum -c -
+          tar -xzf /tmp/actionlint.tar.gz actionlint
           ./actionlint -color
 
       - name: Validate release status calculation
@@ -516,12 +490,11 @@ jobs:
         run: |
           VERSION="$(sed -n 's/^version = //p' facturascripts.ini)"
           make package VERSION="$VERSION"
+          sha256sum "dist/MultiCompany-$VERSION.zip" | tee /tmp/first-build.sha256
+          make package VERSION="$VERSION"
+          sha256sum -c /tmp/first-build.sha256
+          bin/release-check.sh notes "$VERSION" "dist/MultiCompany-$VERSION.zip" > /tmp/notes.md
+          grep -Fq "$(cut -d ' ' -f1 /tmp/first-build.sha256)" /tmp/notes.md
+          php bin/metrics.php "dist/MultiCompany-$VERSION.zip"
           unzip -l "dist/MultiCompany-$VERSION.zip"
-          # the check must refuse a package that ships demo code
-          cp "dist/MultiCompany-$VERSION.zip" /tmp/bad.zip
-          mkdir -p /tmp/bad/MultiCompany/Controller && touch /tmp/bad/MultiCompany/Controller/DemoLogin.php
-          (cd /tmp/bad && zip -q /tmp/bad.zip MultiCompany/Controller/DemoLogin.php)
-          if sh bin/check-package.sh /tmp/bad.zip "$VERSION"; then
-            echo "check-package.sh accepted demo code"
-            exit 1
-          fi
+          bash Test/release/check-package-test.sh "$VERSION"

@@ -15,7 +15,9 @@
 #   bin/release-check.sh verify TAG ZIP
 #       The published release has the expected prerelease flag, is not a
 #       draft, and its ZIP is byte for byte the one built here.
-#   bin/release-check.sh forja VERSION STATUS BUILD_VERSION
+#   bin/release-check.sh notes TAG ZIP
+#       Render the matching changelog section and the checksum of the ZIP.
+#   bin/release-check.sh forja VERSION STATUS BUILD_VERSION BUILD_STATUS
 #       The forja stored the expected version and status.
 #
 # It only reads: GitHub is queried with `gh` (a fake one in the tests).
@@ -45,7 +47,8 @@ preflight() {
     [[ "$declared" == "$version" ]] || fail "facturascripts.ini says version '$declared', the tag is $version"
 
     local ci
-    ci="$(gh run list --workflow ci.yml --commit "$tagged" --event push --json conclusion,status 2>&1)" \
+    ci="$(gh run list --workflow ci.yml --branch main --commit "$tagged" --event push \
+        --limit 1 --json conclusion,status 2>&1)" \
         || fail "cannot read the CI runs of $tagged: $ci"
     jq -e 'any(.[]; .status == "completed" and .conclusion == "success")' <<< "$ci" > /dev/null \
         || fail "no successful CI run on main for $tagged yet"
@@ -88,9 +91,23 @@ verify() {
     echo "Release $tag verified: prerelease=$expected, $(basename "$zip") matches the build"
 }
 
+notes() {
+    local version="${1#v}" zip="$2" changes digest
+    [[ -s "$zip" && "$(basename "$zip")" == "MultiCompany-$version.zip" ]] || fail "missing ZIP for $version"
+    changes="$(awk -v heading="[$version]" '
+        /^## / { if (found) exit; found = ($2 == heading); next }
+        found { print }
+    ' CHANGELOG.md)"
+    [[ -n "${changes//[[:space:]]/}" ]] || fail "missing changelog for $version"
+    digest="$(shasum -a 256 "$zip" | cut -d ' ' -f1)"
+    printf '%s\n\n### Verificación del paquete\n\n`%s` · SHA-256 `%s`\n' "$changes" "$(basename "$zip")" "$digest"
+}
+
 forja() {
     local version="$1" status="$2" stored_version="$3" stored_status="${4:-}"
-    [[ "$stored_version" == "$version" ]] || fail "the forja stored version '$stored_version', expected $version"
+    # A numeric column may display 1.0 as 1. Keep every other digit significant.
+    [[ "$stored_version" == "$version" || "$stored_version" == "${version%.0}" ]] \
+        || fail "the forja stored version '$stored_version', expected $version"
     [[ "$stored_status" == "$status" ]] || fail "the forja build status is '$stored_status', expected $status"
     echo "Forja build verified: version $version, status $status"
 }
@@ -101,5 +118,6 @@ case "$command" in
     preflight) [[ $# -eq 1 ]] || fail "usage: preflight TAG"; preflight "$@" ;;
     verify) [[ $# -eq 2 ]] || fail "usage: verify TAG ZIP"; verify "$@" ;;
     forja) [[ $# -ge 3 ]] || fail "usage: forja VERSION STATUS BUILD_VERSION [BUILD_STATUS]"; forja "$@" ;;
-    *) fail "usage: bin/release-check.sh preflight|verify|forja ..." ;;
+    notes) [[ $# -eq 2 ]] || fail "usage: notes TAG ZIP"; notes "$@" ;;
+    *) fail "usage: bin/release-check.sh preflight|verify|notes|forja ..." ;;
 esac

@@ -24,7 +24,9 @@ require_once FS_FOLDER . '/config.php';
 
 use FacturaScripts\Core\Kernel;
 use FacturaScripts\Core\Plugins;
+use FacturaScripts\Plugins\MultiCompany\Init;
 use FacturaScripts\Plugins\MultiCompany\Lib\DemoData;
+use FacturaScripts\Plugins\MultiCompany\Lib\PluginState;
 
 Kernel::init();
 if (false === in_array('MultiCompany', Plugins::enabled(), true)) {
@@ -38,14 +40,34 @@ if (false === in_array('MultiCompany', Plugins::enabled(), true)) {
     echo "[setup-multicompany] Plugin already enabled.\n";
 }
 
-// force the plugin table and the branding columns to exist
-new FacturaScripts\Dinamic\Model\MultiCompanyUserCompany();
+if (in_array('--ecosystem', $argv, true)) {
+    $json = file_get_contents(__DIR__ . '/../blueprint-ecosystem.json');
+    $blueprint = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+    foreach (['ServiceRenewals', 'ModelosIGIC', 'QuickCreate', 'CommandPalette'] as $name) {
+        $pattern = '#^https://github\.com/erseco/facturascripts-plugin-' . $name . '/archive/[a-f0-9]{40}\.zip$#D';
+        $urls = preg_grep($pattern, $blueprint['plugins']);
+        if (1 !== count($urls)) {
+            throw new RuntimeException('Expected one pinned archive for ' . $name);
+        }
 
-// drop cached schema/data of empresas so the new branding columns are visible
-FacturaScripts\Core\Cache::delete('model-fields-Empresa');
-FacturaScripts\Core\Cache::delete('model-Empresa-list');
+        $zip = tempnam(sys_get_temp_dir(), 'mc-test-');
+        try {
+            if (!copy(reset($urls), $zip) || !Plugins::add($zip, $name . '.zip', true) || !Plugins::enable($name)) {
+                throw new RuntimeException('Could not install ' . $name);
+            }
+        } finally {
+            unlink($zip);
+        }
+    }
+    Plugins::deploy(true, true);
+}
 
-new FacturaScripts\Dinamic\Model\Empresa();
+// The first HTTP request normally runs the update. CLI provisioning runs before that request.
+(new Init())->update();
+if (!PluginState::isInstalled()) {
+    fwrite(STDERR, "[setup-multicompany] Plugin tables are not ready.\n");
+    exit(1);
+}
 
 // explicit demo mode: the demo controller is only reachable when this is enabled
 $settings = new FacturaScripts\Dinamic\Model\Settings();

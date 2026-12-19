@@ -12,6 +12,22 @@ make format
 El entorno Docker es aislado de otros proyectos. No ejecutes `make clean`
 sobre volúmenes que no pertenezcan a este repositorio.
 
+## Análisis estático
+
+Desde el directorio raíz de una copia de desarrollo de FacturaScripts, con
+las dependencias de desarrollo instaladas, el plugin en
+`Plugins/MultiCompany` y las clases de `Dinamic` ya desplegadas, ejecuta
+
+```bash
+vendor/bin/phpstan analyse -c Plugins/MultiCompany/Test/phpstan.neon --no-progress --memory-limit=512M
+```
+
+La CI usa el analizador del núcleo en nivel 3, sin fichero de excepciones.
+Incluye `Init.php`, los controladores, las bibliotecas y los modelos. Las
+extensiones se prueban en ejecución porque el núcleo enlaza sus cierres a
+una instancia distinta. Ejecuta `make test-e2e` para comprobar el resultado
+en Chromium con el entorno de demostración.
+
 ## Convenciones
 
 - PHP, identificadores, comentarios y docblocks en inglés.
@@ -26,51 +42,64 @@ sobre volúmenes que no pertenezcan a este repositorio.
 
 ## Pull requests
 
-1. Crea una rama desde `main`.
+1. Crea una rama desde `main` con nombre en inglés y prefijo `feature/` o `hotfix/`.
 2. Añade pruebas y ejecuta `make test` y `make lint`.
 3. Describe el motivo del cambio, el impacto de seguridad y las limitaciones.
 4. No incluyas credenciales, volcados de base de datos ni artefactos.
 
-## Publicar una versión
+## Preparar y publicar una versión
 
-1. La versión ya está en `facturascripts.ini` y en `CHANGELOG.md`, y el PR está
-   mezclado en `main`.
-2. La CI del commit resultante en `main` ha terminado en verde.
-3. Se crea la etiqueta en ese commit (`git tag 0.6 <sha>` y
-   `git push origin 0.6`). Las versiones `0.x` se publican como *prerelease* en
-   GitHub y como *beta* en la forja.
-4. El workflow `Release` se detiene sin publicar nada si falta algo:
-   - la etiqueta no está en `main`;
-   - `facturascripts.ini` lleva otra versión;
-   - la CI no ha pasado;
-   - faltan `FS_FORJA_USER` o `FS_FORJA_PASSWORD`;
-   - GitHub no permite saber si la release existe (credenciales, permisos, red);
-   - ya hay un ZIP publicado.
-5. Comprueba el resumen del workflow: la release de GitHub, su ZIP, la build de
-   la forja y su estado.
+La distribución se construye a partir del commit etiquetado. Escribe la
+versión en `facturascripts.ini` y añade una sección `## [1.0]` o equivalente
+en `CHANGELOG.md`. El título puede llevar la fecha tras el corchete. Solo
+el contenido de esa sección pasa a las notas de GitHub, junto con la huella
+SHA-256 del archivo.
 
-Nunca se mueve ni se borra una etiqueta publicada, ni se sustituye un ZIP ya
-publicado. Si algo está mal en lo publicado, se corrige con una versión nueva.
+Desde una copia limpia de la revisión candidata se puede ensayar el proceso
+sin publicar nada.
 
-### Publicación a medias
+```bash
+version="$(sed -n 's/^version = //p' facturascripts.ini)"
+make package VERSION="$version"
+bash Test/release/check-package-test.sh "$version"
+Test/release/release-check-test.sh
+bin/release-check.sh notes "$version" "dist/MultiCompany-$version.zip"
+bin/release-status.sh "$version"
+```
 
-El resumen del workflow indica el último paso completado.
+La prueba del paquete introduce errores a propósito en copias del ZIP.
+Debe aceptar el original y descartar todas las copias. Las comprobaciones
+de la publicación utilizan un repositorio temporal y un cliente simulado.
 
-- **Falló antes de la release de GitHub** (comprobaciones, credenciales,
-  empaquetado): no se publicó nada. Corrige la causa y vuelve a lanzar el
-  workflow de la misma etiqueta (*Re-run jobs*). Si el problema estaba en el
-  código o en `facturascripts.ini`, no muevas la etiqueta: publica una versión
-  nueva.
-- **La release de GitHub existe sin ZIP:** vuelve a lanzar el workflow. La
-  comprobación previa admite una release con los metadatos esperados y sin ZIP,
-  y solo añade el ZIP.
-- **La release de GitHub tiene el ZIP pero falló la verificación o la forja:**
-  no relances el workflow (se detendrá para no sustituir el ZIP). Descarga el
-  ZIP de la release de GitHub y comprueba que es el que se construyó en el
-  workflow (`sha256sum`). Después súbelo a mano a la forja con la misma versión
-  y estado *beta*, o lanza la acción `erseco/action-facturascripts-publicar-forja`
-  en un workflow manual con ese ZIP. Antes, comprueba en la pestaña de
-  administración del plugin en la forja que no existe ya una build de esa
-  versión.
-- **La forja tiene la build pero falló su verificación:** revisa en la forja la
-  versión y el estado de la build, y corrígelos a mano. No subas otra build.
+Tras la aprobación del mantenedor y la integración del PR, espera a que pase
+la CI del *push* a `main`. Comprueba en esa ejecución la huella del paquete y
+las pruebas de actualización. Crea la etiqueta solo sobre ese commit aprobado
+y súbela al repositorio de MultiCompany. El flujo `Release` admite etiquetas
+numéricas con un decimal opcional y prefijo `v` opcional. Se usa una sola
+etiqueta por versión.
+
+| Versión | GitHub | Forja |
+|---|---|---|
+| 0.x | Preliminar | `beta` |
+| 1.0 y posteriores | Estable | `stable` |
+
+El flujo valida la etiqueta, su pertenencia a `main`, la versión del INI,
+la última CI de ese commit en `main` y la disponibilidad de las credenciales
+de la forja. Interrumpe la publicación si no puede consultar GitHub o si ya hay
+un ZIP publicado. Descarga el archivo de GitHub y lo compara byte a byte con
+el original antes de enviarlo a la forja. Revisa el resumen de la ejecución y
+el estado y versión devueltos por la forja. Una columna numérica puede mostrar
+`1.0` como `1`. No se da por verificado el contenido de una descarga de la
+forja solo con esos metadatos.
+
+### Si la publicación queda a medias
+
+| Último estado confirmado | Recuperación |
+|---|---|
+| Fallo antes de crear la versión en GitHub | Corrige los permisos o las credenciales y repite el flujo para la misma etiqueta. Si hace falta cambiar un archivo del commit, prepara otra versión. |
+| Versión en GitHub sin ZIP | Comprueba los metadatos. Si coinciden y la versión no es un borrador, repite el flujo para aportar el archivo que falta. |
+| ZIP en GitHub y publicación de la forja incompleta | Descarga ese ZIP, coteja su SHA-256 con la publicada y comprueba primero si la forja ya tiene esa versión. Solo si falta, sube el mismo archivo con el estado de la tabla. |
+| La versión está en la forja con estado incorrecto | Revisa la versión y corrige su estado en la administración de la forja sin crear otra entrada. |
+
+Conserva las etiquetas y archivos ya publicados. Nunca reconstruyas un ZIP
+para sustituir un archivo distribuido.

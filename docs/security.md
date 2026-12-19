@@ -14,7 +14,8 @@
 | IDOR en fichas y listados | Filtro antes de la consulta, comprobación de la ficha cargada y guardas de escritura |
 | Cambio de empresa de un registro existente | Se comparan los valores persistidos originales con los actuales |
 | Escritura cruzada | Se validan empresa, ejercicio, asiento y documento padre |
-| Formulario obsoleto tras cambiar de empresa | Los formularios de documentos y asientos llevan su empresa (mod nativo de AjaxForms); el resto envía datos de la otra empresa (`idempresa`, ejercicio, registro) y se rechaza por propiedad |
+| Formulario obsoleto tras cambiar de empresa | Documentos, asientos y fichas de catálogo conservan la empresa de apertura. Los demás controles dependen de la propiedad del registro y de las referencias recibidas |
+| Desvinculación y baja de productos | La baja de la asociación conserva la ficha. Las operaciones que eliminarían stock de otra empresa se detienen en los modelos cubiertos |
 | Enlace a un registro de otra empresa asignada | Confirmación para cambiar de empresa (solo GET y solo empresas asignadas); POST y empresas no asignadas reciben 403 sin revelar datos |
 | Acción nativa global que se detiene a medias | Se rechaza antes de ejecutarse si tocaría documentos de otra empresa |
 | API sin contexto de empresa | Se rechazan claves de API de no administradores |
@@ -57,9 +58,12 @@
 
 - Archivos adjuntos de negocio globales. El branding se copia a una carpeta
   pública controlada.
-- Datos maestros compartidos: los saldos e historiales globales de clientes y
-  proveedores siguen siendo una limitación del núcleo.
-- Procesos CLI/cron sin contexto.
+- El filtro de catálogo facilita el trabajo diario. El catálogo completo se
+  consulta con los permisos nativos y las fichas se comparten. Las consultas
+  propias de otros complementos y los totales globales requieren revisión.
+  Los administradores pueden ver totales etiquetados como globales.
+- La consola y el cron carecen de selección interactiva. Las tareas de
+  confianza pueden establecer un contexto explícito por empresa.
 - Informes contables globales bloqueados a no administradores.
 - API solo para administradores.
 - Plugins de terceros deben declarar sus modelos y acciones propias; sin

@@ -14,6 +14,7 @@ namespace FacturaScripts\Plugins\MultiCompany;
 
 use FacturaScripts\Core\Base\DataBase;
 use FacturaScripts\Core\Cache;
+use FacturaScripts\Core\DbUpdater;
 use FacturaScripts\Core\Html;
 use FacturaScripts\Core\Session;
 use FacturaScripts\Core\Template\InitClass;
@@ -23,11 +24,13 @@ use FacturaScripts\Plugins\MultiCompany\Extension\Controller\EditEmpresa as Edit
 use FacturaScripts\Plugins\MultiCompany\Extension\Controller\EditUser as EditUserExtension;
 use FacturaScripts\Plugins\MultiCompany\Extension\Controller\ListController as ListControllerExtension;
 use FacturaScripts\Plugins\MultiCompany\Extension\Model\Empresa as EmpresaExtension;
+use FacturaScripts\Plugins\MultiCompany\Lib\Catalog;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyBranding;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyCatalog;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyContext;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyFormBinding;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyGate;
+use FacturaScripts\Plugins\MultiCompany\Lib\CompanySwitchForm;
 use FacturaScripts\Plugins\MultiCompany\Lib\CompanyWriteGuard;
 use FacturaScripts\Plugins\MultiCompany\Lib\ControllerPolicy;
 use FacturaScripts\Plugins\MultiCompany\Lib\DemoData;
@@ -43,9 +46,6 @@ use Twig\TwigFunction;
  */
 class Init extends InitClass
 {
-    /** @var bool */
-    private static $guardsLoaded = false;
-
     /** @var bool */
     private static $initialized = false;
 
@@ -124,6 +124,14 @@ class Init extends InitClass
             $class = '\\FacturaScripts\\Dinamic\\Model\\MultiCompanyUserCompany';
             if (class_exists($class)) {
                 new $class();
+                // Create the referenced tables first, including on an empty installation.
+                // Native inserts create contacts and variants inside the catalog transaction.
+                new \FacturaScripts\Dinamic\Model\Contacto();
+                new \FacturaScripts\Dinamic\Model\Stock();
+                if (!DbUpdater::createOrUpdateTable(Catalog::TABLE)) {
+                    PluginState::markError('multicompany-catalog-error');
+                    return;
+                }
             }
         } catch (\Throwable $exception) {
             // do not hide the failure: the gate will fail closed below
@@ -160,11 +168,6 @@ class Init extends InitClass
 
     private function loadModelGuards(): void
     {
-        if (self::$guardsLoaded) {
-            return;
-        }
-
-        self::$guardsLoaded = true;
         $guard = new CompanyWriteGuard();
         foreach (OwnershipRegistry::guardedModels() as $modelName) {
             $class = '\\FacturaScripts\\Dinamic\\Model\\' . $modelName;
@@ -186,6 +189,8 @@ class Init extends InitClass
 
     private function registerTwigFunctions(): void
     {
+        Html::addFunction(new TwigFunction('multicompany_switch_token', [new CompanySwitchForm(), 'token']));
+
         Html::addFunction(new TwigFunction('multicompany_branding', static function () {
             return CompanyBranding::current()->toArray();
         }));
