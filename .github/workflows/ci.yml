@@ -491,7 +491,8 @@ jobs:
           VERSION="$(sed -n 's/^version = //p' facturascripts.ini)"
           make package VERSION="$VERSION"
           sha256sum "dist/MultiCompany-$VERSION.zip" | tee /tmp/first-build.sha256
-          make package VERSION="$VERSION"
+          # Reproduce the former release environment. Info-ZIP treats ZIP as arguments.
+          ZIP="dist/MultiCompany-$VERSION.zip" make package VERSION="$VERSION"
           sha256sum -c /tmp/first-build.sha256
           bin/release-check.sh notes "$VERSION" "dist/MultiCompany-$VERSION.zip" > /tmp/notes.md
           grep -Fq "$(cut -d ' ' -f1 /tmp/first-build.sha256)" /tmp/notes.md

@@ -86,7 +86,7 @@ package:
 	@$(SED_INPLACE) 's/^\(version[[:space:]]*=[[:space:]]*\).*$$/\1$(VERSION)/' dist/stage/$(PLUGIN_NAME)/facturascripts.ini
 	@rm -f dist/$(PLUGIN_NAME)-$(VERSION).zip
 	@# Stable timestamps, permissions and order for reproducible release checksums.
-	@cd dist/stage && export TZ=UTC LC_ALL=C && \
+	@cd dist/stage && unset ZIP ZIPOPT && export TZ=UTC LC_ALL=C && \
 		find $(PLUGIN_NAME) -type f -exec chmod 644 {} + -exec touch -t 200001010000 {} + && \
 		find $(PLUGIN_NAME) -type f | sort | zip -Xq ../$(PLUGIN_NAME)-$(VERSION).zip -@
 	@rm -rf dist/stage

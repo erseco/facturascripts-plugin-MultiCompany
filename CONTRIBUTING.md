@@ -97,7 +97,7 @@ forja solo con esos metadatos.
 | Último estado confirmado | Recuperación |
 |---|---|
 | Fallo antes de crear la versión en GitHub | Corrige los permisos o las credenciales y repite el flujo para la misma etiqueta. Si hace falta cambiar un archivo del commit, prepara otra versión. |
-| Versión en GitHub sin ZIP | Comprueba los metadatos. Si coinciden y la versión no es un borrador, repite el flujo para aportar el archivo que falta. |
+| Versión en GitHub sin ZIP | Comprueba la versión y el estado. Si coinciden y la versión no es un borrador, abre **Actions → Release → Run workflow** en `main` e indica la etiqueta original. Se empaqueta ese commit, se adjunta el archivo sin cambiar las notas y se publica en la forja. |
 | ZIP en GitHub y publicación de la forja incompleta | Descarga ese ZIP, coteja su SHA-256 con la publicada y comprueba primero si la forja ya tiene esa versión. Solo si falta, sube el mismo archivo con el estado de la tabla. |
 | La versión está en la forja con estado incorrecto | Revisa la versión y corrige su estado en la administración de la forja sin crear otra entrada. |
 

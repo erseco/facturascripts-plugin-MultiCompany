@@ -8,21 +8,30 @@ on:
       - '[0-9]+.[0-9]+'
       - 'v[0-9]+'
       - 'v[0-9]+.[0-9]+'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Etiqueta de una versión de GitHub ya publicada sin ZIP
+        required: true
+        type: string
 
 permissions: {}
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-refs/tags/${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   release:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     permissions:
       contents: write
       actions: read
     steps:
-      - name: Checkout the tagged commit
+      - name: Checkout the triggering commit with its history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
@@ -30,13 +39,17 @@ jobs:
           # The preflight compares HEAD, the tag and origin/main.
           fetch-depth: 0
 
-      - name: Validate the version
+      - name: Validate the version and select the original tag
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          bin/release-status.sh "$version" > "$RUNNER_TEMP/release-status"
+          bin/release-status.sh "$RELEASE_TAG" > "$RUNNER_TEMP/release-status"
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            git merge-base --is-ancestor "refs/tags/$RELEASE_TAG" origin/main
+            git switch --detach "refs/tags/$RELEASE_TAG"
+          fi
+          version="${RELEASE_TAG#v}"
           {
             echo "VERSION=$version"
-            echo "ZIP=dist/MultiCompany-$version.zip"
+            echo "PACKAGE_PATH=dist/MultiCompany-$version.zip"
             cat "$RUNNER_TEMP/release-status"
           } >> "$GITHUB_ENV"
 
@@ -55,31 +68,39 @@ jobs:
         id: preflight
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bin/release-check.sh preflight "$GITHUB_REF_NAME"
+        run: bin/release-check.sh preflight "$RELEASE_TAG"
 
       - name: Build and verify the production ZIP and notes
         id: package
         run: |
           make package VERSION="$VERSION"
-          bin/release-check.sh notes "$GITHUB_REF_NAME" "$ZIP" > "$RUNNER_TEMP/notes.md"
+          bin/release-check.sh notes "$RELEASE_TAG" "$PACKAGE_PATH" > "$RUNNER_TEMP/notes.md"
           cat "$RUNNER_TEMP/notes.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Create GitHub Release
         id: github_release
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
         with:
           name: MultiCompany ${{ env.VERSION }}
           body_path: ${{ runner.temp }}/notes.md
-          files: ${{ env.ZIP }}
+          files: ${{ env.PACKAGE_PATH }}
           fail_on_unmatched_files: true
           overwrite_files: false
           prerelease: ${{ env.prerelease == 'true' }}
+
+      - name: Attach the missing ZIP without changing existing release notes
+        id: github_upload
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$RELEASE_TAG" "$PACKAGE_PATH"
 
       - name: Verify the GitHub release
         id: github_verify
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bin/release-check.sh verify "$GITHUB_REF_NAME" "$ZIP"
+        run: bin/release-check.sh verify "$RELEASE_TAG" "$PACKAGE_PATH"
 
       # Only the just-verified GitHub asset may be sent to the forja.
       - name: Publish to FacturaScripts forja
@@ -87,7 +108,7 @@ jobs:
         uses: erseco/action-facturascripts-publicar-forja@29a3c2c9f8d2eb7feaf7414d1a995c81bf796ad6 # v1
         with:
           plugin-slug: multicompany
-          zip-path: ${{ env.ZIP }}
+          zip-path: ${{ env.PACKAGE_PATH }}
           version: ${{ env.VERSION }}
           status: ${{ env.forja_status }}
           forja-user: ${{ secrets.FS_FORJA_USER }}
@@ -106,14 +127,14 @@ jobs:
           CREDENTIALS: ${{ steps.credentials.outcome }}
           PREFLIGHT: ${{ steps.preflight.outcome }}
           PACKAGE: ${{ steps.package.outcome }}
-          RELEASE: ${{ steps.github_release.outcome }}
+          RELEASE: ${{ github.event_name == 'workflow_dispatch' && steps.github_upload.outcome || steps.github_release.outcome }}
           VERIFIED: ${{ steps.github_verify.outcome }}
           FORJA: ${{ steps.forja.outcome }}
           BUILD_URL: ${{ steps.forja.outputs.build-url }}
           FORJA_VERIFIED: ${{ steps.forja_verify.outcome }}
         run: |
           {
-            echo "## Publicación de MultiCompany $GITHUB_REF_NAME"
+            echo "## Publicación de MultiCompany $RELEASE_TAG"
             echo ""
             echo "| Paso | Resultado |"
             echo "|---|---|"
@@ -126,5 +147,5 @@ jobs:
             echo "| Comprobación de versión y estado en la forja | $FORJA_VERIFIED |"
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$RELEASE" = success ] && [ "$FORJA_VERIFIED" != success ]; then
-            echo "::error::La versión $GITHUB_REF_NAME está en GitHub. Revisa la publicación parcial según CONTRIBUTING.md."
+            echo "::error::La versión $RELEASE_TAG está en GitHub. Revisa la publicación parcial según CONTRIBUTING.md."
           fi
