@@ -1,6 +1,10 @@
 # MultiCompany para FacturaScripts
 
-[![codecov](https://codecov.io/gh/erseco/facturascripts-plugin-MultiCompany/branch/main/graph/badge.svg)](https://codecov.io/gh/erseco/facturascripts-plugin-MultiCompany)
+[![Probar en Playground](https://img.shields.io/badge/Playground-Probar%20ahora-007bff)](https://erseco.github.io/facturascripts-playground/?blueprint=https%3A%2F%2Fraw.githubusercontent.com%2Ferseco%2Ffacturascripts-plugin-MultiCompany%2Frefs%2Fheads%2Fmain%2Fblueprint.json)
+[![Versión](https://img.shields.io/github/v/release/erseco/facturascripts-plugin-MultiCompany?label=versi%C3%B3n)](https://github.com/erseco/facturascripts-plugin-MultiCompany/releases/latest)
+[![CI](https://github.com/erseco/facturascripts-plugin-MultiCompany/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/erseco/facturascripts-plugin-MultiCompany/actions/workflows/ci.yml)
+[![Cobertura](https://codecov.io/gh/erseco/facturascripts-plugin-MultiCompany/branch/main/graph/badge.svg)](https://codecov.io/gh/erseco/facturascripts-plugin-MultiCompany)
+[![FacturaScripts mínimo](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Ferseco%2Ffacturascripts-plugin-MultiCompany%2Fmain%2Ffacturascripts.ini&search=min_version%5Cs*%3D%5Cs*(%5B%5Cd.%5D%2B)&replace=%E2%89%A5%20%241&label=FacturaScripts&color=007bff)](https://facturascripts.com)
 
 Trabaja con varias empresas en una misma instalación de FacturaScripts.
 Elige una al entrar y verás su nombre en la barra y en la pestaña del

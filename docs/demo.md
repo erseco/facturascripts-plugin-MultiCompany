@@ -1,11 +1,9 @@
 # Prueba MultiCompany en el navegador
 
-- [Abrir solo MultiCompany](https://b656762d.facturascripts-playground.pages.dev/?blueprint=https%3A%2F%2Fraw.githubusercontent.com%2Ferseco%2Ffacturascripts-plugin-MultiCompany%2F11a2527221d2ff10a0a13446173beea45936b640%2Fblueprint.json)
-- [Abrir MultiCompany con cuatro complementos](https://b656762d.facturascripts-playground.pages.dev/?blueprint=https%3A%2F%2Fraw.githubusercontent.com%2Ferseco%2Ffacturascripts-plugin-MultiCompany%2F11a2527221d2ff10a0a13446173beea45936b640%2Fblueprint-ecosystem.json)
+- [Abrir solo MultiCompany](https://erseco.github.io/facturascripts-playground/?blueprint=https%3A%2F%2Fraw.githubusercontent.com%2Ferseco%2Ffacturascripts-plugin-MultiCompany%2Frefs%2Fheads%2Fmain%2Fblueprint.json)
+- [Abrir MultiCompany con cuatro complementos](https://erseco.github.io/facturascripts-playground/?blueprint=https%3A%2F%2Fraw.githubusercontent.com%2Ferseco%2Ffacturascripts-plugin-MultiCompany%2Frefs%2Fheads%2Fmain%2Fblueprint-ecosystem.json)
 
-Son vistas previas para evaluar estas revisiones antes de su publicación.
-Los dos enlaces usan el [Playground con restauración de complementos](https://github.com/erseco/facturascripts-playground/pull/231)
-mientras se revisa el cambio. La vista previa puede caducar al cerrar ese PR.
+Las dos demos cargan revisiones fijas de los complementos en el Playground público.
 El navegador necesita poder descargar los archivos y utilizar IndexedDB y
 Service Workers. Abre cada prueba en una pestaña independiente.
 
@@ -80,13 +78,12 @@ formularios abiertos y se consultan los resultados en MariaDB. No se envían
 correos ni declaraciones.
 
 Para repetir la prueba del Playground con los JSON locales, ejecuta desde
-`Test/e2e`, con Node.js instalado y la URL de una instancia de pruebas
-que incluya la corrección del PR 231, lo siguiente.
+`Test/e2e`, con Node.js instalado, lo siguiente.
 
 ```sh
 npm install --no-audit --no-fund
 npx playwright install chromium
-FS_BASE_URL=https://b656762d.facturascripts-playground.pages.dev/ MC_E2E_SUITE=playground npx playwright test
+FS_BASE_URL=https://erseco.github.io/facturascripts-playground/ MC_E2E_SUITE=playground npx playwright test
 ```
 
 Para probar archivos remotos, define también `MC_BLUEPRINT_BASE_URL` con
