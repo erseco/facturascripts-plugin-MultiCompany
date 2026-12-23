@@ -471,7 +471,7 @@ los seis PDF. Las facturas, los recibos y los doce asientos son de la misma
 empresa en cada instalación. El debe y el haber se equilibran en 14,52 para
 la venta y su cobro y en 24,20 para la compra y su pago.
 
-Los [enlaces de la candidata](demo.md) se fijan en el JSON de `11a2527`
+Los [enlaces de la candidata](demo.md) se fijaron en el JSON de `11a2527`
 con el plugin en `b425429470399967bd7e87e97f5320581d043ab4`. Las propuestas
 [2113, 2114 y 2115](upstream-proposals.md) se probaron aparte. Los paquetes
 oficiales no necesitan esos cambios.
