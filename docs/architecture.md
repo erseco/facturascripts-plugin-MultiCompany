@@ -7,8 +7,8 @@ del núcleo sigue siendo necesario para abrir o modificar cada ficha.
 
 Se han contrastado los ZIP oficiales 2026.7 y 2026.8, la etiqueta 2026.9 y
 el desarrollo 2026.91 en [`5073ee9`](https://github.com/NeoRazorX/facturascripts/tree/5073ee9d89385ad42649558cd465b500fdf58db7).
-Las [revisiones exactas y pruebas](desarrollo-1.0.md) incluyen la variante
-experimental de SQLite. La distribución funciona con el núcleo oficial.
+La distribución funciona con el núcleo oficial. Consulta las
+[revisiones exactas y pruebas](desarrollo-1.0.md).
 
 ## Una petición de principio a fin
 

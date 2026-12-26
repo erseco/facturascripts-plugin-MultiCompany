@@ -100,8 +100,8 @@ individualmente desde su empresa.
 
 ## Privacidad y compatibilidad
 
-- MySQL y MariaDB se prueban con el núcleo oficial. El Playground usa una
-  revisión experimental con SQLite. Puedes consultar los
+- MySQL y MariaDB se prueban con el núcleo oficial. El Playground también usa
+  el núcleo oficial con su motor MySQL. Puedes consultar los
   [dos entornos de prueba](https://github.com/erseco/facturascripts-plugin-MultiCompany/blob/main/docs/demo.md).
 - Los totales globales de riesgo y existencias se ocultan a los usuarios
   restringidos. El catálogo completo se consulta con los permisos nativos.

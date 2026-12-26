@@ -26,8 +26,8 @@ usa instalaciones independientes.
 
 Se requiere **FacturaScripts 2026.7 o posterior** y **PHP 8.1 o posterior**.
 Se han probado los paquetes oficiales 2026.7 y 2026.8, la etiqueta 2026.9 y
-el desarrollo 2026.91. La CI incluye PHP 8.1 a 8.5, MySQL y MariaDB. El
-soporte de SQLite de las demos procede de una revisión experimental del núcleo.
+el desarrollo 2026.91. La CI incluye PHP 8.1 a 8.5, MySQL y MariaDB. Las
+demos usan el núcleo oficial con su motor MySQL.
 
 1. En una instalación nueva, termina el asistente de FacturaScripts antes
    de activar el plugin. Su último paso prepara las tablas que se usan al
